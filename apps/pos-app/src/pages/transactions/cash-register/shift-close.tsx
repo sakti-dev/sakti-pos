@@ -205,7 +205,7 @@ export default function ShiftClosePage() {
             <ArrowLeftIcon class="size-5" />
           </button>
           <span class="font-bold font-display text-body-lg text-foreground">
-            Tutup Shift
+            Tutup Kas
           </span>
         </div>
 
@@ -398,7 +398,7 @@ export default function ShiftClosePage() {
                           disabled={submitting()}
                           onClick={submit}
                         >
-                          {submitting() ? "Menutup…" : "Konfirmasi Tutup Shift"}
+                          {submitting() ? "Menutup…" : "Konfirmasi Tutup Kas"}
                         </Button>
                       </div>
                     </>

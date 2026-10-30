@@ -5,8 +5,8 @@ import { createSyncClient } from "baresync/tauri";
 import { createEffect, onCleanup, type ParentComponent } from "solid-js";
 import { setSyncClient, setSyncStatus } from "~/lib/api/sync";
 import { startAssetLifecycleListener } from "~/lib/assets/lifecycle";
+import { getSyncCredential } from "~/lib/auth/device";
 import { scopeId } from "~/lib/auth/session";
-import { AuthStorage } from "~/lib/auth/storage";
 import { createLogger } from "~/lib/utils";
 
 const syncProviderLogger = createLogger({
@@ -35,16 +35,18 @@ export const SyncClientProvider: ParentComponent = (props) => {
     const newClient = createSyncClient({ scopeId: scope, invoke });
     setSyncClient(newClient);
 
-    AuthStorage.getToken().then((token) => {
-      if (token) {
+    getSyncCredential().then((credential) => {
+      if (credential) {
         newClient
-          .setHeaders({ Authorization: `Bearer ${token}` })
+          .setHeaders({ Authorization: `Bearer ${credential.token}` })
           .then(() => {
-            syncProviderLogger.info("headers_set", { hasToken: true });
+            syncProviderLogger.info("headers_set", { kind: credential.kind });
           })
           .catch((err) => {
             syncProviderLogger.error("headers_set_failed", err, {});
           });
+      } else {
+        syncProviderLogger.warn("headers_set_skipped", { noCredential: true });
       }
       syncProviderLogger.info("polling_starting", { scope });
       newClient

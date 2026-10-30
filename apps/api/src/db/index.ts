@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import {
   assets,
   categories,
+  devices,
   merchants,
   orderItems,
   orders,
@@ -20,6 +21,7 @@ import { drizzle } from "drizzle-orm/libsql";
 const schema = {
   assets,
   categories,
+  devices,
   merchants,
   orderItems,
   orders,

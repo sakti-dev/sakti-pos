@@ -1,9 +1,10 @@
 import { Show } from "solid-js";
 import { getDrawerSnapshot } from "~/db/cash-shifts";
-import { getOutletName } from "~/db/outlets";
+import { getOutletName, listActiveOutlets } from "~/db/outlets";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
-import { currentUser } from "~/lib/auth/session";
+import { currentMerchantId, currentUser } from "~/lib/auth/session";
 import { cn } from "~/lib/utils";
+import { OutletSwitcher } from "./outlet-switcher";
 
 const pillBase =
   "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold text-caption-sm tracking-wide backdrop-blur-sm";
@@ -44,6 +45,16 @@ export const StatusPlaque = () => {
   const outletNameQuery = useDrizzleQuery(["drizzle", "outlets", "name"], () =>
     getOutletName()
   );
+  const merchantOutletsQuery = useDrizzleQuery(
+    () => ["drizzle", "outlets", "switcher", currentMerchantId() ?? ""],
+    async () => {
+      const merchantId = currentMerchantId();
+      if (!merchantId) {
+        return [];
+      }
+      return await listActiveOutlets(merchantId);
+    }
+  );
   const snapshot = () => snapshotQuery.data();
   const loaded = () => !snapshotQuery.loading() && snapshot() != null;
   const open = () => snapshot()?.shift != null;
@@ -71,6 +82,7 @@ export const StatusPlaque = () => {
 
       {/* Status pills — apothecary hours slate */}
       <div class="flex shrink-0 items-center gap-1.5">
+        <OutletSwitcher outlets={merchantOutletsQuery.data() ?? []} />
         <Show
           fallback={<span class={cn(pillBase, pills.neutral)}>…</span>}
           when={loaded()}

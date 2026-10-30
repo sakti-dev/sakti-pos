@@ -78,8 +78,8 @@ export const ShiftCard = () => {
             fallback={
               <p class="mt-0.5 truncate text-caption text-muted-foreground">
                 {open()
-                  ? "Setor dan tutup shift untuk mengakhiri hari"
-                  : "Buka shift untuk mulai menerima transaksi"}
+                  ? "Hitung kas dan tutup laci untuk mengakhiri hari"
+                  : "Mulai jualan untuk menerima transaksi"}
               </p>
             }
             when={open() && walletStrip().length > 0}
@@ -106,7 +106,7 @@ export const ShiftCard = () => {
               onClick={() => navigate("/transactions/cash-register/shift-open")}
               type="button"
             >
-              Buka Shift
+              Mulai Jualan
             </button>
           }
           when={open()}
@@ -116,7 +116,7 @@ export const ShiftCard = () => {
             onClick={() => navigate("/transactions/cash-register/shift-close")}
             type="button"
           >
-            Tutup Shift
+            Tutup Kas
           </button>
         </Show>
       </div>

@@ -1,18 +1,37 @@
 import { createSignal } from "solid-js";
 
 /**
- * Device pairing state for the router gate: does this device hold a cloud
- * session token? Owned by AuthStorage writes (and the provider's mount
- * read) so it updates the moment a token appears or disappears — a
- * mount-time snapshot goes stale on fresh installs where login happens
- * after mount, sending an authenticated user back to the email screen.
+ * Router-gate state: does this device hold a credential — a cloud session
+ * (owner setup / legacy devices) or a device token (registered tablets,
+ * staff-bound personal devices)? Tracked as two independent signals because
+ * the setup exchange writes BOTH: saving the device token and clearing the
+ * cloud session. One combined flag with last-write-wins would end that
+ * exchange as "unpaired" and bounce a fully-registered tablet to login.
  *
  * undefined = not yet known (gate holds off redirecting).
  */
-const [paired, setPaired] = createSignal<boolean | undefined>(undefined);
+const [hasCloudToken, setHasCloudToken] = createSignal<boolean | undefined>(
+  undefined
+);
+const [hasDeviceToken, setHasDeviceToken] = createSignal<boolean | undefined>(
+  undefined
+);
 
-export { paired };
+export { hasCloudToken, hasDeviceToken };
 
-export function markPaired(hasToken: boolean): void {
-  setPaired(hasToken);
+export const paired = () => {
+  const cloud = hasCloudToken();
+  const device = hasDeviceToken();
+  if (cloud === undefined || device === undefined) {
+    return;
+  }
+  return cloud || device;
+};
+
+export function markCloudToken(hasToken: boolean): void {
+  setHasCloudToken(hasToken);
+}
+
+export function markDeviceToken(hasToken: boolean): void {
+  setHasDeviceToken(hasToken);
 }

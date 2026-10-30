@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import {
   currentOutletId,
@@ -29,6 +29,22 @@ export async function getOutletName(): Promise<string | null> {
     .from(TABLE.outlets)
     .where(eq(TABLE.outlets.id, outletId));
   return rows[0]?.name ?? null;
+}
+
+/** Active outlets of the merchant — the switcher's list (owner/supervisor). */
+export async function listActiveOutlets(
+  merchantId: string
+): Promise<{ id: string; name: string }[]> {
+  return await db
+    .select({ id: TABLE.outlets.id, name: TABLE.outlets.name })
+    .from(TABLE.outlets)
+    .where(
+      and(
+        eq(TABLE.outlets.merchantId, merchantId),
+        eq(TABLE.outlets.isActive, true)
+      )
+    )
+    .orderBy(asc(TABLE.outlets.name));
 }
 
 export function isValidPercent(value: unknown): value is number {

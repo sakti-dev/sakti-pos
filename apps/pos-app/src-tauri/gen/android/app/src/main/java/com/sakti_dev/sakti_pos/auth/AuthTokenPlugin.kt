@@ -22,6 +22,7 @@ import javax.crypto.spec.GCMParameterSpec
 private const val TAG = "SaktiAuthToken"
 private const val PREF_NAME = "sakti_pos_auth_token_store"
 private const val PREF_SESSION_TOKEN = "session_token"
+private const val PREF_DEVICE_TOKEN = "device_token"
 private const val KEY_ALIAS = "sakti_pos_auth_token_v1"
 private const val ANDROID_KEYSTORE = "AndroidKeyStore"
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -65,6 +66,37 @@ class AuthTokenPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun saveToken(invoke: Invoke) {
+        saveTokenInSlot(invoke, PREF_SESSION_TOKEN, "auth")
+    }
+
+    @Command
+    fun getToken(invoke: Invoke) {
+        getTokenFromSlot(invoke, PREF_SESSION_TOKEN, "auth")
+    }
+
+    @Command
+    fun clearToken(invoke: Invoke) {
+        clearSlot(PREF_SESSION_TOKEN)
+        invoke.resolve()
+    }
+
+    @Command
+    fun saveDeviceToken(invoke: Invoke) {
+        saveTokenInSlot(invoke, PREF_DEVICE_TOKEN, "device")
+    }
+
+    @Command
+    fun getDeviceToken(invoke: Invoke) {
+        getTokenFromSlot(invoke, PREF_DEVICE_TOKEN, "device")
+    }
+
+    @Command
+    fun clearDeviceToken(invoke: Invoke) {
+        clearSlot(PREF_DEVICE_TOKEN)
+        invoke.resolve()
+    }
+
+    private fun saveTokenInSlot(invoke: Invoke, prefKey: String, label: String) {
         val args = invoke.parseArgs(SaveTokenArgs::class.java)
         val validationError = validateTokenForStorage(args.token)
         if (validationError != null) {
@@ -74,17 +106,16 @@ class AuthTokenPlugin(private val activity: Activity) : Plugin(activity) {
 
         try {
             val record = encryptToken(args.token)
-            preferences.edit().putString(PREF_SESSION_TOKEN, record.toPreferenceValue()).apply()
+            preferences.edit().putString(prefKey, record.toPreferenceValue()).apply()
             invoke.resolve()
         } catch (error: Exception) {
-            Log.e(TAG, "saveToken failed", error)
-            invoke.reject("Failed to save auth token")
+            Log.e(TAG, "saveToken($label) failed", error)
+            invoke.reject("Failed to save $label token")
         }
     }
 
-    @Command
-    fun getToken(invoke: Invoke) {
-        val value = preferences.getString(PREF_SESSION_TOKEN, null)
+    private fun getTokenFromSlot(invoke: Invoke, prefKey: String, label: String) {
+        val value = preferences.getString(prefKey, null)
         if (value == null) {
             invoke.resolve(null)
             return
@@ -92,7 +123,7 @@ class AuthTokenPlugin(private val activity: Activity) : Plugin(activity) {
 
         val record = EncryptedTokenRecord.fromPreferenceValue(value)
         if (record == null) {
-            clearStoredToken()
+            clearSlot(prefKey)
             invoke.resolve(JSObject().apply { put("token", JSONObject.NULL) })
             return
         }
@@ -100,20 +131,14 @@ class AuthTokenPlugin(private val activity: Activity) : Plugin(activity) {
         try {
             invoke.resolve(JSObject().apply { put("token", decryptToken(record)) })
         } catch (error: Exception) {
-            Log.w(TAG, "getToken decrypt failed; clearing stored token", error)
-            clearStoredToken()
+            Log.w(TAG, "getToken($label) decrypt failed; clearing stored token", error)
+            clearSlot(prefKey)
             invoke.resolve(JSObject().apply { put("token", JSONObject.NULL) })
         }
     }
 
-    @Command
-    fun clearToken(invoke: Invoke) {
-        clearStoredToken()
-        invoke.resolve()
-    }
-
-    private fun clearStoredToken() {
-        preferences.edit().remove(PREF_SESSION_TOKEN).apply()
+    private fun clearSlot(prefKey: String) {
+        preferences.edit().remove(prefKey).apply()
     }
 
     private fun encryptToken(token: String): EncryptedTokenRecord {

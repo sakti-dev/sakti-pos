@@ -2,8 +2,12 @@ import { staff, userMerchants } from "@sync-contract/api-schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { db } from "../db";
+import { getActiveDeviceByToken, isDeviceToken } from "../devices/service";
+import { narvik } from "../lib/auth";
 import { authenticated } from "../lib/authenticated";
+import { hashPin, verifyPinHash } from "../lib/pin-hash";
 import { ForbiddenRequestError, throwIfFalse } from "../lib/request-auth";
+import { getBearerToken } from "../lib/session";
 import {
   BadRequestError,
   requireNonEmptyString,
@@ -13,44 +17,28 @@ import {
   StaffCreateRequest,
   StaffCurrentRequest,
   StaffDeleteRequest,
+  StaffElevateRequest,
+  StaffInviteRequest,
   StaffListRequest,
   StaffUpdatePinRequest,
+  StaffUpdateRequest,
 } from "./staff.model";
 
-const PBKDF2_ITERATIONS = 100_000;
-const PBKDF2_HASH_LENGTH = 256;
-const PBKDF2_ALGORITHM = "SHA-256";
+const INVITE_CODE_TTL_MS = 24 * 60 * 60 * 1000;
 
-async function hashPin(pin: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(pin),
-    { name: "PBKDF2" },
-    false,
-    ["deriveBits"]
-  );
-  const keyMaterial = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt,
-      iterations: PBKDF2_ITERATIONS,
-      hash: PBKDF2_ALGORITHM,
-    },
-    key,
-    PBKDF2_HASH_LENGTH
-  );
-  const hashArray = Array.from(new Uint8Array(keyMaterial));
-  const saltHex = Array.from(salt)
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  const hashHex = hashArray
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-  return `${saltHex}:${hashHex}`;
+function generateInviteCode(): string {
+  // Same unambiguous alphabet the old pairing codes used (no I, O, 0, 1).
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let index = 0; index < 8; index += 1) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
 }
 
+function hasOutstandingInvite(expiresAt: string | null): boolean {
+  return !!expiresAt && new Date(expiresAt).getTime() > Date.now();
+}
 async function verifyMerchantAccess(
   userId: string,
   merchantId: string
@@ -88,8 +76,10 @@ function encodeStaff(row: {
   merchantId: string;
   outletId: string | null;
   name: string;
+  pin?: string | null;
   role: string;
   isActive: boolean;
+  staffInviteExpiresAt?: string | null;
   updatedAt?: string;
 }) {
   return {
@@ -99,11 +89,17 @@ function encodeStaff(row: {
     name: row.name,
     role: row.role,
     isActive: row.isActive,
+    hasPin: !!row.pin,
+    hasOutstandingInvite: hasOutstandingInvite(
+      row.staffInviteExpiresAt ?? null
+    ),
     createdAt: row.createdAt ?? "",
     updatedAt: row.updatedAt ?? "",
   };
 }
 
+// The API accepts all three roles because onboarding legitimately creates the
+// owner's staff row; the team page UI is where owner creation is withheld.
 function requireRole(
   value: string | undefined
 ): "cashier" | "manager" | "owner" {
@@ -145,8 +141,10 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
           merchantId: staff.merchantId,
           outletId: staff.outletId,
           name: staff.name,
+          pin: staff.pin,
           role: staff.role,
           isActive: staff.isActive,
+          staffInviteExpiresAt: staff.staffInviteExpiresAt,
           updatedAt: staff.updatedAt,
         })
         .from(staff)
@@ -185,8 +183,10 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
             merchantId: staff.merchantId,
             outletId: staff.outletId,
             name: staff.name,
+            pin: staff.pin,
             role: staff.role,
             isActive: staff.isActive,
+            staffInviteExpiresAt: staff.staffInviteExpiresAt,
             updatedAt: staff.updatedAt,
           })
           .from(staff)
@@ -232,8 +232,10 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
             merchantId: staff.merchantId,
             outletId: staff.outletId,
             name: staff.name,
+            pin: staff.pin,
             role: staff.role,
             isActive: staff.isActive,
+            staffInviteExpiresAt: staff.staffInviteExpiresAt,
             updatedAt: staff.updatedAt,
           });
 
@@ -263,14 +265,18 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
     async ({ body, session, set }) => {
       let merchantId: string;
       let name: string;
-      let pin: string;
+      let pin: string | null = null;
       try {
         merchantId = requireNonEmptyString(body.merchantId, "merchantId");
         name = requireNonEmptyString(body.name, "name", {
           minLength: 1,
           maxLength: 100,
         });
-        pin = requirePin(body.pin);
+        // Team members join PIN-less; only onboarding sends the owner's own
+        // final PIN.
+        if (body.pin !== undefined) {
+          pin = requirePin(body.pin);
+        }
       } catch (error) {
         if (error instanceof BadRequestError) {
           set.status = error.status;
@@ -284,7 +290,7 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
         new ForbiddenRequestError()
       );
 
-      const pinHash = await hashPin(pin);
+      const pinHash = pin === null ? null : await hashPin(pin);
       const now = new Date().toISOString();
 
       const created = await db.transaction(async (tx) => {
@@ -292,7 +298,9 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
           .insert(staff)
           .values({
             merchantId,
-            outletId: body.outletId ?? null,
+            // Empty string would violate the outlets foreign key — treat it
+            // as "no outlet" the same as an omitted field.
+            outletId: body.outletId ? body.outletId : null,
             name,
             pin: pinHash,
             role: requireRole(body.role),
@@ -331,8 +339,10 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
           merchantId: staff.merchantId,
           outletId: staff.outletId,
           name: staff.name,
+          pin: staff.pin,
           role: staff.role,
           isActive: staff.isActive,
+          staffInviteExpiresAt: staff.staffInviteExpiresAt,
           updatedAt: staff.updatedAt,
         })
         .from(staff)
@@ -378,6 +388,8 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
 
       const pinHash = await hashPin(pin);
       const now = new Date().toISOString();
+      // An owner-set reset is FINAL: the owner deliberately hands this PIN
+      // over, so there is no forced-change flag to clear.
       const updated = await db.transaction(async (tx) => {
         const [result] = await tx
           .update(staff)
@@ -403,7 +415,7 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
     },
     async ({ body, session, set }) => {
       const [existing] = await db
-        .select({ merchantId: staff.merchantId })
+        .select({ merchantId: staff.merchantId, role: staff.role })
         .from(staff)
         .where(eq(staff.id, body.id))
         .limit(1);
@@ -411,6 +423,13 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
       if (!existing) {
         set.status = 404;
         return { error: "Staff not found" };
+      }
+
+      // The owner row anchors the merchant — deactivating it would lock
+      // every owner out of staff management and the claim flow.
+      if (existing.role === "owner") {
+        set.status = 400;
+        return { error: "Tidak bisa menonaktifkan pemilik toko" };
       }
 
       throwIfFalse(
@@ -425,6 +444,9 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
           .set({
             isActive: false,
             deletedAt: now,
+            staffInviteCode: null,
+            staffInviteExpiresAt: null,
+            syncUpdatedAt: Date.now(),
             updatedAt: now,
           })
           .where(eq(staff.id, body.id));
@@ -434,4 +456,298 @@ export const staffRoutes = new Elysia({ prefix: "/api/staff" })
         success: true,
       };
     }
+  )
+  .post(
+    "/update",
+    {
+      body: StaffUpdateRequest,
+    },
+    async ({ body, session, set }) => {
+      const [existing] = await db
+        .select({
+          merchantId: staff.merchantId,
+          isActive: staff.isActive,
+          role: staff.role,
+        })
+        .from(staff)
+        .where(eq(staff.id, body.id))
+        .limit(1);
+
+      if (!existing) {
+        set.status = 404;
+        return { error: "Staff not found" };
+      }
+
+      // Owner rows keep their role: demoting the merchant's anchor owner
+      // would break the claim flow and lock owners out of staff management.
+      if (
+        existing.role === "owner" &&
+        body.role !== undefined &&
+        body.role !== "owner"
+      ) {
+        set.status = 400;
+        return { error: "Peran pemilik toko tidak bisa diubah" };
+      }
+
+      throwIfFalse(
+        await verifyMerchantAccess(session.userId, existing.merchantId),
+        new ForbiddenRequestError()
+      );
+
+      let name: string | undefined;
+      let role: "cashier" | "manager" | "owner" | undefined;
+      try {
+        if (body.name !== undefined) {
+          name = requireNonEmptyString(body.name, "name", {
+            minLength: 1,
+            maxLength: 100,
+          });
+        }
+        if (body.role !== undefined) {
+          role = requireRole(body.role);
+        }
+      } catch (error) {
+        if (error instanceof BadRequestError) {
+          set.status = error.status;
+          return { error: error.message };
+        }
+        throw error;
+      }
+
+      const now = new Date().toISOString();
+      const [updated] = await db
+        .update(staff)
+        .set({
+          ...(name === undefined ? {} : { name }),
+          ...(role === undefined ? {} : { role }),
+          syncUpdatedAt: Date.now(),
+          updatedAt: now,
+        })
+        .where(eq(staff.id, body.id))
+        .returning();
+
+      return {
+        staff: encodeStaff({
+          ...updated,
+          outletId: updated.outletId,
+        }),
+      };
+    }
+  )
+  .post(
+    "/invite",
+    {
+      body: StaffInviteRequest,
+    },
+    async ({ body, session, set }) => {
+      const [existing] = await db
+        .select({
+          merchantId: staff.merchantId,
+          isActive: staff.isActive,
+          staffInviteExpiresAt: staff.staffInviteExpiresAt,
+        })
+        .from(staff)
+        .where(eq(staff.id, body.staffId))
+        .limit(1);
+
+      if (!existing) {
+        set.status = 404;
+        return { error: "Staff not found" };
+      }
+
+      throwIfFalse(
+        await verifyMerchantAccess(session.userId, existing.merchantId),
+        new ForbiddenRequestError()
+      );
+
+      throwIfFalse(existing.isActive, new ForbiddenRequestError());
+
+      // Overwriting any outstanding code invalidates it — regeneration is
+      // the revoke mechanism for unclaimed invites.
+      const code = generateInviteCode();
+      const expiresAt = new Date(Date.now() + INVITE_CODE_TTL_MS).toISOString();
+      const now = new Date().toISOString();
+
+      const [updated] = await db
+        .update(staff)
+        .set({
+          staffInviteCode: code,
+          staffInviteExpiresAt: expiresAt,
+          syncUpdatedAt: Date.now(),
+          updatedAt: now,
+        })
+        .where(eq(staff.id, body.staffId))
+        .returning();
+
+      return {
+        code,
+        expiresAt,
+        staff: encodeStaff({
+          ...updated,
+          outletId: updated.outletId,
+        }),
+      };
+    }
   );
+
+/* ── PIN elevation: owner PIN (verified server-side) → short-lived session ── */
+
+const ELEVATE_WINDOW_MS = 60_000;
+const ELEVATE_MAX_ATTEMPTS = 5;
+const elevateAttempts = new Map<
+  string,
+  { count: number; windowStart: number; lockedUntil: number }
+>();
+
+/**
+ * PIN elevation: the owner PIN (typed on a registered device) is verified
+ * server-side against active owner staff rows; a match mints a short-lived
+ * Narvik session for the owner's cloud user, letting team-management calls
+ * run without a full email login.
+ */
+export const staffElevateRateLimiter = {
+  check(key: string): number {
+    const record = elevateAttempts.get(key);
+    if (!record) {
+      return 0;
+    }
+    return record.lockedUntil > Date.now()
+      ? Math.ceil((record.lockedUntil - Date.now()) / 1000)
+      : 0;
+  },
+  recordFailure(key: string): void {
+    const record = elevateAttempts.get(key) ?? {
+      count: 0,
+      windowStart: Date.now(),
+      lockedUntil: 0,
+    };
+    if (Date.now() - record.windowStart > ELEVATE_WINDOW_MS) {
+      record.count = 0;
+      record.windowStart = Date.now();
+    }
+    record.count += 1;
+    if (record.count >= ELEVATE_MAX_ATTEMPTS) {
+      record.lockedUntil = Date.now() + ELEVATE_WINDOW_MS;
+      record.count = 0;
+    }
+    elevateAttempts.set(key, record);
+  },
+  clear(key: string): void {
+    elevateAttempts.delete(key);
+  },
+};
+
+async function resolveOwnerByPin(
+  merchantId: string,
+  pin: string
+): Promise<string | null> {
+  const rows = await db
+    .select({
+      id: staff.id,
+      cloudUserId: staff.cloudUserId,
+      pin: staff.pin,
+    })
+    .from(staff)
+    .where(
+      and(
+        eq(staff.merchantId, merchantId),
+        eq(staff.role, "owner"),
+        eq(staff.isActive, true)
+      )
+    );
+
+  for (const row of rows) {
+    if (!(row.pin && row.cloudUserId)) {
+      continue;
+    }
+    if (await verifyPinHash(row.pin, pin)) {
+      return row.cloudUserId;
+    }
+  }
+  return null;
+}
+
+export const staffElevateRoute = new Elysia({ prefix: "/api/staff" }).post(
+  "/elevate",
+  {
+    body: StaffElevateRequest,
+  },
+  async ({ body, request, set }) => {
+    const bearer = getBearerToken(request);
+    if (!(bearer && isDeviceToken(bearer))) {
+      set.status = 401;
+      return { error: "Unauthorized" };
+    }
+    const device = await getActiveDeviceByToken(bearer);
+    if (!device) {
+      set.status = 401;
+      return { error: "Unauthorized" };
+    }
+
+    const rateKey = `${device.id}:${body.merchantId}`;
+    const lockedFor = staffElevateRateLimiter.check(rateKey);
+    if (lockedFor > 0) {
+      set.status = 429;
+      return {
+        error: `Terlalu banyak percobaan. Coba lagi dalam ${lockedFor}s.`,
+      };
+    }
+
+    let merchantId: string;
+    try {
+      merchantId = requireNonEmptyString(body.merchantId, "merchantId");
+    } catch (error) {
+      if (error instanceof BadRequestError) {
+        set.status = error.status;
+        return { error: error.message };
+      }
+      throw error;
+    }
+
+    // The device token pins the merchant: elevation is only valid for the
+    // store this device is registered to.
+    if (device.merchantId !== merchantId) {
+      console.log(
+        JSON.stringify({
+          lvl: "warn",
+          msg: "staff elevate merchant_mismatch",
+          origin: "API",
+          device_id: device.id,
+          device_merchant_id: device.merchantId,
+          requested_merchant_id: merchantId,
+        })
+      );
+      set.status = 403;
+      return { error: "Forbidden" };
+    }
+
+    const cloudUserId = await resolveOwnerByPin(merchantId, body.pin);
+    if (!cloudUserId) {
+      staffElevateRateLimiter.recordFailure(rateKey);
+      console.log(
+        JSON.stringify({
+          lvl: "warn",
+          msg: "staff elevate pin_mismatch",
+          origin: "API",
+          device_id: device.id,
+          merchant_id: merchantId,
+        })
+      );
+      set.status = 401;
+      return { error: "PIN pemilik salah" };
+    }
+
+    staffElevateRateLimiter.clear(rateKey);
+    const { token } = await narvik.createSession(cloudUserId);
+    console.log(
+      JSON.stringify({
+        lvl: "info",
+        msg: "staff elevate ok",
+        origin: "API",
+        device_id: device.id,
+        user_id: cloudUserId,
+      })
+    );
+    return { sessionToken: token };
+  }
+);

@@ -16,20 +16,20 @@ Format:
 Rules:
 
 - `ORIGIN` is `JS` or `RUST`.
-- `DOMAIN` is one of `ASSET`, `AUTH`, `DB`, `PHOTO`, `POS`, `PRINTER`, `SETTINGS`, `SYNC`, `UI`.
+- `DOMAIN` is one of `ASSET`, `AUTH`, `DB`, `PHOTO`, `POS`, `PRINTER`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`.
 - Put variable data at the end as `snake_case=value`.
 - JS actions come from `apps/pos-app/src/lib/logger.ts`; `load_printers:failed` becomes `LOAD_PRINTERS_FAILED`.
 
 Useful grep:
 
 ```bash
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
+PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
 ```
 
 Crash and native-failure follow-up:
 
 ```bash
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
+PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
 ```
 
 ## JS Prefixes
@@ -66,6 +66,31 @@ PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -
 | `[JS] [AUTH:STARTUP_BACKGROUND_FAILED]` | `lib/auth/startup.ts` — background handshake failed (non-fatal, silent to the user) |
 | `[JS] [AUTH:REQUEST]` | `lib/auth/cloud.ts` |
 | `[JS] [AUTH:RESPONSE]` | `lib/auth/cloud.ts` |
+| `[JS] [AUTH:CONTINUE_AFTER_AUTH]` | `pages/auth/use-cloud-auth-flow.ts` — cloud login done, `merchant_count` decides picker vs onboarding |
+| `[JS] [AUTH:MERCHANT_SELECTED]` | `pages/auth/use-cloud-auth-flow.ts` — merchant tapped in picker |
+| `[JS] [AUTH:OUTLETS_LOADED]` /`[AUTH:OUTLETS_LOAD_FAILED]` | `pages/auth/use-cloud-auth-flow.ts` — outlet list fetched for the picked merchant |
+| `[JS] [AUTH:REGISTERS_LOAD_REQUEST]` /`[AUTH:REGISTERS_LOAD_RESULT]` /`[AUTH:REGISTERS_LOAD_FAILED]` | `pages/auth/use-cloud-auth-flow.ts` — register list fetch at the register-picker step (`count` + `names` on result) |
+| `[JS] [AUTH:DEVICE_REGISTER_REQUEST]` /`[AUTH:DEVICE_REGISTER_COMPLETED]` /`[AUTH:DEVICE_REGISTER_FAILED]` | `pages/auth/use-cloud-auth-flow.ts` — tablet setup exchange (owner session swapped for a device token, session cleared) |
+| `[JS] [AUTH:DEVICE_JOIN_REQUEST]` /`[AUTH:DEVICE_JOIN_COMPLETED]` /`[AUTH:DEVICE_JOIN_FAILED]` | `pages/auth/join/index.tsx` — staff invite-code device binding |
+| `[JS] [AUTH:DEVICE_TOKEN_PERSISTED]` /`[AUTH:DEVICE_TOKEN_PERSIST_FAILED]` /`[AUTH:DEVICE_TOKEN_CLEARED]` /`[AUTH:DEVICE_TOKEN_CLEAR_FAILED]` /`[AUTH:DEVICE_TOKEN_LOAD_FAILED]` | `lib/auth/device.ts` — Keystore-backed device token slots |
+| `[JS] [AUTH:STAFF_PIN_SET_LOCAL]` | `lib/auth/session.ts` — PIN set on-device (tablet activation, lupa-PIN recovery, or self-service change), hashed on-device, synced via outbox |
+| `[JS] [AUTH:STAFF_AUTHORIZATION_GRANTED]` /`[AUTH:STAFF_AUTHORIZATION_FAILED]` | `pages/auth/pin/use-pin-auth.ts` — owner/supervisor PIN vouches for a PIN-less (belum aktif) or locked-out account on the tablet (`staff_id`, `approver_role` on grant); the staff member then sets their own PIN |
+| `[JS] [AUTH:OUTLET_CONTEXT_APPLIED]` /`[AUTH:OUTLET_CONTEXT_APPLY_FAILED]` | `lib/auth/startup.ts` — device outlet/register context resolved from the server (fresh join, cleared storage, or outlet switch); repair failure is non-fatal and retried on next startup |
+| `[JS] [AUTH:OUTLET_SWITCHED]` | `lib/auth/startup.ts` — owner/supervisor home-page outlet switch; context rebound and the new outlet's handshake ran |
+| `[JS] [AUTH:OWN_PIN_SET_AT_JOIN]` | `pages/auth/join/index.tsx` — karyawan's initial PIN set right after invite-code join (single server call, no current PIN); success then auto-logs them into the kasir |
+| `[JS] [AUTH:REDIRECT_JOINED_DEVICE]` | `lib/auth/provider.tsx` — staff-bound personal device routed to /auth/join |
+| `[JS] [SYNC:HEADERS_SET_SKIPPED]` | `lib/api/sync-client-provider.tsx` — no device or session credential available for sync |
+| `[JS] [TEAM:ELEVATION_GRANTED]` /`[TEAM:ELEVATION_FAILED]` | `pages/setting/member-detail.tsx` — in-memory owner elevation for team management; `pages/setting/add-member.tsx` logs the same grant plus `TEAM:ELEVATION_REQUIRED` when the PIN prompt opens |
+| `[JS] [TEAM:MEMBER_CREATED]` /`[TEAM:MEMBER_CREATE_FAILED]` | `pages/setting/components/member-detail.tsx` — Add Karyawan (nama + role, no owner-invented PIN) |
+| `[JS] [TEAM:INVITE_GENERATED]` /`[TEAM:INVITE_FAILED]` | `pages/setting/components/member-detail.tsx` — per-staff invite code generation/regeneration |
+| `[JS] [TEAM:PIN_RESET]` /`[TEAM:PIN_RESET_FAILED]` | `pages/setting/components/member-detail.tsx` — owner reset to a new final PIN (no temporary-PIN flag) |
+| `[JS] [TEAM:MEMBER_DEACTIVATED]` /`[TEAM:DEACTIVATE_FAILED]` | `pages/setting/components/member-detail.tsx` — soft delete + handle release |
+| `[JS] [TEAM:ROLE_CHANGED]` /`[TEAM:ROLE_CHANGE_FAILED]` | `pages/setting/components/member-detail.tsx` — kasir ↔ supervisor |
+| `[JS] [TEAM:ACTION_TAPPED]` | `pages/setting/components/member-detail.tsx` — sheet action tapped (invite/toggle_role/reset_pin/deactivate, staff_id); pair with PENDING_ACTION_EXECUTED to catch accidental double-fires |
+| `[JS] [TEAM:PENDING_ACTION_EXECUTED]` | `pages/setting/components/member-detail.tsx` — stored action ran after owner-PIN elevation (has_action) |
+| `[JS] [TEAM:WEB_SHARE_FAILED]` /`[TEAM:NATIVE_SHARE_FAILED]` /`[TEAM:WA_ME_FALLBACK_FAILED]` | `lib/share.ts` — hand-over share chain (Web Share API → Android chooser → wa.me) |
+| `[JS] [POS:ORDER_CANCELLED]` /`[POS:ORDER_CANCEL_FAILED]` | `pages/transactions/index.tsx` — cancel with attribution (cancelled_by, approved_by) |
+
 | `[JS] [AUTH:CREATE_MERCHANT_FAILED]` | `pages/onboarding.tsx` |
 | `[JS] [AUTH:CREATE_OUTLET_FAILED]` | `pages/onboarding.tsx` |
 | `[JS] [AUTH:CREATE_PIN_FAILED]` | `pages/onboarding.tsx` |

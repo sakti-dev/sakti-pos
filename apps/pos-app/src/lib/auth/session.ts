@@ -1,8 +1,10 @@
+import dayjs from "dayjs";
 import { eq } from "drizzle-orm";
 import { createSignal } from "solid-js";
 import { db, TABLE } from "~/db";
 import type { AuthUser } from "~/lib/auth/pin";
 import { changePin, verifyPin } from "~/lib/auth/pin";
+import { hashPin } from "~/lib/auth/pin-hash";
 import { createLogger, DEFAULT_BUSINESS_TIMEZONE } from "~/lib/utils";
 
 const sessionLogger = createLogger({
@@ -57,7 +59,8 @@ export const login = async (
 };
 
 export const loginWithCloudStaff = async (
-  staffId: string
+  staffId: string,
+  cloudStaff?: { name: string; role: string }
 ): Promise<AuthUser> => {
   sessionLogger.info("login_with_cloud_staff:request", { staffId });
   const rows = await db
@@ -77,6 +80,23 @@ export const loginWithCloudStaff = async (
     role: row?.role,
     staffId,
   });
+
+  // First setup: the row may not have landed locally yet. The cloud just
+  // vouched for this identity, so start the session from cloud data — the
+  // row arrives with the resync already in flight. Deactivation can only be
+  // enforced once the row exists (it blocks every later PIN login).
+  if (!row && cloudStaff) {
+    const authUser = {
+      id: staffId,
+      name: cloudStaff.name,
+      role: cloudStaff.role as AuthUser["role"],
+    };
+    setUser(authUser);
+    setLastUserId(authUser.id);
+    sessionLogger.info("login_with_cloud_staff:cloud_fallback", { staffId });
+    return authUser;
+  }
+
   if (!row) {
     const localStaff = await db
       .select({
@@ -135,16 +155,55 @@ export const changeCurrentUserPin = async (newPin: string) => {
   await changePin(u.id, newPin);
 };
 
-export const getActiveStaff = async (): Promise<AuthUser[]> => {
+/**
+ * Set a staff PIN on this device: hash on-device, write the local staff row,
+ * and enqueue the change for sync — no cloud session required. Used by the
+ * tablet activation flow (belum-aktif accounts, forgotten PINs) and by a
+ * member changing their own PIN from the detail page.
+ */
+export const setStaffPinLocal = async (
+  staffId: string,
+  newPin: string
+): Promise<void> => {
+  const pinHash = await hashPin(newPin);
+  const now = dayjs().toISOString();
+  const { getSyncClient } = await import("~/lib/api/sync");
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    await tx
+      .update(TABLE.staff)
+      .set({
+        pin: pinHash,
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(eq(TABLE.staff.id, staffId));
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: staffId,
+      table: TABLE.staff,
+    });
+  });
+  sessionLogger.info("staff_pin_set_local", { staffId });
+};
+
+export const getActiveStaff = async (): Promise<
+  (AuthUser & { hasPin: boolean })[]
+> => {
   const rows = await db
     .select({
+      hasPin: TABLE.staff.pin,
       id: TABLE.staff.id,
       name: TABLE.staff.name,
       role: TABLE.staff.role,
     })
     .from(TABLE.staff)
     .where(eq(TABLE.staff.isActive, true));
-  return rows.map((r) => ({ ...r, role: r.role as AuthUser["role"] }));
+  return rows.map((r) => ({
+    hasPin: r.hasPin !== null,
+    id: r.id,
+    name: r.name,
+    role: r.role as AuthUser["role"],
+  }));
 };
 
 // --- Device / terminal context (merchant, outlet, register, timezone) ---

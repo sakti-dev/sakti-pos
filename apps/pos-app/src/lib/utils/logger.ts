@@ -23,6 +23,7 @@ export type LogDomain =
   | "SETTINGS"
   | "SHIFT"
   | "SYNC"
+  | "TEAM"
   | "UI"
   | "WALLET";
 

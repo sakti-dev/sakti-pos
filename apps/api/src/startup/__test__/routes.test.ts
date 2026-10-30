@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "bun:test";
 const mockInsert = vi.fn();
 const mockSelect = vi.fn();
 const mockGetSessionFromRequest = vi.fn();
+const mockGetActiveDeviceByToken = vi.fn();
 interface MockDb {
   insert: typeof mockInsert;
   select: typeof mockSelect;
@@ -21,8 +22,19 @@ vi.mock("../../db", () => ({
 }));
 
 vi.mock("../../lib/session", () => ({
+  getBearerToken: (request: Request) => {
+    const authHeader = request.headers.get("authorization");
+    return authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  },
   getSessionFromRequest: (...args: unknown[]) =>
     mockGetSessionFromRequest(...args),
+}));
+
+vi.mock("../../devices/service", () => ({
+  getActiveDeviceByToken: (...args: unknown[]) =>
+    mockGetActiveDeviceByToken(...args),
+  isDeviceToken: (token: unknown) =>
+    typeof token === "string" && token.startsWith("sakti_dev_"),
 }));
 
 vi.mock("cloudflare:workers", () => ({
@@ -40,12 +52,15 @@ const { startupRoutes } = await import("../routes");
 
 function makeJsonRequest(
   path: string,
-  options: { body?: unknown; cookie?: string } = {}
+  options: { body?: unknown; bearer?: string; cookie?: string } = {}
 ) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
   };
+  if (options.bearer) {
+    headers.authorization = `Bearer ${options.bearer}`;
+  }
   if (options.cookie) {
     headers.cookie = options.cookie;
   }
@@ -215,5 +230,38 @@ describe("startup handshake", () => {
 
     expect(response.status).toBe(403);
     expect(mockInsert).not.toHaveBeenCalled();
+  });
+
+  test("POST /api/startup with a device token applies the store invariants", async () => {
+    mockGetActiveDeviceByToken.mockResolvedValue({
+      id: "device-1",
+      merchantId: "merchant-1",
+      outletId: "outlet-1",
+      staffId: null,
+    });
+    // queue: 1) outlet, 2) existing wallets (none), 3) payment settings
+    mockSelect.mockImplementation(() => ({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockImplementation(() => {
+          const rows = queue.shift() ?? [];
+          const result = Promise.resolve(rows);
+          return Object.assign(result, { limit: () => result });
+        }),
+      }),
+    }));
+    const queue = [[{ id: "outlet-1", merchantId: "merchant-1" }], [], []];
+    mockInsert.mockImplementation(() => ({
+      values: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    const response = await makeJsonRequest("/api/startup", {
+      bearer: "sakti_dev_abc",
+      body: { outletId: "outlet-1" },
+    });
+
+    expect(response.status).toBe(200);
+    const decoded = (await response.json()) as Record<string, unknown>;
+    expect(decoded.applied).toContain("ensure_default_wallets");
+    expect(mockInsert).toHaveBeenCalled();
   });
 });

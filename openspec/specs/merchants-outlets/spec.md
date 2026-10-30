@@ -23,7 +23,7 @@ Merchant (1) ──→ (N) Outlet (1) ──→ (N) Register
 
 ## Requirements
 
-### R1: Merchant Creation
+### Requirement: R1: Merchant Creation
 
 The system SHALL allow authenticated users to create merchants.
 
@@ -34,7 +34,7 @@ The system SHALL allow authenticated users to create merchants.
 **WHEN** an unauthenticated user attempts to create a merchant
 **THEN** the system SHALL return 401 Unauthorized
 
-### R2: Merchant Listing
+### Requirement: R2: Merchant Listing
 
 The system SHALL list merchants accessible to the authenticated user.
 
@@ -42,7 +42,7 @@ The system SHALL list merchants accessible to the authenticated user.
 **THEN** the system SHALL return all merchants where the user has a membership in `user_merchants`
 **AND** each entry SHALL include `merchantId`, `name`, and `role`
 
-### R3: Outlet Creation
+### Requirement: R3: Outlet Creation
 
 The system SHALL allow creation of outlets scoped to a merchant.
 
@@ -59,7 +59,7 @@ The system SHALL allow creation of outlets scoped to a merchant.
 **WHEN** an authenticated user attempts to create an outlet for a merchant they don't have access to
 **THEN** the system SHALL return 403 Forbidden
 
-### R4: Outlet Listing
+### Requirement: R4: Outlet Listing
 
 The system SHALL list outlets for a given merchant.
 
@@ -68,7 +68,7 @@ The system SHALL list outlets for a given merchant.
 **AND** return all outlets belonging to that merchant
 **AND** each outlet SHALL include `id`, `merchantId`, `name`, `address`, `timezone`, `isActive`, `receiptName`, `receiptAddress`
 
-### R5: Outlet Update
+### Requirement: R5: Outlet Update
 
 The system SHALL allow updating outlet properties.
 
@@ -80,7 +80,7 @@ The system SHALL allow updating outlet properties.
 **WHEN** the outlet does not exist
 **THEN** the system SHALL return 404 "Outlet not found"
 
-### R6: Outlet Timezone Configuration
+### Requirement: R6: Outlet Timezone Configuration
 
 The system SHALL support per-outlet timezone configuration.
 
@@ -98,7 +98,7 @@ The system SHALL support per-outlet timezone configuration.
 **WHEN** no timezone is configured
 **THEN** the system SHALL default to `Asia/Jakarta`
 
-### R7: Receipt Header Customization
+### Requirement: R7: Receipt Header Customization
 
 The system SHALL support per-outlet receipt header customization.
 
@@ -121,7 +121,7 @@ The system SHALL support per-outlet receipt header customization.
 **THEN** the system SHALL update `receiptName` and `receiptAddress` on the outlet
 **AND** enqueue a sync change
 
-### R8: Register Creation
+### Requirement: R8: Register Creation
 
 The system SHALL allow creation of registers scoped to an outlet.
 
@@ -131,14 +131,14 @@ The system SHALL allow creation of registers scoped to an outlet.
 **AND** set `pairingExpiresAt` to 24 hours from creation
 **AND** return the created register
 
-### R9: Register Listing
+### Requirement: R9: Register Listing
 
 The system SHALL list registers for a given outlet.
 
 **WHEN** an authenticated user with outlet ownership calls `POST /api/registers/list` with `outletId`
 **THEN** the system SHALL return all registers belonging to that outlet
 
-### R10: Register Soft-Delete
+### Requirement: R10: Register Soft-Delete
 
 The system SHALL support soft-deleting registers.
 
@@ -150,7 +150,7 @@ The system SHALL support soft-deleting registers.
 **WHEN** the register does not exist
 **THEN** the system SHALL return 404 "Register not found"
 
-### R11: Register Pairing (Device Pairing)
+### Requirement: R11: Register Pairing (Device Pairing)
 
 The system SHALL support pairing POS devices to registers via pairing codes.
 
@@ -170,7 +170,7 @@ The system SHALL support pairing POS devices to registers via pairing codes.
 **WHEN** the pairing code was already used (cleared)
 **THEN** the system SHALL return 400 "Pairing code expired"
 
-### R12: Outlet Context Store (POS App)
+### Requirement: R12: Outlet Context Store (POS App)
 
 The system SHALL maintain outlet context on the POS device.
 
@@ -188,7 +188,7 @@ The system SHALL maintain outlet context on the POS device.
 **WHEN** `isDevicePaired` is called
 **THEN** the system SHALL return `true` if `currentOutletId` is not null, `false` otherwise
 
-### R13: Cloud Auth Flow (Merchant & Outlet Selection)
+### Requirement: R13: Cloud Auth Flow (Merchant & Outlet Selection)
 
 The system SHALL support merchant and outlet selection during cloud authentication.
 
@@ -211,7 +211,7 @@ The system SHALL support merchant and outlet selection during cloud authenticati
 **WHEN** the selected merchant has no outlets
 **THEN** the system SHALL navigate to onboarding with `merchantId` query param
 
-### R14: Onboarding Flow (Merchant & Outlet Creation)
+### Requirement: R14: Onboarding Flow (Merchant & Outlet Creation)
 
 The system SHALL support creating a merchant and first outlet during onboarding.
 
@@ -227,7 +227,7 @@ The system SHALL support creating a merchant and first outlet during onboarding.
 **WHEN** PIN setup completes
 **THEN** the system SHALL create owner staff via `createStaffApi`, sync, and log in
 
-### R15: Outlet Selector (POS UI)
+### Requirement: R15: Outlet Selector (POS UI)
 
 The system SHALL display an outlet selector when multiple outlets exist.
 
@@ -239,7 +239,7 @@ The system SHALL display an outlet selector when multiple outlets exist.
 **WHEN** only one outlet exists
 **THEN** the system SHALL not render the selector
 
-### R16: Sync Scope
+### Requirement: R16: Sync Scope
 
 The system SHALL sync outlet and register data between API and POS app.
 
@@ -254,7 +254,7 @@ The system SHALL sync outlet and register data between API and POS app.
 **WHEN** a new register is created on the API
 **THEN** it SHALL sync to the POS app for the corresponding outlet
 
-### R17: Access Control
+### Requirement: R17: Access Control
 
 The system SHALL enforce merchant-scoped access control.
 
@@ -264,16 +264,7 @@ The system SHALL enforce merchant-scoped access control.
 **WHEN** the user does not have a membership row
 **THEN** the system SHALL return 403 Forbidden
 
-## Out of Scope
-
-- Merchant deletion (not implemented)
-- Outlet hard-delete (soft-delete via `isActive` only)
-- Register reassignment between outlets
-- Merchant transfer between users
-- Bulk outlet/register operations
-- Outlet-specific pricing (handled by `outlet_products` in products domain)
-
-### R18: Merchant Business Type
+### Requirement: R18: Merchant Business Type
 
 The system SHALL record a business type on each merchant to drive feature-flag gating in the POS frontend (e.g., hiding raw-ingredient workflows for retail-only tenants).
 
@@ -318,3 +309,12 @@ The system SHALL support per-outlet tax configuration so multi-region merchants 
 - **WHEN** a merchant has two outlets, one with `useTax = true, taxPercentage = 11` and another with `useTax = false`
 - **THEN** each outlet's tax configuration SHALL be independent (per-row on `outlets`)
 - **AND** neither SHALL inherit from the other
+
+## Out of Scope
+
+- Merchant deletion (not implemented)
+- Outlet hard-delete (soft-delete via `isActive` only)
+- Register reassignment between outlets
+- Merchant transfer between users
+- Bulk outlet/register operations
+- Outlet-specific pricing (handled by `outlet_products` in products domain)

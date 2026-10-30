@@ -4,6 +4,7 @@ mod db;
 mod hardware;
 mod logging;
 mod qris;
+mod share;
 mod theme;
 
 use tauri_plugin_baresync::builder::Builder as BaresyncBuilder;
@@ -51,6 +52,7 @@ pub fn run() {
         .plugin(tauri_plugin_image_pipeline::init())
         .plugin(single_instance_plugin())
         .plugin(auth::init())
+        .plugin(share::init())
         .plugin(hardware::printer::init())
         .plugin(theme::init())
         .plugin(qris::init())
@@ -62,7 +64,7 @@ pub fn run() {
                 ))
                 .db_path("baresync.db")
                 .contract_json(include_str!(
-                    "../../../../packages/sync-contract/generated/2026-10-05/sync-contract.json"
+                    "../../../../packages/sync-contract/generated/2026-10-09/sync-contract.json"
                 ))
                 .migrations_path("migrations")
                 .poll_interval_secs(30)
@@ -75,6 +77,10 @@ pub fn run() {
             auth::save_auth_token,
             auth::get_auth_token,
             auth::clear_auth_token,
+            auth::save_device_token,
+            auth::get_device_token,
+            auth::clear_device_token,
+            share::share_text,
             db::snapshot::export_db_snapshot,
             hardware::printer::list_paired_thermal_printers,
             hardware::printer::test_thermal_printer,

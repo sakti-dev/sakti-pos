@@ -6,7 +6,7 @@ The Orders domain manages the complete lifecycle of a point-of-sale transaction:
 
 ## Requirements
 
-### R1: Cart Management
+### Requirement: R1: Cart Management
 
 The system SHALL maintain an in-memory reactive cart that tracks products and quantities during a POS session.
 
@@ -31,7 +31,7 @@ The system SHALL maintain an in-memory reactive cart that tracks products and qu
 **WHEN** the cart contains items
 **THEN** the system SHALL display the item count and running total in IDR.
 
-### R2: Product Browsing and Filtering
+### Requirement: R2: Product Browsing and Filtering
 
 The system SHALL display active products grouped by category, with category tabs for filtering and a search field for text-based filtering.
 
@@ -44,7 +44,7 @@ The system SHALL display active products grouped by category, with category tabs
 **WHEN** no category is selected and no search text is entered
 **THEN** the system SHALL display all active products across all categories.
 
-### R3: Order Creation
+### Requirement: R3: Order Creation
 
 The system SHALL create an order atomically within a single transaction that inserts the order record, all order item records, and enqueues sync outbox entries.
 
@@ -66,7 +66,7 @@ The system SHALL create an order atomically within a single transaction that ins
 **WHEN** order creation fails
 **THEN** the system SHALL display an error toast ("Gagal membuat pesanan") and leave the cart unchanged.
 
-### R4: Order Number Generation
+### Requirement: R4: Order Number Generation
 
 The system SHALL generate order numbers in the format `YYYY-MM-DD-NNN`, where `YYYY-MM-DD` is the business date and `NNN` is a zero-padded 3-digit sequential number starting at 001 for each business day.
 
@@ -79,7 +79,7 @@ The system SHALL generate order numbers in the format `YYYY-MM-DD-NNN`, where `Y
 **WHEN** the business date is derived from the outlet timezone
 **THEN** the system SHALL use the outlet's configured timezone to determine the business date from the current UTC timestamp.
 
-### R5: Payment Processing
+### Requirement: R5: Payment Processing
 The system SHALL support three payment methods: `cash`, `qris_static`, and `qris_dynamic`. Tunai is always offered; QRIS Statis and QRIS Dinamis appear only when enabled in `payment_settings`.
 
 **WHEN** the payment method is `cash`
@@ -108,7 +108,7 @@ The system SHALL support three payment methods: `cash`, `qris_static`, and `qris
 - **WHEN** a sale completes via Tunai
 - **THEN** the order row records `payment_method = 'cash'` (unchanged from today)
 
-### R6: Order Status
+### Requirement: R6: Order Status
 
 The system SHALL assign each order a status of either `completed` or `cancelled`.
 
@@ -121,7 +121,7 @@ The system SHALL assign each order a status of either `completed` or `cancelled`
 **WHEN** a cashier attempts to cancel an order
 **THEN** the system SHALL NOT display the cancel action (hidden, not disabled).
 
-### R7: Order History
+### Requirement: R7: Order History
 
 The system SHALL display a chronological list of orders (newest first) with date range and status filtering.
 
@@ -143,7 +143,7 @@ The system SHALL display a chronological list of orders (newest first) with date
 **WHEN** order items are loaded for an expanded card
 **THEN** the system SHALL cache the items in memory to avoid re-fetching on subsequent expansions of the same order.
 
-### R8: Product and Price Snapshots on Order Items
+### Requirement: R8: Product and Price Snapshots on Order Items
 
 The system SHALL snapshot the product name and unit price at the time of order creation on each order item record.
 
@@ -156,7 +156,7 @@ The system SHALL snapshot the product name and unit price at the time of order c
 **WHEN** an order item is created with an `originalPriceMinorUnits` from the product
 **THEN** the system SHALL store it for potential future discount tracking.
 
-### R9: Daily Summary Aggregation
+### Requirement: R9: Daily Summary Aggregation
 
 The system SHALL compute and display a daily summary of completed orders for a given business date and outlet.
 
@@ -169,7 +169,7 @@ The system SHALL compute and display a daily summary of completed orders for a g
 **WHEN** the daily summary is displayed
 **THEN** the system SHALL show four summary cards: order count, total revenue, cash total, and QRIS total.
 
-### R10: Receipt Generation
+### Requirement: R10: Receipt Generation
 
 The system SHALL generate receipt data containing business info, line items, order info, payment info, and totals.
 
@@ -182,7 +182,7 @@ The system SHALL generate receipt data containing business info, line items, ord
 **WHEN** the user taps "Cetak Ulang" (Reprint)
 **THEN** the system SHALL re-send the last receipt data to the configured printer.
 
-### R11: Offline-First Order Persistence
+### Requirement: R11: Offline-First Order Persistence
 
 The system SHALL persist orders and their line items locally-first (offline-capable, synced when online). When an order completes at an outlet, the system SHALL additionally decrement the on-hand quantity of each tracked product in that order by its line quantity, within the same local transaction as the order write.
 
@@ -208,7 +208,7 @@ The system SHALL persist orders and their line items locally-first (offline-capa
 - **WHEN** an order completes while offline
 - **THEN** stock decrements apply locally and sync with the balance row when connectivity returns
 
-### R12: Order Item Modifier Snapshot
+### Requirement: R12: Order Item Modifier Snapshot
 
 The system SHALL capture product modifiers (sizes, add-ons — e.g., "Extra Shot", "Large", "Ice Level: Less") as a relational snapshot via an `order_item_modifiers` table, sibling to `order_items`. This extends the existing "Product and Price Snapshots on Order Items" pattern (R8) to modifier data.
 
@@ -242,7 +242,7 @@ The system SHALL capture product modifiers (sizes, add-ons — e.g., "Extra Shot
 - **THEN** the system SHALL query `order_item_modifiers WHERE modifierName = 'Extra Shot'` joined to `order_items` and `orders` filtered by date
 - (This query path is enabled by relational storage; JSON storage would require per-row parsing.)
 
-### R13: Modifier Selection at Cart-Add
+### Requirement: R13: Modifier Selection at Cart-Add
 
 The system SHALL open a selection sheet when a cashier taps a product with at least one attached, non-deleted modifier group, and SHALL add the product directly (today's behavior) when it has none.
 
@@ -270,7 +270,7 @@ The system SHALL open a selection sheet when a cashier taps a product with at le
 - **WHEN** the cashier leaves optional group "Es" unanswered via "Tanpa Es" and confirms
 - **THEN** no modifier snapshot SHALL be written for that group
 
-### R14: Recipe-Based Ingredient Deduction at Checkout
+### Requirement: R14: Recipe-Based Ingredient Deduction at Checkout
 
 When an order completes at an outlet, the system SHALL additionally decrement the on-hand quantity of each ingredient linked to the sold products by `qtyPerUnit × line quantity`, within the same local transaction as the order write, using the outlet's ingredient balance rows. Ingredient deduction SHALL be a guarded no-op when no live balance row exists, and a failure to deduct a specific ingredient SHALL NOT block or abort the sale.
 

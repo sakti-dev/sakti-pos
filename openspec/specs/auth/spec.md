@@ -6,7 +6,7 @@ Sakti POS uses a two-layer authentication system. Cloud authentication (email/pa
 
 ## Requirements
 
-### R1: Cloud Email/Password Registration
+### Requirement: R1: Cloud Email/Password Registration
 
 The system SHALL allow new users to register with email, password, and name via the cloud API.
 
@@ -21,7 +21,7 @@ The system SHALL allow new users to register with email, password, and name via 
 **WHEN** a user submits registration with an email that already exists
 **THEN** the system returns HTTP 409 with `{ error: "Email already registered" }`.
 
-### R2: Cloud Email/Password Login
+### Requirement: R2: Cloud Email/Password Login
 
 The system SHALL authenticate existing users with email and password.
 
@@ -35,7 +35,7 @@ The system SHALL authenticate existing users with email and password.
 **WHEN** a user submits login with an invalid email or password
 **THEN** the system returns HTTP 401 with `{ error: "Invalid email or password" }`.
 
-### R3: Google OAuth Authentication
+### Requirement: R3: Google OAuth Authentication
 
 The system SHALL support Google OAuth 2.0 with PKCE for user authentication.
 
@@ -53,7 +53,7 @@ The system SHALL support Google OAuth 2.0 with PKCE for user authentication.
 **WHEN** Google OAuth callback receives invalid state or code
 **THEN** the system returns HTTP 400 with an appropriate error message.
 
-### R4: Cloud Session Management
+### Requirement: R4: Cloud Session Management
 
 The system SHALL manage cloud sessions using the Narvik library with database-backed session storage.
 
@@ -70,7 +70,7 @@ The system SHALL manage cloud sessions using the Narvik library with database-ba
 **WHEN** a user logs out
 **THEN** the system invalidates the Narvik session, clears the session cookie, and clears the local token from `AuthStorage`.
 
-### R5: Auth Token Storage
+### Requirement: R5: Auth Token Storage
 
 The system SHALL store cloud session tokens using Android-native encrypted storage (Keystore AES-GCM).
 
@@ -88,7 +88,7 @@ The system SHALL store cloud session tokens using Android-native encrypted stora
 **WHEN** a session token is cleared
 **THEN** the system clears the cache, removes any localStorage entry, and invokes native `clear_auth_token`.
 
-### R6: Cloud Merchant/Outlet Selection After Auth
+### Requirement: R6: Cloud Merchant/Outlet Selection After Auth
 
 The system SHALL guide the user through merchant and outlet selection after cloud authentication.
 
@@ -109,7 +109,7 @@ The system SHALL guide the user through merchant and outlet selection after clou
 **WHEN** a cloud user has no merchants
 **THEN** the system redirects to `/onboarding`.
 
-### R7: Cloud-to-Staff Mapping (Staff Current)
+### Requirement: R7: Cloud-to-Staff Mapping (Staff Current)
 
 The system SHALL resolve or claim a POS staff row for the authenticated cloud user via `POST /api/staff/current`.
 
@@ -132,7 +132,7 @@ The system SHALL resolve or claim a POS staff row for the authenticated cloud us
 **WHEN** the cloud user is not an owner
 **THEN** the system returns `{ claimed: false, hasStaff: false, reason: "not-allowed" }`.
 
-### R8: Local PIN Authentication
+### Requirement: R8: Local PIN Authentication
 
 The system SHALL authenticate POS staff via 6-digit PIN verification against locally synced staff data.
 
@@ -156,7 +156,7 @@ The system SHALL authenticate POS staff via 6-digit PIN verification against loc
 **WHEN** the staff row does not exist
 **THEN** the system throws `Error("Staff not found")`.
 
-### R9: PIN Brute-Force Protection
+### Requirement: R9: PIN Brute-Force Protection
 
 The system SHALL lock the PIN input after 5 consecutive failed attempts for 30 seconds.
 
@@ -170,7 +170,7 @@ The system SHALL lock the PIN input after 5 consecutive failed attempts for 30 s
 **WHEN** the lockout duration expires
 **THEN** the system resets the attempt counter, clears the error, and re-enables the PIN input.
 
-### R10: Cloud Staff Login (Skip PIN)
+### Requirement: R10: Cloud Staff Login (Skip PIN)
 
 The system SHALL allow returning cloud users to log in without entering a PIN, using the cloud-to-staff mapping.
 
@@ -187,7 +187,7 @@ The system SHALL allow returning cloud users to log in without entering a PIN, u
 **WHEN** the cloud user has reason `ambiguous-owner` or `not-allowed`
 **THEN** the system navigates to `/login` for PIN-based auth.
 
-### R11: Staff Role-Based Access Control
+### Requirement: R11: Staff Role-Based Access Control
 
 The system SHALL enforce role-based access control for POS routes and API endpoints.
 
@@ -208,7 +208,7 @@ The system SHALL enforce role-based access control for POS routes and API endpoi
 **WHEN** a `manager` or `owner` logs in
 **THEN** the system navigates to `/` (dashboard).
 
-### R12: Device Pairing
+### Requirement: R12: Device Pairing
 
 The system SHALL allow POS devices to pair with an outlet using an 8-character alphanumeric pairing code.
 
@@ -228,7 +228,7 @@ The system SHALL allow POS devices to pair with an outlet using an 8-character a
 **WHEN** a user enters a code for an already-paired device
 **THEN** the system shows "Perangkat sudah dipasangkan" (HTTP 409).
 
-### R13: Device Pairing Detection
+### Requirement: R13: Device Pairing Detection
 
 The system SHALL detect whether a device is paired by checking for an outlet context in localStorage.
 
@@ -241,7 +241,7 @@ The system SHALL detect whether a device is paired by checking for an outlet con
 **WHEN** the device has an outlet context stored
 **THEN** `isDevicePaired()` returns `true` and unauthenticated users are directed to `/login` (PIN auth).
 
-### R14: Onboarding Flow
+### Requirement: R14: Onboarding Flow
 The system SHALL guide new users through merchant creation, outlet creation, preferences, and owner PIN setup.
 
 - Steps: `merchant` → `outlet` → `preferences` → `setup-pin`.
@@ -276,7 +276,7 @@ The system SHALL guide new users through merchant creation, outlet creation, pre
 - **WHEN** a user completes Step 3 (preferences)
 - **THEN** the tax toggle, tax percentage, initial cash, and business type are saved in local state and NOT sent to the API.
 
-### R15: PIN Change
+### Requirement: R15: PIN Change
 
 The system SHALL allow authenticated users to change their PIN via the cloud API.
 
@@ -290,7 +290,7 @@ The system SHALL allow authenticated users to change their PIN via the cloud API
 **WHEN** an unauthenticated user attempts to change PIN
 **THEN** the system throws "Not authenticated".
 
-### R16: API Staff Management
+### Requirement: R16: API Staff Management
 
 The system SHALL provide authenticated CRUD operations for staff records.
 

@@ -26,7 +26,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-10-05/api-synced-schema";
+} from "@sync-contract/generated/2026-10-09/api-synced-schema";
 import { createDrizzleSyncRepository } from "baresync/server/drizzle";
 import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
 import { db } from "../db";
@@ -224,8 +224,6 @@ export const repository = createDrizzleSyncRepository({
         outletId: requiredString(row.outletId, "registers.outletId"),
         name: requiredString(row.name, "registers.name"),
         shortId: requiredString(row.shortId, "registers.shortId"),
-        pairingCode: optionalString(row.pairingCode),
-        pairingExpiresAt: optionalString(row.pairingExpiresAt),
         isActive: requiredBoolean(row.isActive),
         lastSeenAt: optionalString(row.lastSeenAt),
         deletedAt: optionalString(row.deletedAt),
@@ -273,8 +271,6 @@ export const repository = createDrizzleSyncRepository({
               outletId: sql.raw("excluded.outlet_id"),
               name: sql.raw("excluded.name"),
               shortId: sql.raw("excluded.short_id"),
-              pairingCode: sql.raw("excluded.pairing_code"),
-              pairingExpiresAt: sql.raw("excluded.pairing_expires_at"),
               isActive: sql.raw("excluded.is_active"),
               lastSeenAt: sql.raw("excluded.last_seen_at"),
               deletedAt: sql.raw("excluded.deleted_at"),
@@ -292,6 +288,8 @@ export const repository = createDrizzleSyncRepository({
         outletId: optionalString(row.outletId),
         name: requiredString(row.name, "staff.name"),
         pin: optionalString(row.pin),
+        staffInviteCode: optionalString(row.staffInviteCode),
+        staffInviteExpiresAt: optionalString(row.staffInviteExpiresAt),
         role: requiredString(row.role, "staff.role"),
         isActive: requiredBoolean(row.isActive),
         deletedAt: optionalString(row.deletedAt),
@@ -339,6 +337,8 @@ export const repository = createDrizzleSyncRepository({
               outletId: sql.raw("excluded.outlet_id"),
               name: sql.raw("excluded.name"),
               pin: sql.raw("excluded.pin"),
+              staffInviteCode: sql.raw("excluded.staff_invite_code"),
+              staffInviteExpiresAt: sql.raw("excluded.staff_invite_expires_at"),
               role: sql.raw("excluded.role"),
               isActive: sql.raw("excluded.is_active"),
               deletedAt: sql.raw("excluded.deleted_at"),
@@ -838,6 +838,8 @@ export const repository = createDrizzleSyncRepository({
         serviceChargePercentage:
           optionalNumber(row.serviceChargePercentage) ?? 0,
         status: requiredString(row.status, "orders.status"),
+        cancelledByStaffId: optionalString(row.cancelledByStaffId),
+        approvedByStaffId: optionalString(row.approvedByStaffId),
         deletedAt: optionalString(row.deletedAt),
         syncUpdatedAt,
         createdAt: requiredString(row.createdAt, "orders.createdAt"),
@@ -899,6 +901,8 @@ export const repository = createDrizzleSyncRepository({
                 "excluded.service_charge_percentage"
               ),
               status: sql.raw("excluded.status"),
+              cancelledByStaffId: sql.raw("excluded.cancelled_by_staff_id"),
+              approvedByStaffId: sql.raw("excluded.approved_by_staff_id"),
               deletedAt: sql.raw("excluded.deleted_at"),
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),

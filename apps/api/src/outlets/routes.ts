@@ -69,8 +69,6 @@ function encodeRegister(row: {
   isActive: boolean;
   name: string;
   outletId: string;
-  pairingCode: string | null;
-  pairingExpiresAt: string | null;
   shortId: string;
   updatedAt?: string;
 }) {
@@ -79,8 +77,6 @@ function encodeRegister(row: {
     outletId: row.outletId,
     name: row.name,
     shortId: row.shortId,
-    pairingCode: row.pairingCode,
-    pairingExpiresAt: row.pairingExpiresAt,
     isActive: row.isActive,
     createdAt: row.createdAt ?? "",
     updatedAt: row.updatedAt ?? "",

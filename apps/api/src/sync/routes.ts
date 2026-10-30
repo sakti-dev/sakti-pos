@@ -1,13 +1,15 @@
-import { merchants, outlets } from "@sync-contract/api-schema";
 import { createSyncServer } from "baresync/server";
-import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { db } from "../db";
-import { authenticated } from "../lib/authenticated";
 import { repository } from "./service";
+import {
+  authenticateSyncRequest,
+  resolveSyncScope,
+  type SyncAuth,
+} from "./sync-auth";
 
 interface ScopeContext {
-  userId: string;
+  syncAuth: SyncAuth;
 }
 
 interface ResolvedScope {
@@ -16,56 +18,10 @@ interface ResolvedScope {
   scopeType: "merchant" | "outlet";
 }
 
-async function getMerchantById(id: string): Promise<{ id: string } | null> {
-  const [row] = await db
-    .select({ id: merchants.id })
-    .from(merchants)
-    .where(eq(merchants.id, id))
-    .limit(1);
-  return row ?? null;
-}
-
-async function getOutletMerchantId(outletId: string): Promise<string | null> {
-  const [outlet] = await db
-    .select({ merchantId: outlets.merchantId })
-    .from(outlets)
-    .where(eq(outlets.id, outletId))
-    .limit(1);
-  return outlet?.merchantId ?? null;
-}
-
-const resolveScope = async ({
-  scopeId,
-  context: _context,
-}: {
-  scopeId: string;
-  context: ScopeContext;
-}): Promise<
-  | { ok: true; scope: ResolvedScope }
-  | { ok: false; status: number; body: { error: string } }
-> => {
-  const merchant = await getMerchantById(scopeId);
-  if (merchant) {
-    return {
-      ok: true,
-      scope: { scopeId, merchantId: merchant.id, scopeType: "merchant" },
-    };
-  }
-
-  const merchantId = await getOutletMerchantId(scopeId);
-  if (merchantId) {
-    return {
-      ok: true,
-      scope: { scopeId, merchantId, scopeType: "outlet" },
-    };
-  }
-
-  return { ok: false, status: 404, body: { error: "Scope not found" } };
-};
-
 const syncServer = createSyncServer<ScopeContext, ResolvedScope>({
   db,
-  resolveScope,
+  resolveScope: async ({ scopeId, context }) =>
+    resolveSyncScope(scopeId, context.syncAuth),
   push: {
     upsertOrder: repository.tableNames,
     applyPushChanges: async ({ changes, scope, syncUpdatedAt }) =>
@@ -93,14 +49,24 @@ const syncServer = createSyncServer<ScopeContext, ResolvedScope>({
   },
 });
 
+const syncAuthenticated = new Elysia({ name: "sync-authenticated" })
+  .derive(async ({ request, status }) => {
+    const result = await authenticateSyncRequest(request);
+    if (!result.ok) {
+      return status(result.status, result.body);
+    }
+    return { syncAuth: result.auth };
+  })
+  .as("plugin");
+
 export const syncRoutes = new Elysia({ prefix: "/api/sync/v1" })
-  .use(authenticated)
+  .use(syncAuthenticated)
   .post("/push", { parse: "none" }, (c) =>
-    syncServer.push(c.request, { userId: c.session.userId })
+    syncServer.push(c.request, { syncAuth: c.syncAuth })
   )
   .post("/pull", { parse: "none" }, (c) =>
-    syncServer.pull(c.request, { userId: c.session.userId })
+    syncServer.pull(c.request, { syncAuth: c.syncAuth })
   )
   .post("/status", { parse: "none" }, (c) =>
-    syncServer.status(c.request, { userId: c.session.userId })
+    syncServer.status(c.request, { syncAuth: c.syncAuth })
   );

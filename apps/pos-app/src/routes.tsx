@@ -10,6 +10,7 @@ import { createEffect } from "solid-js";
 import { AuthProvider } from "~/lib/auth/provider";
 import { AppShell } from "./components/layout/app-shell";
 import { Toaster } from "./components/ui/toaster";
+import JoinPage from "./pages/auth/join";
 import LoginPage from "./pages/auth/login";
 import PinLoginPage from "./pages/auth/pin";
 import RegisterPage from "./pages/auth/register";
@@ -26,6 +27,7 @@ import IngredientFormPage from "./pages/inventory/ingredient-form";
 import StocktakePage from "./pages/inventory/stocktake-form";
 import OnboardingPage from "./pages/onboarding";
 import SettingPage from "./pages/setting";
+import AddMemberPage from "./pages/setting/add-member";
 import { SectionAbout } from "./pages/setting/components/section-about";
 import { SectionBusiness } from "./pages/setting/components/section-business";
 import { SectionDevices } from "./pages/setting/components/section-devices";
@@ -36,6 +38,7 @@ import { SectionPaymentMonitor } from "./pages/setting/components/section-paymen
 import { SectionReceipt } from "./pages/setting/components/section-receipt";
 import { SectionTax } from "./pages/setting/components/section-tax";
 import { SectionTeams } from "./pages/setting/components/section-teams";
+import MemberDetailPage from "./pages/setting/member-detail";
 import Transactions from "./pages/transactions";
 import CashRegisterPage from "./pages/transactions/cash-register";
 import ShiftClosePage from "./pages/transactions/cash-register/shift-close";
@@ -98,6 +101,8 @@ export default function AppRoutes() {
         <Route component={SectionAbout} path="/about" />
       </Route>
       <Route component={CatalogPage} path="/catalog" />
+      <Route component={AddMemberPage} path="/setting/teams/new" />
+      <Route component={MemberDetailPage} path="/setting/teams/:id" />
       <Route component={CategoryFormPage} path="/catalog/category/new" />
       <Route component={CategoryFormPage} path="/catalog/category/:id" />
       <Route component={VariantFormPage} path="/catalog/variant/new" />
@@ -128,6 +133,7 @@ export default function AppRoutes() {
       <Route component={QrisPayScreen} path="/transactions/payment/qris" />
       <Route component={Receipt} path="/transactions/receipt" />
       <Route component={LoginPage} path="/auth/login" />
+      <Route component={JoinPage} path="/auth/join" />
       <Route component={RegisterPage} path="/auth/register" />
       <Route component={PinLoginPage} path="/auth/pin" />
       <Route component={OnboardingPage} path="/onboarding" />

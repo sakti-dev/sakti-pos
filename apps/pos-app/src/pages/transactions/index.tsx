@@ -1,12 +1,26 @@
 import { A } from "@solidjs/router";
 import dayjs from "dayjs";
 import { createResource, createSignal, For, Show } from "solid-js";
+import { toast } from "solid-sonner";
 import { BanknoteIcon, QrCodeIcon, WalletIcon } from "~/assets";
+import { Numpad, PinDots } from "~/components/pin";
 import { SearchBar } from "~/components/search-bar";
+import { Button } from "~/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog";
 import { FadeIn } from "~/components/ui/fade-in";
-import { listRecentOrderEntries } from "~/db/orders";
+import { cancelOrder, listRecentOrderEntries } from "~/db/orders";
+import { getStaff, verifySupervisorPin } from "~/db/staff";
+import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
+import { currentUser, currentUserRole } from "~/lib/auth/session";
 import { useOrientation } from "~/lib/ui/use-orientation";
-import { formatItems, formatRupiah } from "~/lib/utils";
+import { createLogger, formatItems, formatRupiah } from "~/lib/utils";
 
 const METHOD_META = {
   cash: { Icon: BanknoteIcon, label: "Tunai" },
@@ -15,12 +29,42 @@ const METHOD_META = {
   qris_dynamic: { Icon: QrCodeIcon, label: "QRIS Dinamis" },
 } as const;
 
+const cancelLogger = createLogger({
+  domain: "POS",
+  module: "order-cancel",
+});
+
 export default function Transactions() {
   const isPortrait = useOrientation();
   const enable = () => !isPortrait();
   const [search, setSearch] = createSignal("");
+  const me = currentUser();
+  const role = currentUserRole() ?? "cashier";
 
-  const [entries] = createResource(() => listRecentOrderEntries());
+  const [entries, { refetch }] = createResource(() => listRecentOrderEntries());
+  const [staffNames, setStaffNames] = createSignal<Record<string, string>>({});
+
+  createResource(async () => {
+    const rows = await getStaff();
+    const map: Record<string, string> = {};
+    for (const row of rows) {
+      map[row.id] = row.name;
+    }
+    setStaffNames(map);
+    return map;
+  });
+
+  const [cancelTarget, setCancelTarget] = createSignal<{
+    id: string;
+    orderNumber: string;
+  } | null>(null);
+  const [approvalPin, setApprovalPin] = createSignal("");
+  const [approvalError, setApprovalError] = createSignal("");
+  const [cancelling, setCancelling] = createSignal(false);
+
+  const cancelPolicy = () => ROLE_PERMISSIONS.cancelOrder(role);
+  const approverName = (id: string | null | undefined): string | null =>
+    id ? (staffNames()[id] ?? null) : null;
 
   const filtered = () => {
     const q = search().toLowerCase();
@@ -34,6 +78,66 @@ export default function Transactions() {
       );
     });
   };
+
+  function requestCancel(order: { id: string; orderNumber: string }) {
+    if (cancelPolicy() !== "needs-approval" && cancelPolicy() !== "direct") {
+      return;
+    }
+    setApprovalPin("");
+    setApprovalError("");
+    setCancelTarget(order);
+  }
+
+  async function confirmCancel() {
+    const target = cancelTarget();
+    if (!(target && me)) {
+      return;
+    }
+    setCancelling(true);
+    try {
+      let approvedBy: string | null = null;
+      if (cancelPolicy() === "needs-approval") {
+        const approver = await verifySupervisorPin(approvalPin());
+        if (!approver) {
+          setApprovalError("PIN supervisor tidak valid");
+          return;
+        }
+        approvedBy = approver.id;
+      }
+
+      await cancelOrder({
+        orderId: target.id,
+        cancelledByStaffId: me.id,
+        approvedByStaffId: approvedBy,
+      });
+      cancelLogger.info("order_cancelled", {
+        approved_by: approvedBy,
+        cancelled_by: me.id,
+        order_id: target.id,
+      });
+      toast.success(`${target.orderNumber} dibatalkan`);
+      setCancelTarget(null);
+      await refetch();
+    } catch (err) {
+      cancelLogger.error("order_cancel_failed", err, {
+        order_id: target.id,
+      });
+      toast.error(err instanceof Error ? err.message : "Gagal membatalkan");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  function approvalAddDigit(d: string) {
+    if (approvalPin().length >= 6) {
+      return;
+    }
+    setApprovalPin(approvalPin() + d);
+  }
+
+  function approvalRemoveDigit() {
+    setApprovalPin(approvalPin().slice(0, -1));
+  }
 
   return (
     <div
@@ -97,6 +201,8 @@ export default function Transactions() {
             {(entry, i) => {
               const meta =
                 METHOD_META[entry.order.paymentMethod] ?? METHOD_META.cash;
+              const isCancelled = entry.order.status === "cancelled";
+              const approver = approverName(entry.order.approvedByStaffId);
               return (
                 <FadeIn
                   class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-card"
@@ -106,17 +212,37 @@ export default function Transactions() {
                   y={12}
                 >
                   {/* Icon */}
-                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/10 dark:bg-accent">
-                    <meta.Icon class="h-5 w-5 text-primary" />
+                  <div
+                    class={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      isCancelled
+                        ? "bg-danger/10"
+                        : "bg-accent/10 dark:bg-accent"
+                    }`}
+                  >
+                    <meta.Icon
+                      class={`h-5 w-5 ${isCancelled ? "text-danger" : "text-primary"}`}
+                    />
                   </div>
 
                   {/* Body */}
                   <div class="flex min-w-0 flex-1 flex-col gap-1">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="truncate font-semibold text-foreground text-sm">
+                      <span
+                        class={`truncate font-semibold text-sm ${
+                          isCancelled
+                            ? "text-faint-foreground line-through"
+                            : "text-foreground"
+                        }`}
+                      >
                         {entry.order.orderNumber}
                       </span>
-                      <span class="shrink-0 font-semibold text-foreground text-sm">
+                      <span
+                        class={`shrink-0 font-semibold text-sm ${
+                          isCancelled
+                            ? "text-faint-foreground line-through"
+                            : "text-foreground"
+                        }`}
+                      >
                         {formatRupiah(entry.order.totalMinorUnits / 100)}
                       </span>
                     </div>
@@ -125,10 +251,42 @@ export default function Transactions() {
                         {formatItems(entry.items.map((i) => i.productName))} ·{" "}
                         {dayjs(entry.order.createdAt).format("HH:mm")}
                       </span>
-                      <span class="shrink-0 rounded-full bg-accent/10 px-2.5 py-0.5 font-medium text-caption-sm text-primary dark:bg-accent dark:text-primary">
-                        {meta.label}
+                      <span
+                        class={`shrink-0 rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
+                          isCancelled
+                            ? "bg-danger/10 text-danger"
+                            : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
+                        }`}
+                      >
+                        {isCancelled ? "Dibatalkan" : meta.label}
                       </span>
                     </div>
+                    <Show when={isCancelled}>
+                      <div class="text-caption text-faint-foreground">
+                        Dibatalkan oleh{" "}
+                        {approverName(entry.order.cancelledByStaffId) ?? "—"}
+                        <Show when={approver}> · Disetujui {approver}</Show>
+                      </div>
+                    </Show>
+                    <Show when={!isCancelled && me}>
+                      <div>
+                        <Button
+                          disabled={cancelling()}
+                          look="ghost"
+                          onClick={() =>
+                            requestCancel({
+                              id: entry.order.id,
+                              orderNumber: entry.order.orderNumber,
+                            })
+                          }
+                          size="sm"
+                          tone="neutral"
+                          type="button"
+                        >
+                          Batalkan
+                        </Button>
+                      </div>
+                    </Show>
                   </div>
                 </FadeIn>
               );
@@ -136,6 +294,96 @@ export default function Transactions() {
           </For>
         </Show>
       </div>
+
+      {/* Cancel confirmation / supervisor approval */}
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) {
+            setCancelTarget(null);
+          }
+        }}
+        open={cancelTarget() !== null}
+      >
+        <DialogContent>
+          <Show
+            fallback={
+              <>
+                <DialogHeader>
+                  <DialogTitle>Batalkan pesanan?</DialogTitle>
+                  <DialogDescription>
+                    {cancelTarget()?.orderNumber} akan ditandai dibatalkan atas
+                    nama Anda.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button
+                    disabled={cancelling()}
+                    look="outline"
+                    onClick={() => setCancelTarget(null)}
+                    tone="neutral"
+                    type="button"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    disabled={cancelling()}
+                    onClick={confirmCancel}
+                    type="button"
+                  >
+                    {cancelling() ? "Memproses…" : "Ya, Batalkan"}
+                  </Button>
+                </DialogFooter>
+              </>
+            }
+            when={cancelPolicy() === "needs-approval"}
+          >
+            <DialogHeader>
+              <DialogTitle>Butuh persetujuan supervisor</DialogTitle>
+              <DialogDescription>
+                {cancelTarget()?.orderNumber} — masukkan PIN supervisor atau
+                owner untuk menyetujui pembatalan.
+              </DialogDescription>
+            </DialogHeader>
+            <div class="flex flex-col items-center gap-3">
+              <PinDots
+                hasError={!!approvalError()}
+                length={approvalPin().length}
+              />
+              <div
+                class={`min-h-4 text-center text-caption-sm ${
+                  approvalError() ? "text-danger" : "text-transparent"
+                }`}
+                role="alert"
+              >
+                {approvalError() || "—"}
+              </div>
+              <Numpad
+                disabled={cancelling()}
+                onBackspace={approvalRemoveDigit}
+                onDigit={approvalAddDigit}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                disabled={cancelling()}
+                look="outline"
+                onClick={() => setCancelTarget(null)}
+                tone="neutral"
+                type="button"
+              >
+                Batal
+              </Button>
+              <Button
+                disabled={cancelling() || approvalPin().length < 6}
+                onClick={confirmCancel}
+                type="button"
+              >
+                Setujui & Batalkan
+              </Button>
+            </DialogFooter>
+          </Show>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

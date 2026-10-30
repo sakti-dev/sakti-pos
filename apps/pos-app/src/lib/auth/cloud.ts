@@ -43,12 +43,17 @@ interface Register {
   isActive: boolean;
   name: string;
   outletId: string;
-  pairingCode: string | null;
   shortId: string;
 }
 
-interface PairResult {
-  outlet: Outlet;
+interface DeviceRegistrationResult {
+  deviceToken: string;
+  outlet: {
+    id: string;
+    merchantId: string;
+    name: string;
+    timezone: string;
+  };
   register: Register;
 }
 
@@ -237,43 +242,221 @@ export async function createOutlet(
           isActive: result.register.isActive,
           name: result.register.name,
           outletId: result.register.outletId,
-          pairingCode: result.register.pairingCode,
           shortId: result.register.shortId,
         }
       : undefined,
   };
 }
 
+export async function getRegisters(outletId: string): Promise<Register[]> {
+  await logRequest("POST", "api/registers/list");
+  const result = throwIfError(await eden.api.registers.list.post({ outletId }));
+  return result.registers;
+}
+
+/** Defensive: older outlets should already have one, created at outlet creation. */
+export async function createRegister(outletId: string): Promise<Register> {
+  const result = throwIfError(
+    await eden.api.registers.create.post({ outletId, name: "Register 1" })
+  );
+  const data = result as { register?: Register } | null;
+  if (!data?.register) {
+    throw new Error("Register creation returned no register");
+  }
+  return data.register;
+}
+
+export async function registerDevice(
+  outletId: string,
+  registerId: string
+): Promise<DeviceRegistrationResult> {
+  const result = throwIfError(
+    await eden.api.devices.register.post({ outletId, registerId })
+  );
+  const data = result as Partial<DeviceRegistrationResult> | null;
+  if (!(data?.deviceToken && data.outlet && data.register)) {
+    throw new Error("Device registration returned incomplete data");
+  }
+  return {
+    deviceToken: data.deviceToken,
+    outlet: data.outlet,
+    register: data.register,
+  };
+}
+
+export interface DeviceJoinResult {
+  deviceToken: string;
+  /** False while the staff row has no PIN — the join page asks them to set one. */
+  hasPin: boolean;
+  merchantId: string;
+  merchantName: string;
+  outletId: string | null;
+  staffId: string;
+  staffName: string;
+  staffRole: string;
+}
+
+export async function joinDevice(code: string): Promise<DeviceJoinResult> {
+  const result = throwIfError(
+    await eden.api.devices.join.post({ code: code.toUpperCase() })
+  );
+  const data = result as Partial<DeviceJoinResult> | null;
+  if (!(data?.deviceToken && data.staffId && data.merchantId)) {
+    throw new Error("Device join returned incomplete data");
+  }
+  return {
+    deviceToken: data.deviceToken,
+    merchantId: data.merchantId,
+    merchantName: data.merchantName ?? "",
+    staffId: data.staffId,
+    staffName: data.staffName ?? "",
+    staffRole: data.staffRole ?? "cashier",
+    outletId: data.outletId ?? null,
+    hasPin: data.hasPin === true,
+  };
+}
+
+/**
+ * PIN elevation: the owner PIN is verified server-side against owner staff
+ * rows; a match mints a short-lived cloud session for team-management calls.
+ * Sent with the device token (the caller holds no cloud session).
+ */
+export async function elevateWithPin(
+  merchantId: string,
+  pin: string
+): Promise<string> {
+  const result = throwIfError(
+    await eden.api.staff.elevate.post({ merchantId, pin })
+  );
+  const data = result as Partial<{ sessionToken: string }> | null;
+  if (!data?.sessionToken) {
+    throw new Error("Elevation returned no session");
+  }
+  return data.sessionToken;
+}
+
+/**
+ * Initial PIN set for a freshly joined device: the single-use invite code is
+ * the authority, so there is no current PIN to send. The server refuses rows
+ * that already have a PIN — later changes go through owner reset or local
+ * self-change.
+ */
+export async function updateOwnDevicePin(newPin: string): Promise<void> {
+  const result = throwIfError(
+    await eden.api.devices["update-own-pin"].post({ newPin })
+  );
+  const data = result as { ok?: boolean } | null;
+  if (!data?.ok) {
+    throw new Error("PIN update failed");
+  }
+}
+
 export async function createStaff(params: {
   merchantId: string;
   outletId?: string;
   name: string;
-  pin: string;
+  pin?: string;
   role?: "cashier" | "manager" | "owner";
-}): Promise<Record<string, unknown>> {
-  const result = throwIfError(
-    await eden.api.staff.create.post({
-      merchantId: params.merchantId,
-      name: params.name,
-      outletId: params.outletId ?? "",
-      pin: params.pin,
-      role: params.role ?? "cashier",
-    })
-  );
+}): Promise<{ staff: { id: string; name: string; role: string } | null }> {
+  // outletId must be omitted (not empty-stringed) when absent: the server
+  // stores it verbatim, and "" violates the outlets foreign key.
+  const payload: {
+    merchantId: string;
+    name: string;
+    pin?: string;
+    role: "cashier" | "manager" | "owner";
+    outletId?: string;
+  } = {
+    merchantId: params.merchantId,
+    name: params.name,
+    role: params.role ?? "cashier",
+  };
+  if (params.pin !== undefined) {
+    payload.pin = params.pin;
+  }
+  if (params.outletId) {
+    payload.outletId = params.outletId;
+  }
+  const result = throwIfError(await eden.api.staff.create.post(payload));
   return {
     staff: result.staff
       ? {
-          createdAt: result.staff.createdAt,
           id: result.staff.id,
-          isActive: result.staff.isActive,
-          merchantId: result.staff.merchantId,
           name: result.staff.name,
-          outletId: result.staff.outletId,
           role: result.staff.role,
-          updatedAt: result.staff.updatedAt,
         }
       : null,
   };
+}
+
+export interface TeamMember {
+  createdAt: string;
+  hasOutstandingInvite: boolean;
+  /** False while the member has no PIN yet (belum aktif on devices). */
+  hasPin: boolean;
+  id: string;
+  isActive: boolean;
+  name: string;
+  role: string;
+  updatedAt: string;
+}
+
+export async function listTeam(merchantId: string): Promise<TeamMember[]> {
+  const result = throwIfError(await eden.api.staff.list.post({ merchantId }));
+  const data = result as { staff?: Record<string, unknown>[] } | null;
+  return (data?.staff ?? []).map((row) => ({
+    createdAt: String(row.createdAt ?? ""),
+    hasOutstandingInvite: row.hasOutstandingInvite === true,
+    hasPin: row.hasPin === true,
+    id: String(row.id),
+    isActive: row.isActive === true,
+    name: String(row.name ?? ""),
+    role: String(row.role ?? "cashier"),
+    updatedAt: String(row.updatedAt ?? ""),
+  }));
+}
+
+export async function updateTeamMember(
+  staffId: string,
+  changes: { name?: string; role?: "cashier" | "manager" }
+): Promise<void> {
+  await eden.api.staff.update.post({ id: staffId, ...changes });
+}
+
+export async function inviteTeamMember(
+  staffId: string
+): Promise<{ code: string; expiresAt: string }> {
+  const result = throwIfError(await eden.api.staff.invite.post({ staffId }));
+  const data = result as Partial<{ code: string; expiresAt: string }> | null;
+  if (!(data?.code && data.expiresAt)) {
+    throw new Error("Invite generation returned incomplete data");
+  }
+  return { code: data.code, expiresAt: data.expiresAt };
+}
+
+export async function resetTeamMemberPin(
+  staffId: string,
+  pin: string
+): Promise<void> {
+  await eden.api.staff["update-pin"].post({ id: staffId, pin });
+}
+
+export async function deactivateTeamMember(staffId: string): Promise<void> {
+  await eden.api.staff.delete.post({ id: staffId });
+}
+
+export async function loginElevated(
+  email: string,
+  password: string
+): Promise<string> {
+  const result = throwIfError(
+    await eden.api.auth.login.post({ email, password })
+  );
+  const data = result as Partial<{ sessionToken: string }> | null;
+  if (!data?.sessionToken) {
+    throw new Error("Login returned no session");
+  }
+  return data.sessionToken;
 }
 
 export async function getCurrentCloudStaff(
@@ -301,37 +484,6 @@ export async function getCurrentCloudStaff(
   };
 }
 
-export async function pairRegister(pairingCode: string): Promise<PairResult> {
-  const result = throwIfError(
-    await eden.api.registers.pair.post({ pairingCode })
-  );
-  const data = result as { outlet?: Outlet; register?: Register };
-  if (!(data.outlet && data.register)) {
-    throw new Error("Register pairing returned incomplete data");
-  }
-
-  return {
-    outlet: {
-      address: data.outlet.address,
-      id: data.outlet.id,
-      isActive: data.outlet.isActive,
-      merchantId: data.outlet.merchantId,
-      name: data.outlet.name,
-      receiptAddress: data.outlet.receiptAddress,
-      receiptName: data.outlet.receiptName,
-      timezone: data.outlet.timezone,
-    },
-    register: {
-      id: data.register.id,
-      isActive: data.register.isActive,
-      name: data.register.name,
-      outletId: data.register.outletId,
-      pairingCode: data.register.pairingCode,
-      shortId: data.register.shortId,
-    },
-  };
-}
-
 export async function isCloudAuthenticated(): Promise<boolean> {
   const token = await AuthStorage.getToken();
   return token !== null;
@@ -342,7 +494,6 @@ export type {
   CurrentCloudStaff,
   Merchant,
   Outlet,
-  PairResult,
   Register,
   SessionMerchant,
 };

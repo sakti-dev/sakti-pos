@@ -1,7 +1,14 @@
+import { invoke } from "@tauri-apps/api/core";
+import { createSyncClient } from "baresync/tauri";
 import { createSignal } from "solid-js";
 import { eden } from "~/lib/api/eden";
-import { runStartupSync } from "~/lib/api/sync";
-import { currentOutletId } from "~/lib/auth/session";
+import { runStartupSync, setSyncClient } from "~/lib/api/sync";
+import { getJoinedStaff, getSyncCredential } from "~/lib/auth/device";
+import {
+  currentOutletId,
+  setOutletContext,
+  setScope,
+} from "~/lib/auth/session";
 import { createLogger } from "~/lib/utils";
 
 const startupLogger = createLogger({
@@ -99,13 +106,120 @@ function runInBackground(outletId: string): void {
 }
 
 /**
- * Ensure the outlet's server-side invariants via the startup handshake.
- * Called whenever the session + outlet context is ready: the device's
- * first run for the outlet blocks (gated via `startupReady`), every
- * later run goes to the background.
+ * Resolve the device's outlet/register context from the server: the staff
+ * row's outlet, else the merchant's first outlet — or an explicit switcher
+ * target (validated against the device's merchant, register auto-bound).
+ * Tablets that went through setup already have context — this also repairs
+ * them if it ever goes missing.
  */
-export function ensureStartup(): void {
-  const outletId = currentOutletId();
+async function applyDeviceContext(
+  targetOutletId?: string
+): Promise<string | null> {
+  const credential = await getSyncCredential();
+  if (credential?.kind !== "device") {
+    return null;
+  }
+  try {
+    const result = await eden.api.devices.context.post(
+      targetOutletId ? { outletId: targetOutletId } : {}
+    );
+    if (result.error) {
+      throw new Error(String(result.error));
+    }
+    const data = result.data;
+    if (!(data?.outlet && data.register)) {
+      throw new Error("context response incomplete");
+    }
+    setOutletContext(
+      data.outlet.id,
+      data.outlet.merchantId,
+      data.register.id,
+      data.outlet.timezone
+    );
+    startupLogger.info("outlet_context_applied", {
+      outlet_id: data.outlet.id,
+      register_id: data.register.id,
+    });
+    return data.outlet.id;
+  } catch (error) {
+    startupLogger.warn("outlet_context_apply_failed", {
+      outlet_id: targetOutletId,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+async function repairOutletContext(): Promise<string | null> {
+  return await applyDeviceContext();
+}
+
+/**
+ * Provision the device's sync pipeline from nothing — the fresh-join state:
+ * scope set, sync client created imperatively (the provider's createEffect
+ * only fires on scope CHANGES, and a fresh device has none), device-token
+ * auth headers attached, outlet context resolved server-side, and a blocking
+ * baseline sync that pulls the whole merchant scope down.
+ *
+ * After this resolves, the just-joined staff row — PIN hash included — is
+ * in the local DB, so local PIN verification works. This is the missing
+ * first step the join flow always needed.
+ */
+export async function provisionDeviceScope(): Promise<void> {
+  const merchantId = getJoinedStaff()?.merchantId;
+  if (!merchantId) {
+    throw new Error("No joined-staff context to provision from");
+  }
+
+  setScope(merchantId);
+  const syncClient = createSyncClient({ invoke, scopeId: merchantId });
+  setSyncClient(syncClient);
+  const credential = await getSyncCredential();
+  if (credential) {
+    await syncClient.setHeaders({
+      Authorization: `Bearer ${credential.token}`,
+    });
+  }
+
+  const outletId = await repairOutletContext();
+  if (!outletId) {
+    throw new Error("Gagal menyiapkan data toko — coba lagi");
+  }
+
+  // Baseline pull: a fresh device has no cursor, so sync_now resolves to
+  // full_resync and the staff row (created server-side seconds ago) lands
+  // locally. Blocking — the login right after depends on it.
+  await runStartupSync();
+  startupLogger.info("device_scope_provisioned", {
+    merchant_id: merchantId,
+    outlet_id: outletId,
+  });
+}
+
+/** Owner/supervisor outlet switch: rebind context, then run the new
+ * outlet's blocking handshake before home re-renders on it. */
+export async function switchOutletContext(
+  targetOutletId: string
+): Promise<void> {
+  const resolved = await applyDeviceContext(targetOutletId);
+  if (!resolved) {
+    throw new Error("Gagal mengganti outlet");
+  }
+  startupLogger.info("outlet_switched", { outlet_id: resolved });
+  await ensureStartup();
+}
+
+/**
+ * Ensure the outlet's server-side invariants via the startup handshake.
+ * Called once per session+outlet (not per navigation): the device's first
+ * run for the outlet blocks (gated via `startupReady`), every later run
+ * goes to the background.
+ */
+export async function ensureStartup(): Promise<void> {
+  let outletId = currentOutletId();
+  if (!outletId) {
+    outletId = await repairOutletContext();
+  }
   if (!outletId) {
     return;
   }
@@ -113,7 +227,9 @@ export function ensureStartup(): void {
     runInBackground(outletId);
     return;
   }
-  runBlocking(outletId);
+  await runBlocking(outletId);
 }
 
 export const isStartupReady = (): boolean => startupReady();
+
+export { hasCompletedStartup, markCompleted as markStartupComplete };

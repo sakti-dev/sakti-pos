@@ -14,6 +14,7 @@ export function UserCard(props: UserCardProps) {
       <div class="font-bold font-display text-foreground text-heading-sm tracking-tight sm:text-heading-sm lg:text-body">
         {props.user.name}
       </div>
+
       <div class="-mt-1.5 font-medium text-body-sm text-faint-foreground tracking-wide lg:mt-0 lg:text-caption">
         {props.user.role} · {props.user.venue}
       </div>

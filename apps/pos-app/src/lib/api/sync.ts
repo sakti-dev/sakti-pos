@@ -3,8 +3,8 @@ import { createSignal } from "solid-js";
 import { API_URL } from "~/lib/api/eden";
 import { recoverAssets } from "~/lib/assets/recovery";
 import { uploadPendingAssets } from "~/lib/assets/upload";
+import { getSyncCredential } from "~/lib/auth/device";
 import { currentMerchantId, currentOutletId } from "~/lib/auth/session";
-import { AuthStorage } from "~/lib/auth/storage";
 import { createLogger, describeError } from "~/lib/utils";
 
 // --- Sync client singleton ---
@@ -132,8 +132,8 @@ export async function syncNow(): Promise<SyncNowResult> {
     };
   }
 
-  const sessionToken = await AuthStorage.getToken();
-  if (!sessionToken) {
+  const credential = await getSyncCredential();
+  if (!credential) {
     throw new Error("Sesi tidak ditemukan. Silakan login ulang.");
   }
 
@@ -141,7 +141,7 @@ export async function syncNow(): Promise<SyncNowResult> {
   try {
     // 1. Core sync: push dirty rows, pull server changes
     const client = getSyncClient();
-    await client.setHeaders({ Authorization: `Bearer ${sessionToken}` });
+    await client.setHeaders({ Authorization: `Bearer ${credential.token}` });
     const raw = (await client.syncNow()) as SyncNowResult | null;
 
     if (!raw || raw.mode === "NoOp") {
@@ -166,15 +166,16 @@ export async function syncNow(): Promise<SyncNowResult> {
       tablesSynced: result.push?.tables_synced,
     });
 
-    // 2. Upload compressed assets to object storage
+    // 2. Upload compressed assets to object storage. Presigning requires a
+    // cloud session, so device-token-only tablets skip these passes.
     const merchantId = currentMerchantId();
-    if (merchantId) {
-      await uploadPendingProductImages(merchantId, sessionToken);
+    if (merchantId && credential.kind === "session") {
+      await uploadPendingProductImages(merchantId, credential.token);
     }
 
     // 3. Hydrate missing assets in the background
-    if (merchantId) {
-      hydrateProductImagesInBackground(merchantId, sessionToken);
+    if (merchantId && credential.kind === "session") {
+      hydrateProductImagesInBackground(merchantId, credential.token);
     }
     setSyncStatus("idle");
     return result;
@@ -202,8 +203,8 @@ export async function runStartupSync(): Promise<void> {
     return;
   }
 
-  const sessionToken = await AuthStorage.getToken();
-  if (!sessionToken) {
+  const credential = await getSyncCredential();
+  if (!credential) {
     return;
   }
 

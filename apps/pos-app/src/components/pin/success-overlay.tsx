@@ -3,6 +3,8 @@ import { CheckCircleIcon } from "~/assets";
 
 interface SuccessOverlayProps {
   readonly show: boolean;
+  readonly subtitle?: string;
+  readonly title?: string;
 }
 
 export function SuccessOverlay(props: SuccessOverlayProps) {
@@ -14,10 +16,10 @@ export function SuccessOverlay(props: SuccessOverlayProps) {
             <CheckCircleIcon class="h-9 w-9" />
           </div>
           <div class="font-bold font-display text-heading-sm text-white tracking-tight">
-            Berhasil masuk
+            {props.title ?? "Berhasil masuk"}
           </div>
           <div class="font-medium text-body-sm text-white/55">
-            Mengalihkan ke dashboard...
+            {props.subtitle ?? "Mengalihkan ke dashboard..."}
           </div>
         </div>
       </div>

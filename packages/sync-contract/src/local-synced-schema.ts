@@ -65,8 +65,6 @@ export const registers = sqliteTable(
       .references(() => outlets.id),
     name: text("name").notNull(),
     shortId: text("short_id").notNull(),
-    pairingCode: text("pairing_code"),
-    pairingExpiresAt: text("pairing_expires_at"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     lastSeenAt: text("last_seen_at"),
     ...localSyncColumns(),
@@ -86,7 +84,11 @@ export const staff = sqliteTable(
     cloudUserId: text("cloud_user_id"),
     outletId: text("outlet_id").references(() => outlets.id),
     name: text("name").notNull(),
+    /** Null until the staff member sets their own PIN (join or tablet activation). */
     pin: text("pin"),
+    /** Outstanding invite code binding a personal device; single-use, cleared on join. */
+    staffInviteCode: text("staff_invite_code"),
+    staffInviteExpiresAt: text("staff_invite_expires_at"),
     role: text("role", { enum: ["cashier", "manager", "owner"] }).notNull(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     ...localSyncColumns(),
@@ -312,6 +314,10 @@ export const orders = sqliteTable(
     status: text("status", { enum: ["completed", "cancelled"] }).notNull(),
     /** Soft-ref to `wallets.id` — wallet the sale deposited into (resolved at checkout). */
     walletId: text("wallet_id"),
+    /** Soft-ref to `staff.id` — staff who cancelled the order. */
+    cancelledByStaffId: text("cancelled_by_staff_id"),
+    /** Soft-ref to `staff.id` — manager/owner who approved a cashier-initiated cancel. */
+    approvedByStaffId: text("approved_by_staff_id"),
     ...localSyncColumns(),
   },
   (table) => [

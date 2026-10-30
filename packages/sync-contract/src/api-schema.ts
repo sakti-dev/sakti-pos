@@ -1,7 +1,7 @@
 import { createSyncBatchRequestsTable } from "baresync/schema";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { v7 as uuidv7 } from "uuid";
-import { merchants } from "./api-synced-schema";
+import { merchants, outlets, registers, staff } from "./api-synced-schema";
 
 export const userMerchants = sqliteTable("user_merchants", {
   id: text("id")
@@ -49,6 +49,32 @@ export const tempOAuthCodes = sqliteTable("temp_oauth_codes", {
   createdAt: integer("created_at").notNull(),
   expiresAt: integer("expires_at").notNull(),
 });
+
+export const devices = sqliteTable(
+  "devices",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** Set for register-bound tablets; null for staff-bound personal devices. */
+    outletId: text("outlet_id").references(() => outlets.id),
+    /** Set for tablets; null for staff-bound personal devices. */
+    registerId: text("register_id").references(() => registers.id),
+    /** Set for personal devices joined via staff invite code; null for tablets. */
+    staffId: text("staff_id").references(() => staff.id),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: text("created_at").notNull(),
+    lastSeenAt: text("last_seen_at"),
+    revokedAt: text("revoked_at"),
+  },
+  (table) => [
+    index("devices_merchant_idx").on(table.merchantId),
+    index("devices_staff_idx").on(table.staffId),
+  ]
+);
 
 /* biome-ignore lint/performance/noBarrelFile: keep API synced schema exports centralized for generator imports */
 export {

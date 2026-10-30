@@ -42,8 +42,6 @@ export function RightPanel() {
   const [loading, setLoading] = createSignal(false);
 
   const isAuth = () => step() === "auth";
-  const pickerStep = (): Exclude<CloudAuthStep, "auth"> =>
-    step() === "merchant-picker" ? "merchant-picker" : "outlet-picker";
   const subtitle = () => {
     if (step() === "merchant-picker") {
       return "Pilih bisnis";
@@ -105,6 +103,12 @@ export function RightPanel() {
           <Link href="/auth/register" variant="emphasis">
             Daftar sekarang
           </Link>
+          <div class="mt-2">
+            Karyawan dengan kode undangan?{" "}
+            <Link href="/auth/join" variant="emphasis">
+              Gabung sebagai Karyawan
+            </Link>
+          </div>
         </>
       }
       googleLabel="Masuk dengan Google"
@@ -122,7 +126,9 @@ export function RightPanel() {
             onSelectOutlet={handleSelectOutlet}
             outlets={outlets()}
             picking={picking()}
-            step={pickerStep()}
+            step={
+              step() === "merchant-picker" ? "merchant-picker" : "outlet-picker"
+            }
           />
         }
         when={isAuth()}

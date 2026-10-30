@@ -1,27 +1,29 @@
+import { A } from "@solidjs/router";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { toast } from "solid-sonner";
 import { UsersIcon } from "~/assets";
 import { Numpad, PinDots, SuccessOverlay, UserCard } from "~/components/pin";
 import { Button } from "~/components/ui/button";
+import { getJoinedStaff } from "~/lib/auth/device";
 import { getActiveStaff } from "~/lib/auth/session";
+import { provisionDeviceScope } from "~/lib/auth/startup";
 import { cn } from "~/lib/utils";
+import { buildRoster } from "../roster";
 import { DIGIT_RE, MAX_PIN, type PinUser } from "../types";
 import { usePinAuth } from "../use-pin-auth";
 import { AccountSelector } from "./account-selector";
 
-function toPinUser(staff: { id: string; name: string; role: string }): PinUser {
-  const parts = staff.name.split(" ");
-  const initials =
-    parts.length >= 2
-      ? `${parts[0][0]}${parts.at(-1)![0]}`
-      : staff.name.slice(0, 2).toUpperCase();
-  return {
-    id: staff.id,
-    initials: initials.toUpperCase(),
-    name: staff.name,
-    role: staff.role.charAt(0).toUpperCase() + staff.role.slice(1),
-    venue: "", // outlet name not in staff row; could be fetched
-  };
+function pinTitleFor(mode: string): string {
+  if (mode === "authorize") {
+    return "Masukkan PIN pemilik atau supervisor";
+  }
+  if (mode === "new-pin") {
+    return "Buat PIN baru kamu (6 angka)";
+  }
+  if (mode === "confirm-pin") {
+    return "Konfirmasi PIN baru kamu";
+  }
+  return "Masukkan PIN untuk melanjutkan";
 }
 
 export function PinRightPanel() {
@@ -31,20 +33,41 @@ export function PinRightPanel() {
   const [showSuccess, setShowSuccess] = createSignal(false);
 
   const auth = usePinAuth({
-    user: () => currentUser()!,
+    user: currentUser,
     onSuccess: () => setShowSuccess(true),
   });
 
   onMount(async () => {
+    const loadRoster = async (): Promise<ReturnType<typeof buildRoster>> =>
+      buildRoster(await getActiveStaff());
+
     try {
-      const activeStaff = await getActiveStaff();
-      const users = activeStaff.map(toPinUser);
+      let users = await loadRoster();
+
+      // Self-heal an interrupted join: the local DB has no staff rows but
+      // this device holds a join context — the baseline pull never ran (or
+      // failed mid-join). Provision once, then re-read: the staff row lands
+      // and the gate works instead of dead-ending on "Staff not found".
+      const joined = getJoinedStaff();
+      if (users.length === 0 && joined) {
+        await provisionDeviceScope();
+        users = await loadRoster();
+      }
+
       setStaffList(users);
       if (users.length > 0) {
-        setCurrentUser(users[0]);
+        // A device that just joined with staff X's invite code opens the
+        // gate on X — not on the roster's first row (often the owner).
+        const joinedNow = joined ?? getJoinedStaff();
+        const mine =
+          joinedNow?.staffId == null
+            ? undefined
+            : users.find((u) => u.id === joinedNow.staffId);
+        setCurrentUser(mine ?? users[0]);
       }
     } catch {
-      // DB not ready yet — could show error or retry
+      // DB or provisioning not ready — the "Memuat data..." state holds and
+      // the numpad stays hidden until an account exists.
     }
   });
 
@@ -102,7 +125,9 @@ export function PinRightPanel() {
             </div>
           </div>
 
-          {/* User info */}
+          {/* No account yet (fresh join before the first sync, or an empty
+              roster): nothing to type a PIN into — keep the numpad hidden
+              so input can never reach the null-account guard. */}
           <Show
             fallback={
               <div class="text-center text-muted-foreground text-sm">
@@ -112,47 +137,101 @@ export function PinRightPanel() {
             when={currentUser()}
           >
             <UserCard user={currentUser()!} />
-          </Show>
+            {/* Belum aktif: an owner/supervisor must vouch before the account
+                can set its first PIN. Replaces the PIN prompt entirely. */}
+            <Show
+              fallback={
+                <>
+                  {/* Title */}
+                  <div class="text-center font-medium text-body text-muted-foreground leading-relaxed tracking-normal lg:text-caption lg:leading-normal">
+                    {pinTitleFor(auth.mode())}
+                  </div>
 
-          {/* Title */}
-          <div class="text-center font-medium text-body text-muted-foreground leading-relaxed tracking-normal lg:text-caption lg:leading-normal">
-            Masukkan PIN untuk melanjutkan
-          </div>
+                  {/* PIN dots */}
+                  <PinDots
+                    hasError={!!auth.error()}
+                    length={auth.pin().length}
+                  />
 
-          {/* PIN dots */}
-          <PinDots hasError={!!auth.error()} length={auth.pin().length} />
+                  {/* Error message */}
+                  <div
+                    class={cn(
+                      "min-h-5 text-center font-medium text-body-sm text-danger transition duration-200 lg:min-h-4",
+                      !auth.error() && "-translate-y-1 opacity-0",
+                      !!auth.error() && "translate-y-0 opacity-100"
+                    )}
+                    role="alert"
+                  >
+                    {auth.error() || "PIN salah, coba lagi"}
+                  </div>
 
-          {/* Error message */}
-          <div
-            class={cn(
-              "min-h-5 text-center font-medium text-body-sm text-danger transition duration-200 lg:min-h-4",
-              !auth.error() && "-translate-y-1 opacity-0",
-              !!auth.error() && "translate-y-0 opacity-100"
-            )}
-            role="alert"
-          >
-            {auth.error() || "PIN salah, coba lagi"}
-          </div>
+                  {/* Numpad */}
+                  <Numpad
+                    disabled={auth.locked()}
+                    onBackspace={auth.removeDigit}
+                    onDigit={auth.addDigit}
+                  />
 
-          {/* Numpad */}
-          <Numpad
-            disabled={auth.locked()}
-            onBackspace={auth.removeDigit}
-            onDigit={auth.addDigit}
-          />
-
-          {/* Switch account */}
-          <div class="mt-1 flex items-center justify-center lg:mt-0">
-            <Button
-              class="rounded-full px-5 py-2.5 text-faint-foreground hover:text-foreground"
-              look="outline"
-              onClick={() => setShowUserList(true)}
-              tone="neutral"
+                  {/* Switch account — hidden mid-flow */}
+                  <Show when={auth.mode() === "login"}>
+                    <div class="mt-1 flex flex-col items-center gap-2 lg:mt-0">
+                      <Button
+                        class="rounded-full px-5 py-2.5 text-faint-foreground hover:text-foreground"
+                        look="outline"
+                        onClick={() => setShowUserList(true)}
+                        tone="neutral"
+                      >
+                        <UsersIcon class="h-[15px] w-[15px]" />
+                        Ganti Akun
+                      </Button>
+                      {/* Same owner/supervisor gate as activation: vouch,
+                        then the staff member sets a new PIN. */}
+                      <button
+                        class="text-caption text-faint-foreground underline underline-offset-4"
+                        onClick={() => auth.startAuthorization()}
+                        type="button"
+                      >
+                        Lupa PIN?
+                      </button>
+                      {/* Recovery hatch: local staff rows can be empty on a
+                        fresh resync — the owner email login re-seeds them. */}
+                      <A
+                        class="text-caption text-faint-foreground underline underline-offset-4"
+                        href="/auth/login"
+                      >
+                        Masuk dengan email pemilik
+                      </A>
+                    </div>
+                  </Show>
+                </>
+              }
+              when={currentUser()?.hasPin === false && auth.mode() === "login"}
             >
-              <UsersIcon class="h-[15px] w-[15px]" />
-              Ganti Akun
-            </Button>
-          </div>
+              <div class="flex w-full flex-col items-center gap-4 text-center">
+                <p class="max-w-[32ch] font-medium text-body text-muted-foreground leading-relaxed">
+                  Akun ini belum punya PIN. Pemilik atau supervisor perlu
+                  mengaktifkannya terlebih dahulu.
+                </p>
+                <Button
+                  disabled={auth.locked()}
+                  onClick={() => auth.startAuthorization()}
+                  size="lg"
+                  type="button"
+                >
+                  Aktifkan Akun
+                </Button>
+                <Button
+                  class="rounded-full px-5 py-2.5 text-faint-foreground hover:text-foreground"
+                  look="outline"
+                  onClick={() => setShowUserList(true)}
+                  tone="neutral"
+                >
+                  <UsersIcon class="h-[15px] w-[15px]" />
+                  Ganti Akun
+                </Button>
+              </div>
+            </Show>
+          </Show>
         </div>
       </div>
 

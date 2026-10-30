@@ -6,8 +6,6 @@ export const Register = t.Object({
   outletId: t.String(),
   name: t.String(),
   shortId: t.String(),
-  pairingCode: t.Nullable(t.String()),
-  pairingExpiresAt: t.Nullable(t.String()),
   isActive: t.Boolean(),
   createdAt: t.String(),
   updatedAt: t.String(),
@@ -34,29 +32,6 @@ export const RegisterDeleteRequest = t.Object({
   id: t.String(),
 });
 
-export const RegisterPairRequest = t.Object({
-  pairingCode: t.String(),
-});
-
-export const RegisterPairResponse = t.Object({
-  hasOutlet: t.Boolean(),
-  outlet: t.Optional(
-    t.Object({
-      id: t.String(),
-      merchantId: t.String(),
-      name: t.String(),
-      address: t.Nullable(t.String()),
-      timezone: t.String(),
-      isActive: t.Boolean(),
-      createdAt: t.String(),
-      updatedAt: t.String(),
-      receiptName: t.Nullable(t.String()),
-      receiptAddress: t.Nullable(t.String()),
-    })
-  ),
-  register: Register,
-});
-
 export const DeleteResponse = t.Object({
   success: t.Boolean(),
 });
@@ -67,6 +42,4 @@ export type RegisterCreateResponse = Static<typeof RegisterCreateResponse>;
 export type RegisterListRequest = Static<typeof RegisterListRequest>;
 export type RegisterListResponse = Static<typeof RegisterListResponse>;
 export type RegisterDeleteRequest = Static<typeof RegisterDeleteRequest>;
-export type RegisterPairRequest = Static<typeof RegisterPairRequest>;
-export type RegisterPairResponse = Static<typeof RegisterPairResponse>;
 export type DeleteResponse = Static<typeof DeleteResponse>;

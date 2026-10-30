@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion-solidjs";
 import { For, Show } from "solid-js";
 import { XCloseIcon } from "~/assets";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 import type { PinUser } from "../types";
 
 interface AccountSelectorProps {
@@ -44,20 +45,32 @@ export function AccountSelector(props: AccountSelectorProps) {
               <For each={props.users}>
                 {(user, i) => (
                   <button
-                    aria-label={`${user.name}, ${user.role}`}
-                    class="flex animate-stagger-in flex-col items-center gap-2.5 rounded-lg border-2 border-border bg-card px-3 py-6 transition duration-200 hover:border-accent hover:bg-accent-soft hover:shadow-card active:scale-[0.97]"
+                    aria-label={`${user.name}, ${user.hasPin ? user.role : "belum aktif"}`}
+                    class={cn(
+                      "flex animate-stagger-in flex-col items-center gap-2.5 rounded-lg border-2 border-border bg-card px-3 py-6 transition duration-200 hover:shadow-card active:scale-[0.97]",
+                      user.hasPin
+                        ? "hover:border-accent hover:bg-accent-soft"
+                        : "border-dashed opacity-60 hover:border-primary/40"
+                    )}
                     onClick={() => props.onSelect(user)}
                     style={{ "animation-delay": `${i() * 0.08}s` }}
                     type="button"
                   >
-                    <div class="grid h-[52px] w-[52px] place-items-center rounded-full border-2 border-accent/20 bg-accent-soft font-display font-extrabold text-body-lg text-primary">
+                    <div
+                      class={cn(
+                        "grid h-[52px] w-[52px] place-items-center rounded-full border-2 font-display font-extrabold text-body-lg",
+                        user.hasPin
+                          ? "border-accent/20 bg-accent-soft text-primary"
+                          : "border-border bg-muted text-muted-foreground"
+                      )}
+                    >
                       {user.initials}
                     </div>
                     <div class="text-center font-display font-semibold text-body-sm text-foreground">
                       {user.name}
                     </div>
                     <div class="font-medium text-caption text-faint-foreground">
-                      {user.role}
+                      {user.hasPin ? user.role : "Belum aktif — atur PIN"}
                     </div>
                   </button>
                 )}

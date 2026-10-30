@@ -1,4 +1,5 @@
 import { apiSyncColumns } from "baresync/schema";
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -69,8 +70,6 @@ export const registers = sqliteTable(
       .references(() => outlets.id),
     name: text("name").notNull(),
     shortId: text("short_id").notNull().unique(),
-    pairingCode: text("pairing_code").unique(),
-    pairingExpiresAt: text("pairing_expires_at"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     lastSeenAt: text("last_seen_at"),
     ...apiSyncColumns(),
@@ -92,7 +91,16 @@ export const staff = sqliteTable(
     cloudUserId: text("cloud_user_id"),
     outletId: text("outlet_id").references(() => outlets.id),
     name: text("name").notNull(),
+    /** Login handle: lowercase `[a-z0-9_]`, unique per merchant. Null on legacy rows until backfilled. */
+    username: text("username"),
     pin: text("pin"),
+    /** True while the stored PIN is an owner-set temporary that must be replaced at next login. */
+    mustChangePin: integer("must_change_pin", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    /** Outstanding invite code binding a personal device; single-use, cleared on join. */
+    staffInviteCode: text("staff_invite_code"),
+    staffInviteExpiresAt: text("staff_invite_expires_at"),
     role: text("role", { enum: ["cashier", "manager", "owner"] }).notNull(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     ...apiSyncColumns(),
@@ -100,6 +108,9 @@ export const staff = sqliteTable(
   (table) => [
     index("staff_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
     index("staff_merchant_active_idx").on(table.merchantId, table.isActive),
+    uniqueIndex("staff_merchant_username_unique")
+      .on(table.merchantId, table.username)
+      .where(sql`${table.username} IS NOT NULL`),
   ]
 );
 
@@ -335,6 +346,10 @@ export const orders = sqliteTable(
     status: text("status", { enum: ["completed", "cancelled"] }).notNull(),
     /** Soft-ref to `wallets.id` — wallet the sale deposited into (resolved at checkout). */
     walletId: text("wallet_id"),
+    /** Soft-ref to `staff.id` — staff who cancelled the order. */
+    cancelledByStaffId: text("cancelled_by_staff_id"),
+    /** Soft-ref to `staff.id` — manager/owner who approved a cashier-initiated cancel. */
+    approvedByStaffId: text("approved_by_staff_id"),
     ...apiSyncColumns(),
   },
   (table) => [
@@ -768,7 +783,14 @@ export const walletTransactions = sqliteTable(
       .notNull()
       .references(() => wallets.id),
     type: text("type", {
-      enum: ["sale", "cash_in", "cash_out", "transfer_in", "transfer_out", "reconciliation"],
+      enum: [
+        "sale",
+        "cash_in",
+        "cash_out",
+        "transfer_in",
+        "transfer_out",
+        "reconciliation",
+      ],
     }).notNull(),
     amountMinorUnits: integer("amount_minor_units").notNull(),
     category: text("category"),

@@ -221,6 +221,48 @@ export async function getOrderItems(orderId: string): Promise<OrderItemRow[]> {
 }
 
 /**
+ * Cancel a completed order with full attribution: who triggered the cancel
+ * and, when a kasir initiated it, which manager/owner approved by PIN.
+ * Status + attribution ride the sync outbox like any other order update.
+ */
+export async function cancelOrder(input: {
+  orderId: string;
+  cancelledByStaffId: string;
+  approvedByStaffId: string | null;
+}): Promise<void> {
+  const now = dayjs().toISOString();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const updated = await tx
+      .update(TABLE.orders)
+      .set({
+        status: "cancelled",
+        cancelledByStaffId: input.cancelledByStaffId,
+        approvedByStaffId: input.approvedByStaffId,
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(TABLE.orders.id, input.orderId),
+          eq(TABLE.orders.status, "completed")
+        )
+      )
+      .returning({ id: TABLE.orders.id });
+
+    const row = updated[0];
+    if (!row) {
+      throw new Error("Order not found or already cancelled");
+    }
+
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: row.id,
+      table: TABLE.orders,
+    });
+  });
+}
+
+/**
  * Repository adapter persisting committed orders to the synced database.
  * `commit` is the path that matters in production; `get`/`list` map rows
  * back to the in-memory shape (category/image snapshots degrade).

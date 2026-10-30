@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, TABLE } from "~/db";
 import { eden } from "~/lib/api/eden";
+import { verifyPinHash } from "~/lib/auth/pin-hash";
 import { AuthStorage } from "~/lib/auth/storage";
 
 export type StaffRole = "cashier" | "manager" | "owner";
@@ -9,43 +10,6 @@ export interface AuthUser {
   id: string;
   name: string;
   role: StaffRole;
-}
-
-const PBKDF2_ITERATIONS = 100_000;
-const PBKDF2_HASH_LENGTH = 256;
-const PBKDF2_ALGORITHM = "SHA-256";
-
-async function verifyPinHash(hash: string, pin: string): Promise<boolean> {
-  const [saltHex, hashHex] = hash.split(":");
-  const saltBytes = saltHex.match(/.{1,2}/g);
-  if (!saltBytes) {
-    return false;
-  }
-  const salt = new Uint8Array(
-    saltBytes.map((byte) => Number.parseInt(byte, 16))
-  );
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(pin),
-    { name: "PBKDF2" },
-    false,
-    ["deriveBits"]
-  );
-  const keyMaterial = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt,
-      iterations: PBKDF2_ITERATIONS,
-      hash: PBKDF2_ALGORITHM,
-    },
-    key,
-    PBKDF2_HASH_LENGTH
-  );
-  const computed = Array.from(new Uint8Array(keyMaterial))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return computed === hashHex;
 }
 
 export async function verifyPin(
@@ -80,7 +44,11 @@ export async function verifyPin(
     throw new Error("Invalid PIN");
   }
 
-  return { id: row.id, name: row.name, role: row.role as AuthUser["role"] };
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role as AuthUser["role"],
+  };
 }
 
 export async function changePin(

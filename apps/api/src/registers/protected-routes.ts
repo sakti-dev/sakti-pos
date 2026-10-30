@@ -11,15 +11,6 @@ import {
   RegisterListRequest,
 } from "./registers.model";
 
-function generatePairingCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let index = 0; index < 8; index += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
 function generateShortId(): string {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
@@ -58,8 +49,6 @@ function encodeRegister(row: {
   isActive: boolean;
   name: string;
   outletId: string;
-  pairingCode: string | null;
-  pairingExpiresAt: string | null;
   shortId: string;
   updatedAt?: string;
 }) {
@@ -68,8 +57,6 @@ function encodeRegister(row: {
     outletId: row.outletId,
     name: row.name,
     shortId: row.shortId,
-    pairingCode: row.pairingCode,
-    pairingExpiresAt: row.pairingExpiresAt,
     isActive: row.isActive,
     createdAt: row.createdAt ?? "",
     updatedAt: row.updatedAt ?? "",
@@ -106,10 +93,6 @@ export const protectedRegisterRoutes = new Elysia({ prefix: "/api/registers" })
       );
 
       const now = new Date().toISOString();
-      const pairingCode = generatePairingCode();
-      const pairingExpiresAt = new Date(
-        Date.now() + 24 * 60 * 60 * 1000
-      ).toISOString();
 
       const register = await db.transaction(async (tx) => {
         const [result] = await tx
@@ -118,8 +101,6 @@ export const protectedRegisterRoutes = new Elysia({ prefix: "/api/registers" })
             outletId,
             name,
             shortId: generateShortId(),
-            pairingCode,
-            pairingExpiresAt,
             syncUpdatedAt: Date.now(),
             createdAt: now,
             updatedAt: now,

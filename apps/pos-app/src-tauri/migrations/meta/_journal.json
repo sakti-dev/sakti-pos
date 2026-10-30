@@ -29,6 +29,27 @@
       "when": 1791156802022,
       "tag": "0003_mature_grim_reaper",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791239484858,
+      "tag": "0004_square_hitman",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1791500037558,
+      "tag": "0005_puzzling_lilandra",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1791507263617,
+      "tag": "0006_puzzling_komodo",
+      "breakpoints": true
     }
   ]
 }

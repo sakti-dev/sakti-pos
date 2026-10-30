@@ -5,7 +5,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
 import { SafeAreaShell } from "~/components/layout/safe-area-shell";
-import { Numpad, PinDots } from "~/components/pin";
+import { Numpad, PinDots, SuccessOverlay } from "~/components/pin";
 import { setSyncClient, syncNow } from "~/lib/api/sync";
 import {
   ApiError,
@@ -14,7 +14,12 @@ import {
   createStaff as createStaffApi,
   getCurrentCloudStaff,
 } from "~/lib/auth/cloud";
-import { setOutletContext, setScope } from "~/lib/auth/session";
+import {
+  login as loginWithPin,
+  setOutletContext,
+  setScope,
+} from "~/lib/auth/session";
+import { markStartupComplete } from "~/lib/auth/startup";
 import { AuthStorage } from "~/lib/auth/storage";
 import type { Region } from "~/lib/data/regions";
 import { createLogger } from "~/lib/utils";
@@ -133,6 +138,7 @@ export default function OnboardingPage() {
   );
   const [pin, setPin] = createSignal("");
   const [pinConfirm, setPinConfirm] = createSignal("");
+  const [showSuccess, setShowSuccess] = createSignal(false);
   const [pinError, setPinError] = createSignal("");
   const [pinStep, setPinStep] = createSignal<"first" | "confirm">("first");
 
@@ -294,6 +300,44 @@ export default function OnboardingPage() {
     }
   }
 
+  /** Create the owner staff row with the PIN the owner typed themselves. */
+  async function createOwnerStaffRow(merchantId: string): Promise<boolean> {
+    if (pin().length !== 6 || pin() !== pinConfirm()) {
+      return true; // no PIN step — nothing to create here
+    }
+    const session = await (await import("~/lib/auth/cloud")).getSession();
+    const ownerName = session.user?.name || "Owner";
+    await createStaffApi({
+      merchantId,
+      outletId: createdOutletId() ?? undefined,
+      name: ownerName,
+      pin: pin(),
+      role: "owner",
+    });
+    const cloudStaff = await getCurrentCloudStaff(merchantId);
+    if (!cloudStaff.staff) {
+      setError("Gagal menghubungkan akun cloud dengan staff");
+      setSubmitting(false);
+      return false;
+    }
+    onboardingLogger.info("owner_staff_created", {
+      merchantId,
+      staffId: cloudStaff.staff.id,
+    });
+    return true;
+  }
+
+  /** Log in with the PIN still in memory after the sync pulled the staff row. */
+  async function loginOwnerAfterSync(merchantId: string): Promise<void> {
+    if (pin().length !== 6 || pin() !== pinConfirm()) {
+      return;
+    }
+    const cloudStaff = await getCurrentCloudStaff(merchantId);
+    if (cloudStaff.staff) {
+      await loginWithPin(cloudStaff.staff.id, pin());
+    }
+  }
+
   // ── Final submit (after Step 4) ───────────────────────────────────
   async function submit() {
     if (submitting()) {
@@ -323,30 +367,28 @@ export default function OnboardingPage() {
         });
       }
 
-      // If PIN was set, create staff
-      if (pin().length === 6 && pin() === pinConfirm()) {
-        const session = await (await import("~/lib/auth/cloud")).getSession();
-        const ownerName = session.user?.name || "Owner";
-        await createStaffApi({
-          merchantId,
-          outletId: createdOutletId() ?? undefined,
-          name: ownerName,
-          pin: pin(),
-          role: "owner",
-        });
-        const cloudStaff = await getCurrentCloudStaff(merchantId);
-        if (!cloudStaff.staff) {
-          setError("Gagal menghubungkan akun cloud dengan staff");
-          setSubmitting(false);
-          return;
-        }
-        onboardingLogger.info("owner_staff_created", {
-          merchantId,
-          staffId: cloudStaff.staff.id,
-        });
+      // If PIN was set, create staff. The owner typed this PIN themselves —
+      // it is their final PIN, and the flow logs in with the in-memory PIN
+      // below so the PIN gate never appears.
+      const ownerStaffCreated = await createOwnerStaffRow(merchantId);
+      if (!ownerStaffCreated) {
+        return;
       }
 
       await syncNow();
+
+      // The outlet's server-side invariants (default wallets) were just
+      // pulled down with this sync — mark its startup handshake complete so
+      // the router gate goes straight to the dashboard instead of flashing
+      // the preparing screen after "Mulai Berjualan".
+      const completedOutletId = createdOutletId() ?? outletIdFromQuery;
+      if (completedOutletId) {
+        markStartupComplete(completedOutletId);
+      }
+
+      // Log in with the PIN still in memory: the sync has pulled the staff
+      // row, so the local verify succeeds and the router gate passes.
+      await loginOwnerAfterSync(merchantId);
 
       // Persist the tax preference to the outlet row now that the first
       // sync has pulled the outlet row into the local DB.
@@ -362,7 +404,9 @@ export default function OnboardingPage() {
       });
 
       toast.success("Onboarding selesai. Selamat berjualan! 🚀");
-      setTimeout(() => navigate("/", { replace: true }), 900);
+      // Same transition language as the PIN login success screen.
+      setShowSuccess(true);
+      setTimeout(() => navigate("/", { replace: true }), 1200);
     } catch (err) {
       onboardingLogger.error("onboarding_failed", err, { merchantId });
       setSubmitting(false);
@@ -487,6 +531,11 @@ export default function OnboardingPage() {
           </div>
         </Show>
       </WizardShell>
+      <SuccessOverlay
+        show={showSuccess()}
+        subtitle="Mengalihkan ke dashboard..."
+        title="Siap berjualan!"
+      />
     </SafeAreaShell>
   );
 }

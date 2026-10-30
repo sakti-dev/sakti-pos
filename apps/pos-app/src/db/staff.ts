@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
+import { verifyPinHash } from "~/lib/auth/pin-hash";
 import { currentMerchantId } from "~/lib/auth/session";
 import { db, TABLE } from "./index";
 
@@ -104,6 +105,39 @@ export async function countActiveManagers(): Promise<number> {
     .from(TABLE.staff)
     .where(and(...conditions));
   return row?.count ?? 0;
+}
+
+/**
+ * Verify a supervisor/owner PIN against locally synced manager+owner rows.
+ * Used by approval flows (order cancel): returns the approving staff row so
+ * the action can record who approved, or null when no row matches.
+ */
+export async function verifySupervisorPin(
+  pin: string
+): Promise<StaffMember | null> {
+  const merchantId = currentMerchantId();
+  const conditions = [
+    inArray(TABLE.staff.role, ["manager", "owner"]),
+    eq(TABLE.staff.isActive, true),
+  ];
+  if (merchantId) {
+    conditions.push(eq(TABLE.staff.merchantId, merchantId));
+  }
+
+  const approvers = await db
+    .select()
+    .from(TABLE.staff)
+    .where(and(...conditions));
+
+  for (const approver of approvers) {
+    if (!approver.pin) {
+      continue;
+    }
+    if (await verifyPinHash(approver.pin, pin)) {
+      return approver;
+    }
+  }
+  return null;
 }
 
 export async function getOwnerStaff(

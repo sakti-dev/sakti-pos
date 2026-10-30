@@ -1,4 +1,4 @@
-import { A, useNavigate } from "@solidjs/router";
+import { A, useLocation, useNavigate } from "@solidjs/router";
 import {
   createEffect,
   createResource,
@@ -37,6 +37,8 @@ import { ProductGrid } from "./components/product-grid";
 
 export default function CashRegisterPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const thisPath = "/transactions/cash-register";
   const [activeCat, setActiveCat] = createSignal<string>("all");
   const [search, setSearch] = createSignal("");
   const [sheetOpen, setSheetOpen] = createSignal(false);
@@ -46,13 +48,15 @@ export default function CashRegisterPage() {
   const shift = () => shiftQuery.data() ?? null;
 
   // Shift gate: no open shift for this outlet → the open screen owns
-  // the flow. Redirect (not inline render) so ssgoi animates the pair.
-  // `fetching` guards against stale cache: right after Buka Shift the
+  // the flow. Only when the user NAVIGATES here deliberately (initial
+  // route, link, login) — an effect that fires on this page's own
+  // transitions would fight the user leaving via the back arrow.
+  // `fetching` guards against stale cache: right after Mulai Jualan the
   // cached entry still holds the closed-shift null while the refetch
   // that would return the new shift is in flight.
   createEffect(() => {
     const gateIdle = !(shiftQuery.loading() || shiftQuery.fetching());
-    if (gateIdle && shift() == null) {
+    if (gateIdle && shift() == null && location.pathname === thisPath) {
       navigate("/transactions/cash-register/shift-open", { replace: true });
     }
   });

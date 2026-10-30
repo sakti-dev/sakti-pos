@@ -55,7 +55,7 @@ export default function ShiftOpenPage() {
       navigate("/transactions/cash-register", { replace: true });
     } catch (error) {
       logger.error("OPEN_FAILED", String(error));
-      toast.error("Gagal membuka shift");
+      toast.error("Gagal memulai jualan");
       setSubmitting(false);
     }
   };
@@ -70,12 +70,12 @@ export default function ShiftOpenPage() {
           <A
             aria-label="Kembali"
             class="grid h-[38px] w-[38px] place-items-center rounded-xl border border-border bg-card text-foreground transition-colors duration-150 hover:border-primary/20 hover:bg-primary/5"
-            href="/"
+            href="/transactions"
           >
             <ArrowLeftIcon class="size-5" />
           </A>
           <span class="font-bold font-display text-body-lg text-foreground">
-            Buka Shift
+            Mulai Jualan
           </span>
         </div>
 
@@ -87,7 +87,7 @@ export default function ShiftOpenPage() {
               </span>
               <div>
                 <h1 class="font-bold font-display text-body-lg text-foreground">
-                  Buka Shift
+                  Mulai Jualan
                 </h1>
                 <p class="text-caption text-muted-foreground">
                   Kasir belum bisa transaksi sebelum laci dibuka
@@ -148,7 +148,7 @@ export default function ShiftOpenPage() {
               disabled={submitting()}
               onClick={submit}
             >
-              {submitting() ? "Membuka…" : "Buka Shift"}
+              {submitting() ? "Membuka…" : "Mulai Jualan"}
             </Button>
           </div>
         </div>
