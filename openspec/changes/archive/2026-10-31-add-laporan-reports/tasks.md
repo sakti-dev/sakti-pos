@@ -32,4 +32,4 @@
 
 - [x] 5.1 Full suites green: `cd apps/pos-app && bun run test` and `bunx tsc --noEmit -p tsconfig.json`; lint clean via `bun x ultracite check apps/pos-app/src/pages/laporan apps/pos-app/src/lib/reports`. Verify: exit 0.
 - [x] 5.2 If investigation logs were added (REPORT: domain): update `openspec/APP-LOGGING-DOCS.md` + `LOG_FILTER` in `logs/capture-adb-logcat.sh` in this change. Verify: prefix documented.
-- [ ] 5.3 On-device smoke (Task 7.2-style): rebuild APK, open Laporan from home, switch all periods and tabs, verify offline render + post-sync refresh. Verify: `bash logs/capture-adb-logcat.sh` capture shows no errors during the walk-through.
+- [x] 5.3 On-device smoke (Task 7.2-style): rebuild APK, open Laporan from home, switch all periods and tabs, verify offline render + post-sync refresh. Verify: `bash logs/capture-adb-logcat.sh` capture shows no errors during the walk-through. (Owner-verified on device 2026-10-31: all sections render, period switch re-queries, charts OK.)
