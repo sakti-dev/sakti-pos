@@ -39,18 +39,18 @@ The Laporan screen SHALL provide a single page-level period selector that scopes
 
 ### Requirement: Sales summary cards
 
-The dashboard SHALL show metric cards for the selected period: Penjualan Kotor (gross, pre-discount item value), Penjualan Bersih (net, after discounts), Diskon, Transaksi (completed-order count), Rata-rata per Transaksi, Biaya Bahan (recipe-based ingredient cost), Laba Kotor (net − ingredient cost), and Margin Kotor.
+The dashboard SHALL show metric cards for the selected period: Penjualan Kotor (gross, pre-discount item value), Penjualan Bersih (net, after discounts), Diskon, Transaksi (completed-order count), Rata-rata per Transaksi, Pengeluaran (manual cash-out expenses recorded in wallets), Laba Bersih (net sales minus expenses), and Margin Bersih.
 
 #### Scenario: Summary figures
 
 - **WHEN** the period contains completed orders
 - **THEN** gross SHALL equal the pre-discount value of sold items, net SHALL equal sold-item subtotals (cancelled orders excluded), discounts SHALL be their difference, transactions SHALL count completed orders, and the average SHALL be net ÷ transactions
-- **AND** the ingredient cost SHALL equal Σ (recipe quantity per unit × the ingredient's latest purchase price × quantity sold), and gross profit SHALL be net minus that cost
 
-#### Scenario: Recipe coverage is disclosed
+#### Scenario: Expenses come from recorded wallet movements
 
-- **WHEN** some sold items have no recipe (or their ingredients have no recorded purchase price)
-- **THEN** those items SHALL be excluded from the ingredient cost, and the Laba Kotor card SHALL state what percentage of net sales was cost-covered
+- **WHEN** the owner records cash-out movements (Uang Keluar) in wallets during the period
+- **THEN** Pengeluaran SHALL equal their summed amounts, Laba Bersih SHALL equal net sales minus Pengeluaran, and the Margin Bersih card SHALL show Laba Bersih as a percentage of net sales
+- **AND** the Pengeluaran card SHALL show the largest expense category (supplier/operasional/lainnya) as a sub-text
 
 #### Scenario: Empty period
 
@@ -107,7 +107,7 @@ The dashboard SHALL show, per category, the top items by quantity sold (with qua
 
 ### Requirement: Local, offline-safe computation
 
-All Laporan aggregates SHALL be computed locally from synced tables (`orders`, `order_items`, `products`, `categories`, `product_ingredients`, `goods_receipt_lines`) scoped to the current outlet, with no new API endpoints. Data SHALL refresh on sync via the same invalidation mechanism used by the home dashboard queries.
+All Laporan aggregates SHALL be computed locally from synced tables (`orders`, `order_items`, `products`, `categories`, `wallet_transactions`) scoped to the current outlet, with no new API endpoints. Data SHALL refresh on sync via the same invalidation mechanism used by the home dashboard queries.
 
 #### Scenario: Outlet scoping
 

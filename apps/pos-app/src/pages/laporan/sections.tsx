@@ -1,4 +1,5 @@
 import { Bar, Doughnut, Line } from "@amad3v/solid-chart";
+import { useColorMode } from "@kobalte/core";
 import type {
   Chart,
   ChartData as ChartJsData,
@@ -8,22 +9,19 @@ import type {
 } from "chart.js";
 import { For, Show } from "solid-js";
 import type {
+  CashExpenses,
   CategoryBreakdownRow,
   DailyOmzetPoint,
   DayOfWeekPoint,
   HourlyOmzetPoint,
-  ManagedCost,
-  PurchasesTotal,
   SalesSummary,
   TopItemGroup,
   TopItemTableRow,
 } from "~/lib/reports/laporan";
 import { formatRupiah } from "~/lib/utils";
 import {
-  BAR_BORDER,
-  BAR_FILL,
+  chartPalette,
   compactRupiah,
-  DONUT_PALETTE,
   registerLaporanCharts,
 } from "./chart-config";
 
@@ -72,6 +70,12 @@ const METHOD_LABELS: Record<string, string> = {
   qris_dynamic: "QRIS Dinamis",
 };
 
+/** Theme-aware chart palette — reactive to the color-mode signal. */
+const usePalette = () => {
+  const { colorMode } = useColorMode();
+  return () => chartPalette(colorMode() === "dark");
+};
+
 /* ── 1. Summary cards ────────────────────────────────────────────── */
 
 const MetricCard = (props: {
@@ -92,15 +96,21 @@ const MetricCard = (props: {
   </div>
 );
 
+const EXPENSE_CATEGORY_LABEL: Record<string, string> = {
+  lainnya: "Lainnya",
+  modal: "Modal",
+  operasional: "Operasional",
+  supplier: "Supplier",
+};
+
 export const SummaryCards = (props: {
-  readonly managedCost: ManagedCost | undefined;
-  readonly purchases: PurchasesTotal | undefined;
+  readonly expenses: CashExpenses | undefined;
   readonly summary: SalesSummary | undefined;
 }) => {
   const s = () => props.summary;
-  const cost = () => props.managedCost?.costMinorUnits ?? 0;
+  const pengeluaran = () => props.expenses?.totalMinorUnits ?? 0;
   const net = () => s()?.netMinorUnits ?? 0;
-  const laba = () => net() - cost();
+  const laba = () => net() - pengeluaran();
 
   const marginText = () => {
     if (net() <= 0) {
@@ -109,12 +119,14 @@ export const SummaryCards = (props: {
     return `${((laba() / net()) * 100).toFixed(2)}%`;
   };
 
-  const coverageText = () => {
-    const covered = props.managedCost?.coveredNetMinorUnits ?? 0;
-    if (net() <= 0 || covered >= net()) {
+  /** Largest expense category for the subtext ("Supplier: Rp 1,2 jt"). */
+  const topCategoryText = () => {
+    const byCategory = props.expenses?.byCategory ?? {};
+    const top = Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0];
+    if (!top || top[1] <= 0) {
       return;
     }
-    return `biaya terhitung dari ${Math.round((covered / net()) * 100)}% penjualan`;
+    return `${EXPENSE_CATEGORY_LABEL[top[0]] ?? top[0]}: ${formatRupiah(top[1] / 100)}`;
   };
 
   return (
@@ -134,20 +146,18 @@ export const SummaryCards = (props: {
         value={formatRupiah((s()?.avgNetMinorUnits ?? 0) / 100)}
       />
       <MetricCard
-        label="Biaya Bahan"
-        subtext={
-          props.purchases && props.purchases.spendMinorUnits > 0
-            ? `belanja bahan: ${formatRupiah(props.purchases.spendMinorUnits / 100)}`
-            : undefined
-        }
-        value={formatRupiah(cost() / 100)}
+        label="Pengeluaran"
+        subtext={topCategoryText()}
+        value={formatRupiah(pengeluaran() / 100)}
       />
       <MetricCard
-        label="Laba Kotor"
-        subtext={coverageText()}
+        label="Laba Bersih"
+        subtext={
+          pengeluaran() > 0 ? "penjualan bersih − pengeluaran" : undefined
+        }
         value={formatRupiah(laba() / 100)}
       />
-      <MetricCard label="Margin Kotor" value={marginText()} />
+      <MetricCard label="Margin Bersih" value={marginText()} />
     </div>
   );
 };
@@ -155,14 +165,16 @@ export const SummaryCards = (props: {
 /* ── 2. Daily gross sales (area) ─────────────────────────────────── */
 
 export const DailySalesArea = (props: { readonly days: DailyOmzetPoint[] }) => {
+  const palette = usePalette();
+
   const data = (): ChartJsData<"line"> => ({
     labels: props.days.map((d) => formatDayLabel(d.label)),
     datasets: [
       {
         label: "Penjualan Kotor",
         data: props.days.map((d) => d.omzetMinorUnits / 100),
-        borderColor: BAR_BORDER,
-        backgroundColor: "rgba(59, 130, 246, 0.15)",
+        borderColor: palette().line,
+        backgroundColor: palette().area,
         fill: true,
         tension: 0.35,
         pointRadius: 2,
@@ -170,7 +182,7 @@ export const DailySalesArea = (props: { readonly days: DailyOmzetPoint[] }) => {
     ],
   });
 
-  const options: ChartOptions<"line"> = {
+  const options = (): ChartOptions<"line"> => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -183,18 +195,18 @@ export const DailySalesArea = (props: { readonly days: DailyOmzetPoint[] }) => {
     scales: {
       x: { grid: { display: false } },
       y: {
-        grid: { color: "rgba(128,128,128,0.15)" },
+        grid: { color: palette().grid },
         ticks: { callback: (v) => compactRupiah(Number(v)) },
         beginAtZero: true,
       },
     },
-  };
+  });
 
   return (
     <Show fallback={null} when={props.days.length > 0}>
       <SectionCard title="Penjualan kotor per hari">
         <div class="h-[220px]">
-          <Line data={data()} options={options} />
+          <Line data={data()} options={options()} />
         </div>
       </SectionCard>
     </Show>
@@ -206,6 +218,7 @@ export const DailySalesArea = (props: { readonly days: DailyOmzetPoint[] }) => {
 export const DayOfWeekSalesBar = (props: {
   readonly dows: DayOfWeekPoint[];
 }) => {
+  const palette = usePalette();
   const sorted = () => [...props.dows].sort((a, b) => a.dow - b.dow);
 
   const data = (): ChartJsData<"bar"> => ({
@@ -214,8 +227,8 @@ export const DayOfWeekSalesBar = (props: {
       {
         label: "Penjualan Kotor",
         data: sorted().map((d) => d.omzetMinorUnits / 100),
-        backgroundColor: BAR_FILL,
-        borderColor: BAR_BORDER,
+        backgroundColor: palette().bar,
+        borderColor: palette().barBorder,
         borderWidth: 1,
         borderRadius: 6,
         maxBarThickness: 36,
@@ -223,7 +236,7 @@ export const DayOfWeekSalesBar = (props: {
     ],
   });
 
-  const options: ChartOptions<"bar"> = {
+  const options = (): ChartOptions<"bar"> => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -236,18 +249,18 @@ export const DayOfWeekSalesBar = (props: {
     scales: {
       x: { grid: { display: false } },
       y: {
-        grid: { color: "rgba(128,128,128,0.15)" },
+        grid: { color: palette().grid },
         ticks: { callback: (v) => compactRupiah(Number(v)) },
         beginAtZero: true,
       },
     },
-  };
+  });
 
   return (
     <Show fallback={null} when={props.dows.length > 0}>
       <SectionCard title="Penjualan kotor per hari dalam seminggu">
         <div class="h-[200px]">
-          <Bar data={data()} options={options} />
+          <Bar data={data()} options={options()} />
         </div>
       </SectionCard>
     </Show>
@@ -259,14 +272,16 @@ export const DayOfWeekSalesBar = (props: {
 export const HourlySalesArea = (props: {
   readonly hours: HourlyOmzetPoint[];
 }) => {
+  const palette = usePalette();
+
   const data = (): ChartJsData<"line"> => ({
     labels: props.hours.map((h) => `${h.hour}`.padStart(2, "0")),
     datasets: [
       {
         label: "Penjualan Kotor",
         data: props.hours.map((h) => h.omzetMinorUnits / 100),
-        borderColor: BAR_BORDER,
-        backgroundColor: "rgba(59, 130, 246, 0.15)",
+        borderColor: palette().line,
+        backgroundColor: palette().area,
         fill: true,
         tension: 0.35,
         pointRadius: 0,
@@ -274,7 +289,7 @@ export const HourlySalesArea = (props: {
     ],
   });
 
-  const options: ChartOptions<"line"> = {
+  const options = (): ChartOptions<"line"> => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -287,17 +302,17 @@ export const HourlySalesArea = (props: {
     scales: {
       x: { grid: { display: false } },
       y: {
-        grid: { color: "rgba(128,128,128,0.15)" },
+        grid: { color: palette().grid },
         ticks: { callback: (v) => compactRupiah(Number(v)) },
         beginAtZero: true,
       },
     },
-  };
+  });
 
   return (
     <SectionCard title="Penjualan kotor per jam">
       <div class="h-[200px]">
-        <Line data={data()} options={options} />
+        <Line data={data()} options={options()} />
       </div>
     </SectionCard>
   );
@@ -326,7 +341,7 @@ export const donutExternalTooltip = (context: ExternalTooltipContext): void => {
       "pointer-events:none",
       "opacity:0",
       "transition:opacity 0.1s",
-      "background:rgba(15,23,42,0.92)",
+      "background:rgba(20,43,14,0.92)",
       "color:#ffffff",
       "padding:6px 10px",
       "border-radius:8px",
@@ -363,6 +378,7 @@ interface DonutLegendLabels {
 }
 
 const donutLegendOptions = (
+  text: string,
   amountFor: (index: number) => string
 ): DonutLegendLabels => ({
   usePointStyle: true,
@@ -370,7 +386,7 @@ const donutLegendOptions = (
   boxWidth: 8,
   boxHeight: 8,
   padding: 12,
-  color: "#6b7280",
+  color: text,
   font: { size: 12, weight: 500 },
   generateLabels: (chart: Chart) => {
     const ds = chart.data.datasets[0];
@@ -381,7 +397,7 @@ const donutLegendOptions = (
         fillStyle: fill,
         strokeStyle: fill,
         pointStyle: "circle",
-        fontColor: "#6b7280",
+        fontColor: text,
         index: i,
       };
     });
@@ -391,6 +407,8 @@ const donutLegendOptions = (
 export const MethodDonut = (props: {
   readonly summary: SalesSummary | undefined;
 }) => {
+  const palette = usePalette();
+
   const rows = () => {
     const byMethod = props.summary?.byMethod ?? {};
     return Object.entries(byMethod).map(([method, minor]) => ({
@@ -404,13 +422,14 @@ export const MethodDonut = (props: {
     datasets: [
       {
         data: rows().map((r) => r.minor / 100),
-        backgroundColor: DONUT_PALETTE,
+        backgroundColor: palette().donut,
+        borderColor: palette().seam,
         borderWidth: 2,
       },
     ],
   });
 
-  const options: ChartOptions<"doughnut"> = {
+  const options = (): ChartOptions<"doughnut"> => ({
     responsive: true,
     maintainAspectRatio: false,
     cutout: "62%",
@@ -419,7 +438,7 @@ export const MethodDonut = (props: {
         display: true,
         position: "right",
         onClick: () => {},
-        labels: donutLegendOptions((i) =>
+        labels: donutLegendOptions(palette().text, (i) =>
           formatRupiah((rows()[i]?.minor ?? 0) / 100)
         ),
       },
@@ -434,13 +453,13 @@ export const MethodDonut = (props: {
       },
       datalabels: { display: false },
     },
-  };
+  });
 
   return (
     <Show fallback={null} when={rows().length > 0}>
       <SectionCard title="Metode pembayaran">
         <div class="h-[160px]">
-          <Doughnut data={data()} options={options} />
+          <Doughnut data={data()} options={options()} />
         </div>
       </SectionCard>
     </Show>
@@ -454,6 +473,8 @@ const CategoryDonut = (props: {
   readonly rows: CategoryBreakdownRow[];
   readonly title: string;
 }) => {
+  const palette = usePalette();
+
   const data = (): ChartJsData<"doughnut"> => ({
     labels: props.rows.map((r) => r.name),
     datasets: [
@@ -462,13 +483,14 @@ const CategoryDonut = (props: {
           props.metric === "quantity"
             ? props.rows.map((r) => r.quantity)
             : props.rows.map((r) => r.salesMinorUnits / 100),
-        backgroundColor: DONUT_PALETTE,
+        backgroundColor: palette().donut,
+        borderColor: palette().seam,
         borderWidth: 2,
       },
     ],
   });
 
-  const options: ChartOptions<"doughnut"> = {
+  const options = (): ChartOptions<"doughnut"> => ({
     responsive: true,
     maintainAspectRatio: false,
     cutout: "62%",
@@ -477,7 +499,7 @@ const CategoryDonut = (props: {
         display: true,
         position: "right",
         onClick: () => {},
-        labels: donutLegendOptions((i) =>
+        labels: donutLegendOptions(palette().text, (i) =>
           props.metric === "quantity"
             ? `${props.rows[i]?.quantity ?? 0} item`
             : formatRupiah((props.rows[i]?.salesMinorUnits ?? 0) / 100)
@@ -496,13 +518,13 @@ const CategoryDonut = (props: {
       },
       datalabels: { display: false },
     },
-  };
+  });
 
   return (
     <Show fallback={null} when={props.rows.length > 0}>
       <SectionCard title={props.title}>
         <div class="h-[160px]">
-          <Doughnut data={data()} options={options} />
+          <Doughnut data={data()} options={options()} />
         </div>
       </SectionCard>
     </Show>

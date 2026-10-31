@@ -1,3 +1,4 @@
+import { ColorModeProvider, createLocalStorageManager } from "@kobalte/core";
 import { Route, Router } from "@solidjs/router";
 import { render, screen } from "@solidjs/testing-library";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
@@ -16,8 +17,7 @@ const mocks = vi.hoisted(() => ({
   getCategoryBreakdown: vi.fn(),
   getTopItemsByCategory: vi.fn(),
   getTopItemsTable: vi.fn(),
-  getManagedCost: vi.fn(),
-  getPurchasesTotal: vi.fn(),
+  getCashExpenses: vi.fn(),
 }));
 
 vi.mock("~/lib/reports/laporan", () => mocks);
@@ -35,6 +35,18 @@ vi.mock("@amad3v/solid-chart", () => ({
 }));
 vi.mock("chartjs-plugin-datalabels", () => ({ default: {} }));
 
+// Kobalte's ColorModeProvider listens to prefers-color-scheme; jsdom has none.
+vi.stubGlobal("matchMedia", (query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: vi.fn(),
+  removeEventListener: vi.fn(),
+  addListener: vi.fn(),
+  removeListener: vi.fn(),
+  dispatchEvent: vi.fn(),
+}));
+
 import LaporanPage from "../index";
 
 const renderPage = () => {
@@ -42,11 +54,15 @@ const renderPage = () => {
     defaultOptions: { queries: { retry: false } },
   });
   return render(() => (
-    <QueryClientProvider client={client}>
-      <Router>
-        <Route component={() => <LaporanPage />} path="*" />
-      </Router>
-    </QueryClientProvider>
+    <ColorModeProvider
+      storageManager={createLocalStorageManager("sakti-theme")}
+    >
+      <QueryClientProvider client={client}>
+        <Router>
+          <Route component={() => <LaporanPage />} path="*" />
+        </Router>
+      </QueryClientProvider>
+    </ColorModeProvider>
   ));
 };
 
@@ -87,11 +103,10 @@ describe("laporan dashboard", () => {
         ],
       },
     ]);
-    mocks.getManagedCost.mockResolvedValue({
-      costMinorUnits: 13_000,
-      coveredNetMinorUnits: 75_000,
+    mocks.getCashExpenses.mockResolvedValue({
+      totalMinorUnits: 1_500_000,
+      byCategory: { supplier: 1_200_000, operasional: 300_000 },
     });
-    mocks.getPurchasesTotal.mockResolvedValue({ spendMinorUnits: 60_000 });
     mocks.getTopItemsTable.mockResolvedValue([
       {
         productName: "Kopi Susu",
@@ -126,20 +141,17 @@ describe("laporan dashboard", () => {
     expect(screen.queryByText("Kas")).toBeNull();
   });
 
-  it("cards show gross/net/avg in rupiah", async () => {
+  it("cards show gross/net/expenses/profit in rupiah", async () => {
     renderPage();
 
     await vi.waitFor(() => {
-      // Fixtures: net 75.000 minor, cost 13.000 minor → laba 62.000 minor.
+      // Fixtures (minor units): gross 80.000 → Rp 800, net 75.000 → Rp 750,
+      // pengeluaran 1.500.000 → Rp 15.000, laba kas = 750 − 15.000 = −14.250.
       expect(screen.getByText("Rp 800")).toBeTruthy(); // gross 80.000
       expect(screen.getAllByText("Rp 750").length).toBeGreaterThan(0); // net (+ tabel)
-      expect(screen.getByText("Rp 130")).toBeTruthy(); // biaya bahan
-      expect(screen.getByText("Rp 620")).toBeTruthy(); // laba kotor
-      expect(screen.getByText("82.67%")).toBeTruthy(); // margin
-      // Coverage: 75.000/75.000 → no coverage subtext.
-      expect(screen.queryByText(/biaya terhitung dari/)).toBeNull();
-      // Belanja bahan subtext on the Biaya Bahan card.
-      expect(screen.getByText("belanja bahan: Rp 600")).toBeTruthy();
+      expect(screen.getByText("Rp 15.000")).toBeTruthy(); // pengeluaran
+      expect(screen.getByText("-Rp 14.250")).toBeTruthy(); // laba kas
+      expect(screen.getByText("Supplier: Rp 12.000")).toBeTruthy(); // top kategori
     });
   });
 
@@ -154,8 +166,7 @@ describe("laporan dashboard", () => {
       expect(mocks.getCategoryBreakdown).toHaveBeenCalledTimes(1);
       expect(mocks.getTopItemsByCategory).toHaveBeenCalledTimes(1);
       expect(mocks.getTopItemsTable).toHaveBeenCalledTimes(1);
-      expect(mocks.getManagedCost).toHaveBeenCalledTimes(1);
-      expect(mocks.getPurchasesTotal).toHaveBeenCalledTimes(1);
+      expect(mocks.getCashExpenses).toHaveBeenCalledTimes(1);
     });
   });
 });

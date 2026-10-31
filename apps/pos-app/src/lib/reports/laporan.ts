@@ -362,6 +362,69 @@ export interface PurchasesTotal {
   readonly spendMinorUnits: number;
 }
 
+export interface CashExpenses {
+  /** Spend per movement category (uncategorised → "lainnya"). */
+  readonly byCategory: Record<string, number>;
+  /** Σ manual cash-out movement amounts in the period. */
+  readonly totalMinorUnits: number;
+}
+
+/**
+ * Pengeluaran: manual cash-out movements (Uang Keluar) recorded in wallets
+ * during the period. Real recorded spend — sale deposits (type "sale"),
+ * capital injections ("cash_in"), and transfers are excluded.
+ */
+export async function getCashExpenses(
+  range: PeriodRange
+): Promise<CashExpenses> {
+  const conditions = [
+    isNull(TABLE.walletTransactions.deletedAt),
+    eq(TABLE.walletTransactions.type, "cash_out"),
+    gte(TABLE.walletTransactions.createdAt, range.from),
+    lt(TABLE.walletTransactions.createdAt, range.to),
+  ];
+  const outletId = currentOutletId();
+  if (outletId) {
+    conditions.push(eq(TABLE.walletTransactions.outletId, outletId));
+  }
+
+  const rows: {
+    amountMinorUnits: number;
+    category: string | null;
+    createdAt: string;
+    deletedAt: unknown;
+    type: string;
+  }[] = await db
+    .select({
+      amountMinorUnits: TABLE.walletTransactions.amountMinorUnits,
+      category: TABLE.walletTransactions.category,
+      createdAt: TABLE.walletTransactions.createdAt,
+      deletedAt: TABLE.walletTransactions.deletedAt,
+      type: TABLE.walletTransactions.type,
+    })
+    .from(TABLE.walletTransactions)
+    .where(and(...conditions));
+
+  // JS re-guard: the SQL where is primary, this defends against stale
+  // caches / resurrected rows (same pattern as completedOrderRows).
+  let total = 0;
+  const byCategory: Record<string, number> = {};
+  for (const row of rows) {
+    if (
+      row.type !== "cash_out" ||
+      row.deletedAt != null ||
+      row.createdAt < range.from ||
+      row.createdAt >= range.to
+    ) {
+      continue;
+    }
+    total += row.amountMinorUnits;
+    const key = row.category ?? "lainnya";
+    byCategory[key] = (byCategory[key] ?? 0) + row.amountMinorUnits;
+  }
+  return { totalMinorUnits: total, byCategory };
+}
+
 /** Total ingredient/supply purchases (goods receipts) in the period. */
 export async function getPurchasesTotal(
   range: PeriodRange

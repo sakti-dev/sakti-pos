@@ -6,6 +6,7 @@ import {
   orders,
   productIngredients,
   products,
+  walletTransactions,
 } from "@sync-contract/local-synced-schema";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
@@ -28,6 +29,7 @@ vi.mock("~/db", () => ({
     orders,
     productIngredients,
     products,
+    walletTransactions,
   },
   db: { select: mockSelect },
 }));
@@ -45,6 +47,7 @@ const {
   getDailyOmzet,
   getDayOfWeekSales,
   getHourlyOmzet,
+  getCashExpenses,
   getManagedCost,
   getPurchasesTotal,
   getSalesSummary,
@@ -61,6 +64,7 @@ let categoryRows: Record<string, unknown>[] = [];
 let recipeRows: Record<string, unknown>[] = [];
 let receiptLineRows: Record<string, unknown>[] = [];
 let receiptRows: Record<string, unknown>[] = [];
+let walletTxRows: Record<string, unknown>[] = [];
 
 mockSelect.mockImplementation((_fields?: unknown) => ({
   from: (table: unknown) => ({
@@ -80,7 +84,9 @@ mockSelect.mockImplementation((_fields?: unknown) => ({
                     ? receiptLineRows
                     : table === goodsReceipts
                       ? receiptRows
-                      : [];
+                      : table === walletTransactions
+                        ? walletTxRows
+                        : [];
       return Object.assign(Promise.resolve(rows), {
         orderBy: () => Promise.resolve(rows),
         limit: () => Promise.resolve(rows),
@@ -100,6 +106,7 @@ afterEach(() => {
   recipeRows = [];
   receiptLineRows = [];
   receiptRows = [];
+  walletTxRows = [];
 });
 
 const completed = (
@@ -540,5 +547,91 @@ describe("getManagedCost", () => {
     // Only the known ingredient: 0.2 × 20.000 × 2 = 8.000 (under-counted, honestly).
     expect(costMinorUnits).toBe(8000);
     expect(coveredNetMinorUnits).toBe(50_000);
+  });
+});
+
+describe("getCashExpenses", () => {
+  test("sums manual cash-out movements in the period, by category", async () => {
+    walletTxRows = [
+      {
+        type: "cash_out",
+        amountMinorUnits: 1_200_000,
+        category: "supplier",
+        deletedAt: null,
+        createdAt: "2026-10-30T02:00:00.000Z",
+      },
+      {
+        type: "cash_out",
+        amountMinorUnits: 300_000,
+        category: "operasional",
+        deletedAt: null,
+        createdAt: "2026-10-30T03:00:00.000Z",
+      },
+      {
+        type: "cash_out",
+        amountMinorUnits: 500_000,
+        category: "supplier",
+        deletedAt: null,
+        createdAt: "2026-10-28T03:00:00.000Z",
+      },
+      // Outside the window.
+      {
+        type: "cash_out",
+        amountMinorUnits: 999_000,
+        category: "supplier",
+        deletedAt: null,
+        createdAt: "2026-11-15T03:00:00.000Z",
+      },
+      // Not an expense.
+      {
+        type: "cash_in",
+        amountMinorUnits: 700_000,
+        deletedAt: null,
+        createdAt: "2026-10-30T03:00:00.000Z",
+      },
+      {
+        type: "sale",
+        amountMinorUnits: 800_000,
+        deletedAt: null,
+        createdAt: "2026-10-30T03:00:00.000Z",
+      },
+    ];
+
+    const { totalMinorUnits, byCategory } = await getCashExpenses(TODAY);
+    // The Oct-28 movement is outside the "today" window.
+    expect(totalMinorUnits).toBe(1_500_000);
+    expect(byCategory.supplier).toBe(1_200_000);
+    expect(byCategory.operasional).toBe(300_000);
+    expect(byCategory.cash_in).toBeUndefined();
+  });
+
+  test("soft-deleted movements are excluded", async () => {
+    walletTxRows = [
+      {
+        type: "cash_out",
+        amountMinorUnits: 100_000,
+        category: "operasional",
+        deletedAt: "2026-10-30T04:00:00.000Z",
+        createdAt: "2026-10-30T02:00:00.000Z",
+      },
+    ];
+
+    const { totalMinorUnits } = await getCashExpenses(TODAY);
+    expect(totalMinorUnits).toBe(0);
+  });
+
+  test("uncategorised movements land under lainnya", async () => {
+    walletTxRows = [
+      {
+        type: "cash_out",
+        amountMinorUnits: 25_000,
+        category: null,
+        deletedAt: null,
+        createdAt: "2026-10-30T02:00:00.000Z",
+      },
+    ];
+
+    const { byCategory } = await getCashExpenses(TODAY);
+    expect(byCategory.lainnya).toBe(25_000);
   });
 });

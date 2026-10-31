@@ -2,12 +2,11 @@ import { createSignal, Show } from "solid-js";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import {
+  getCashExpenses,
   getCategoryBreakdown,
   getDailyOmzet,
   getDayOfWeekSales,
   getHourlyOmzet,
-  getManagedCost,
-  getPurchasesTotal,
   getSalesSummary,
   getTopItemsByCategory,
   getTopItemsTable,
@@ -74,13 +73,9 @@ export default function LaporanPage() {
     ["drizzle", "laporan", "top-table", range],
     () => getTopItemsTable(range())
   );
-  const managedCostQuery = useDrizzleQuery(
-    ["drizzle", "laporan", "managed-cost", range],
-    () => getManagedCost(range())
-  );
-  const purchasesQuery = useDrizzleQuery(
-    ["drizzle", "laporan", "purchases", range],
-    () => getPurchasesTotal(range())
+  const expensesQuery = useDrizzleQuery(
+    ["drizzle", "laporan", "expenses", range],
+    () => getCashExpenses(range())
   );
 
   return (
@@ -122,8 +117,7 @@ export default function LaporanPage() {
         <div class="scrollbar-none flex-1 overflow-y-auto px-4 pt-4 pb-6 lg:px-6">
           <div class="flex flex-col gap-4">
             <SummaryCards
-              managedCost={managedCostQuery.data()}
-              purchases={purchasesQuery.data()}
+              expenses={expensesQuery.data()}
               summary={summaryQuery.data()}
             />
 
