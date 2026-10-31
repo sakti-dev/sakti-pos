@@ -20,6 +20,7 @@ export type LogDomain =
   | "POS"
   | "PRINTER"
   | "QRIS"
+  | "REPORT"
   | "SETTINGS"
   | "SHIFT"
   | "SYNC"

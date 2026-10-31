@@ -13,6 +13,7 @@
     "app:log": "bash logs/capture-adb-logcat.sh",
     "app:log:crash": "APP_LOG_MODE=crash bash logs/capture-adb-logcat.sh",
     "app:db:studio": "bash apps/pos-app/scripts/local-db-studio",
+    "ai:dev": "bash apps/ai/scripts/dev",
     "app:build-apk": "bash apps/pos-app/scripts/build-apk",
     "app:resize": "bash apps/pos-app/scripts/resize",
     "app:restart": "bash apps/pos-app/scripts/restart",
@@ -50,5 +51,9 @@
   "dependencies": {
     "@formisch/solid": "^0.9.5",
     "valibot": "^1.4.0"
+  },
+  "overrides": {
+    "@mastra/core": "1.80.0",
+    "zod": "4.6.7"
   }
 }

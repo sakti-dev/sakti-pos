@@ -32,7 +32,13 @@ export function useDrizzleQuery<T, S>(
   const isSource = typeof keyOrSource === "function";
 
   const query = createQuery(() => {
-    const queryKey = isSource ? ["drizzle", keyOrSource()] : [...keyOrSource];
+    // Unwrap accessors inside the key INSIDE the getter so key parts derived
+    // from signals (e.g. a report period) re-key the query when they change.
+    const queryKey = isSource
+      ? ["drizzle", keyOrSource()]
+      : keyOrSource.map((part) =>
+          typeof part === "function" ? (part as Accessor<unknown>)() : part
+        );
 
     return {
       queryKey,

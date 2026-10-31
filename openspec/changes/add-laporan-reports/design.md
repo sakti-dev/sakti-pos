@@ -55,6 +55,6 @@ Tests: bun test with an in-memory drizzle DB, table-driven period cases (empty p
 
 Purely additive: new route, new page dir, new query module, one href change, two npm deps. No schema/sync/API changes. Rollback = revert commit.
 
-## Open Questions
+**Open Questions**
 
-- Donut chart for method split (Chart.ts `DonutChart`) vs CSS bars — visual call, decidable during implementation without touching specs (CSS bars are the default).
+- ~~Donut chart for method split~~ — resolved: **DonutChart implemented** (user feedback: page felt chart-poor with only 1 chart; final layout has 3 real charts — daily bars, method donut, top-products horizontal bars — via direct `@chartts/core` mounting in `use-chart.ts`).

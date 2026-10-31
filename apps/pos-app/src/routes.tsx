@@ -21,6 +21,7 @@ import VariantFormPage from "./pages/catalog/variant-form";
 import ExperimentPage from "./pages/experiment";
 import HomePage from "./pages/home";
 import InventoryPage from "./pages/inventory";
+import LaporanPage from "./pages/laporan";
 import GoodsReceiptPage from "./pages/inventory/goods-receipt";
 import HistoryPage from "./pages/inventory/history";
 import IngredientFormPage from "./pages/inventory/ingredient-form";
@@ -85,6 +86,7 @@ export default function AppRoutes() {
       )}
     >
       <Route component={HomePage} path="/" />
+      <Route component={LaporanPage} path="/laporan" />
       <Route component={ExperimentPage} path="/experiment" />
       <Route component={Transactions} path="/transactions" />
       <Route component={SettingPage} path="/setting">

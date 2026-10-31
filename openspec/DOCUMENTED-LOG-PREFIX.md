@@ -3,7 +3,7 @@
 Purpose: canonical prefix inventory and logcat filters for current app behavior.
 Scope: app log prefixes only, not feature walkthroughs or design rationale.
 Related: `README.md`, `../adr/0001-use-tauri-plugin-log-with-structured-prefixes.md`
-Last updated: 2026-06-10
+Last updated: 2026-10-30
 
 Logs are production support evidence for the offline Android POS. Keep this document focused on the prefixes to grep.
 
@@ -16,7 +16,7 @@ Format:
 Rules:
 
 - `ORIGIN` is `JS` or `RUST`.
-- `DOMAIN` is one of `ASSET`, `AUTH`, `DB`, `PHOTO`, `POS`, `PRINTER`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`.
+- `DOMAIN` is one of `ASSET`, `AUTH`, `DB`, `PHOTO`, `POS`, `PRINTER`, `REPORT`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`, `AI`.
 - Put variable data at the end as `snake_case=value`.
 - JS actions come from `apps/pos-app/src/lib/logger.ts`; `load_printers:failed` becomes `LOAD_PRINTERS_FAILED`.
 
@@ -166,6 +166,7 @@ PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -
 | `[JS] [SETTINGS:CHARGE_CONFIG_HYDRATED]` | `db/outlets.ts` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_HYDRATE_FAILED]` | `db/outlets.ts` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVE_FAILED]` | `pages/setting/components/section-tax.tsx` |
+| `[JS] [REPORT:ORDERS_FETCHED]` | `lib/reports/laporan.ts` — laporan period query fetched orders (`fetched`, `kept`) |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVED]` | `db/outlets.ts` and `pages/setting/components/section-tax.tsx` |
 
 ### QRIS detection (domain `QRIS`)
@@ -378,3 +379,14 @@ Log tag `QrisNotificationService` / `QrisBridgePlugin` (structured message prefi
 ## Key Names
 
 Use `product_id`, `asset_id`, `job_id`, `merchant_id`, `outlet_id`, `order_id`, `address`, `table`, `retry_count`, `rows`, `path`, `source_path`, `local_path`, `status`, `reason`, and `error` for common context values.
+
+## AI service (server-side worker — `apps/ai`)
+
+These run in the Cloudflare Worker, not the device: grep `logs/ai.log` (written by `bun run ai:dev`), not `adb logcat`.
+
+| Prefix | Meaning |
+| --- | --- |
+| `[AI] [AI:CHAT:GUARD]` | preflight safety gate: hazard probabilities (jailbreak, harmful_request, sensitive_data, pos_business_question) + verdict allow/refuse:<reason>; degraded=true on snap failure (fail-open) — never message content |
+| `[AI] [AI:CHAT:ROUTER]` | per classifier round: tool flags, probabilities, period — never message content |
+| `[AI] [AI:CHAT:TOOL]` | per tool execution: tool name, duration_ms, scoped merchant/outlet ids, row count |
+| `[AI] [AI:CHAT:ERROR]` | loop/stream failures with provider error classification |

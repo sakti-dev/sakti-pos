@@ -36,7 +36,7 @@ export const menuGroups: readonly MenuGroup[] = [
     items: [
       { Icon: GridDetailIcon, href: "/catalog", label: "Katalog" },
       { Icon: PeopleIcon, href: "/setting", label: "Pelanggan" },
-      { Icon: ChartIcon, href: "/transactions", label: "Laporan" },
+      { Icon: ChartIcon, href: "/laporan", label: "Laporan" },
       { Icon: WalletIcon, href: "/transactions/dompet", label: "Dompet" },
     ],
   },
