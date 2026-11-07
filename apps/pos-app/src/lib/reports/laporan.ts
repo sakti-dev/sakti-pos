@@ -471,6 +471,29 @@ export interface ManagedCost {
   readonly coveredNetMinorUnits: number;
 }
 
+/** Latest non-null purchase price per ingredient (all history). */
+const latestCostMap = (
+  costLines: readonly {
+    targetId: string;
+    unitCostMinorUnits: number | null;
+    createdAt: string;
+  }[]
+): Map<string, number> => {
+  const lastCost = new Map<string, number>();
+  const latestAt = new Map<string, string>();
+  for (const line of costLines) {
+    if (line.unitCostMinorUnits == null) {
+      continue;
+    }
+    const prevAt = latestAt.get(line.targetId);
+    if (prevAt === undefined || line.createdAt > prevAt) {
+      lastCost.set(line.targetId, line.unitCostMinorUnits);
+      latestAt.set(line.targetId, line.createdAt);
+    }
+  }
+  return lastCost;
+};
+
 /**
  * Recipe-based cost of goods for the period: for every sold item that has a
  * recipe, cost = Σ (qtyPerUnit × ingredient's latest purchase price) × qty.
@@ -499,18 +522,7 @@ export async function getManagedCost(range: PeriodRange): Promise<ManagedCost> {
   ]);
 
   // Latest non-null purchase price per ingredient (all history).
-  const lastCost = new Map<string, number>();
-  const latestAt = new Map<string, string>();
-  for (const line of costLines) {
-    if (line.unitCostMinorUnits == null) {
-      continue;
-    }
-    const prevAt = latestAt.get(line.targetId);
-    if (prevAt === undefined || line.createdAt > prevAt) {
-      lastCost.set(line.targetId, line.unitCostMinorUnits);
-      latestAt.set(line.targetId, line.createdAt);
-    }
-  }
+  const lastCost = latestCostMap(costLines);
 
   const recipesByProduct = new Map<
     string,

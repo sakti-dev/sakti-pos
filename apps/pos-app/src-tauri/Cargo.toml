@@ -33,6 +33,7 @@ time = { version = "0.3", features = ["formatting"] }
 log = "0.4.29"
 env_logger = "0.11"
 tauri-plugin-baresync = { path = "../../../vendor/baresync/crates/tauri-plugin-baresync" }
+tauri-plugin-google-auth = "=0.6.0-rc.5"
 tauri-plugin-log = "2.8.0"
 tauri-plugin-http = "2"
 uuid = { version = "1.23.1", features = ["v4"] }

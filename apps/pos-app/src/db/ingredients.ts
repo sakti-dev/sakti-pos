@@ -15,6 +15,8 @@ export interface IngredientInput {
   readonly category: string | null;
   readonly name: string;
   readonly sku: string | null;
+  /** Default true. False = no stock row (e.g. air) — never deducted. */
+  readonly trackStock?: boolean;
   readonly unit: string;
 }
 
@@ -84,7 +86,9 @@ export async function createIngredient(
       rowId: row.id,
       table: TABLE.ingredients,
     });
-    await ensureTracked(tx, "ingredient", row.id);
+    if (input.trackStock !== false) {
+      await ensureTracked(tx, "ingredient", row.id);
+    }
     ingredientLogger.info("created", { id: row.id, name });
     return row.id;
   });

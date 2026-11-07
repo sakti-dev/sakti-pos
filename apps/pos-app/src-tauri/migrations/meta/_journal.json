@@ -5,50 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1790963037720,
-      "tag": "0000_baseline",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1791054280202,
-      "tag": "0001_ingredient_categories",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1791071735389,
-      "tag": "0002_fair_sphinx",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1791156802022,
-      "tag": "0003_mature_grim_reaper",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1791239484858,
-      "tag": "0004_square_hitman",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1791500037558,
-      "tag": "0005_puzzling_lilandra",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1791507263617,
-      "tag": "0006_puzzling_komodo",
+      "when": 1794059214898,
+      "tag": "0000_slimy_stranger",
       "breakpoints": true
     }
   ]

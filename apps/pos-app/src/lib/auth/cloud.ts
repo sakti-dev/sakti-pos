@@ -1,4 +1,4 @@
-import { API_URL, eden } from "~/lib/api/eden";
+import { eden } from "~/lib/api/eden";
 import { createLogger } from "~/lib/utils";
 import { AuthStorage } from "./storage";
 
@@ -178,15 +178,11 @@ export async function logout(): Promise<void> {
   await AuthStorage.clearToken();
 }
 
-export function getGoogleOAuthUrl(): string {
-  return `${API_URL}/api/auth/google`;
-}
-
-export async function exchangeGoogleOAuthCode(
-  code: string
+export async function exchangeGoogleIdToken(
+  idToken: string
 ): Promise<{ sessionToken: string; user: ApiUser }> {
   const result = throwIfError(
-    await eden.api.auth.google.exchange.post({ code })
+    await eden.api.auth.google.native.post({ idToken })
   );
   return result as { sessionToken: string; user: ApiUser };
 }

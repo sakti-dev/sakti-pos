@@ -436,6 +436,30 @@ export const productIngredients = sqliteTable(
   ]
 );
 
+export const cookingRecipes = sqliteTable(
+  "cooking_recipes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** Display name ("Ayam goreng pagi"). */
+    name: text("name").notNull(),
+    /**
+     * Batch plan JSON: { products: [{productId, portions, anchorIngredientId?}],
+     * extraIngredients: [{ingredientId, qty}] }. Ad-hoc lines live here only.
+     */
+    payload: text("payload").notNull(),
+    ...localSyncColumns(),
+  },
+  (table) => [
+    index("cooking_recipes_is_synced_idx").on(table.isSynced),
+    index("cooking_recipes_merchant_idx").on(table.merchantId),
+  ]
+);
+
 export const inventoryStocks = sqliteTable(
   "inventory_stocks",
   {
@@ -584,7 +608,15 @@ export const stockAdjustments = sqliteTable(
     targetId: text("target_id").notNull(),
     qtyDelta: real("qty_delta").notNull(),
     reason: text("reason", {
-      enum: ["rusak", "hilang", "expired", "hadiah", "sample", "lainnya"],
+      enum: [
+        "rusak",
+        "hilang",
+        "expired",
+        "hadiah",
+        "sample",
+        "dimasak",
+        "lainnya",
+      ],
     }).notNull(),
     note: text("note"),
     ...localSyncColumns(),

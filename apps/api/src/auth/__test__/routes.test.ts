@@ -24,15 +24,10 @@ vi.mock("../../lib/auth", () => ({
   },
 }));
 
-vi.mock("../../lib/oauth", () => ({
-  google: {
-    createAuthorizationURL: vi.fn(
-      () => new URL("https://accounts.google.com/o/oauth2/v2/auth")
-    ),
-    validateAuthorizationCode: vi.fn(),
-  },
-  generateState: vi.fn(() => "test-state"),
-  generateCodeVerifier: vi.fn(() => "test-verifier"),
+const mockJwtVerify = vi.fn();
+vi.mock("jose", () => ({
+  createLocalJWKSet: vi.fn(() => "mock-jwks"),
+  jwtVerify: (...args: unknown[]) => mockJwtVerify(...args),
 }));
 
 vi.mock("cloudflare:workers", () => ({
@@ -257,6 +252,114 @@ describe("POST /api/auth/session", () => {
       "test@test.com"
     );
     expect(decoded.merchants).toBeDefined();
+  });
+});
+
+describe("POST /api/auth/google/native", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockJwtVerify.mockReset();
+  });
+
+  const validClaims = {
+    sub: "google-sub-1",
+    email: "owner@gmail.com",
+    name: "Owner Google",
+    aud: "web-client-id",
+    iss: "https://accounts.google.com",
+  };
+
+  test("creates a user and returns a session for a valid id token", async () => {
+    mockJwtVerify.mockResolvedValue({ payload: validClaims });
+    mockSelect.mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    });
+    const insertedValues: Record<string, unknown>[] = [];
+    mockInsert.mockReturnValue({
+      values: vi.fn().mockImplementation((vals: Record<string, unknown>) => {
+        insertedValues.push(vals);
+        return {
+          returning: vi.fn().mockResolvedValue([
+            {
+              id: vals.id,
+              email: vals.email,
+              name: vals.name,
+              createdAt: vals.createdAt,
+              updatedAt: vals.updatedAt,
+            },
+          ]),
+        };
+      }),
+    });
+
+    const response = await makeJsonRequest("/api/auth/google/native", {
+      body: { idToken: "valid.jwt.token" },
+    });
+
+    expect(response.status).toBe(200);
+    const decoded = (await response.json()) as Record<string, unknown>;
+    expect(decoded.sessionToken).toBe("session-token-123");
+    expect((decoded.user as Record<string, unknown>).email).toBe(
+      "owner@gmail.com"
+    );
+    expect(insertedValues[0].email).toBe("owner@gmail.com");
+  });
+
+  test("reuses the existing user when the email is already registered", async () => {
+    mockJwtVerify.mockResolvedValue({ payload: validClaims });
+    mockSelect.mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([{ id: "user-existing" }]),
+        }),
+      }),
+    });
+
+    const response = await makeJsonRequest("/api/auth/google/native", {
+      body: { idToken: "valid.jwt.token" },
+    });
+
+    expect(response.status).toBe(200);
+    const decoded = (await response.json()) as Record<string, unknown>;
+    expect((decoded.user as Record<string, unknown>).id).toBe("user-existing");
+  });
+
+  test("returns 401 when the id token fails verification", async () => {
+    mockJwtVerify.mockRejectedValue(new Error("signature verification failed"));
+
+    const response = await makeJsonRequest("/api/auth/google/native", {
+      body: { idToken: "tampered.jwt.token" },
+    });
+
+    expect(response.status).toBe(401);
+    expect(((await response.json()) as Record<string, unknown>).error).toBe(
+      "Invalid Google ID token"
+    );
+  });
+
+  test("returns 401 when the verified token has no email claim", async () => {
+    mockJwtVerify.mockResolvedValue({ payload: { sub: "google-sub-1" } });
+
+    const response = await makeJsonRequest("/api/auth/google/native", {
+      body: { idToken: "valid.jwt.token" },
+    });
+
+    expect(response.status).toBe(401);
+    expect(((await response.json()) as Record<string, unknown>).error).toBe(
+      "Invalid Google ID token"
+    );
+  });
+
+  test("returns 400 when idToken is missing from the body", async () => {
+    const response = await makeJsonRequest("/api/auth/google/native", {
+      body: {},
+    });
+
+    expect(response.status).toBe(422);
   });
 });
 

@@ -1,21 +1,13 @@
-import {
-  merchants,
-  tempOAuthCodes,
-  userMerchants,
-  users,
-} from "@sync-contract/api-schema";
-import type { OAuth2Tokens } from "arctic";
-import { eq, lt } from "drizzle-orm";
+import { env } from "cloudflare:workers";
+import { merchants, userMerchants, users } from "@sync-contract/api-schema";
+import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
+import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 import { db } from "../db";
 import { narvik } from "../lib/auth";
-import { generateCodeVerifier, generateState, google } from "../lib/oauth";
 import {
   createBlankCookie,
-  createCookieString,
-  createDeleteCookieString,
   createSessionCookie,
-  getCookie,
   getSessionFromRequest,
 } from "../lib/session";
 import {
@@ -26,8 +18,34 @@ import {
 import {
   AuthLoginRequest,
   AuthRegisterRequest,
-  GoogleExchangeRequest,
+  GoogleNativeAuthRequest,
 } from "./auth.model";
+
+/**
+ * Google's JWKS, fetched manually instead of via jose's createRemoteJWKSet:
+ * the remote variant throws workerd "internal error" inside local dev
+ * (its internal fetch is invisible when it fails). Explicit fetch keeps the
+ * failure (if any) a plain inspectable error. Cached per isolate for an hour.
+ */
+const GOOGLE_JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const JWKS_CACHE_MS = 3_600_000;
+let jwksCache: {
+  keySet: ReturnType<typeof createLocalJWKSet>;
+  fetchedAt: number;
+} | null = null;
+
+async function googleJwks() {
+  if (jwksCache && Date.now() - jwksCache.fetchedAt < JWKS_CACHE_MS) {
+    return jwksCache.keySet;
+  }
+  const response = await fetch(GOOGLE_JWKS_URL);
+  if (!response.ok) {
+    throw new Error(`Google JWKS fetch failed: HTTP ${response.status}`);
+  }
+  const keySet = createLocalJWKSet((await response.json()) as JSONWebKeySet);
+  jwksCache = { keySet, fetchedAt: Date.now() };
+  return keySet;
+}
 
 const PBKDF2_ITERATIONS = 100_000;
 const PBKDF2_HASH_LENGTH = 256;
@@ -35,18 +53,6 @@ const PBKDF2_ALGORITHM = "SHA-256";
 const DUMMY_SALT = "0000000000000000";
 const DUMMY_HASH =
   "0000000000000000000000000000000000000000000000000000000000000000000";
-
-const GOOGLE_STATE_COOKIE = "google_oauth_state";
-const GOOGLE_CODE_VERIFIER_COOKIE = "google_oauth_code_verifier";
-const OAUTH_CODE_TTL_SECONDS = 60;
-const DEEP_LINK_SCHEME = "sakti-pos-dev";
-
-function generateOpaqueCode(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 async function hashPassword(password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -273,148 +279,86 @@ export const authRoutes = new Elysia({ prefix: "/api/auth" })
         : undefined,
     };
   })
-  .get("/google", ({ set, redirect }) => {
-    const state = generateState();
-    const codeVerifier = generateCodeVerifier();
-    const scopes = ["openid", "profile", "email"];
-    const url = google.createAuthorizationURL(state, codeVerifier, scopes);
-
-    setCookies(set, [
-      createCookieString(GOOGLE_STATE_COOKIE, state, {
-        maxAge: 600,
-        httpOnly: true,
-        path: "/",
-        sameSite: "Lax",
-      }),
-      createCookieString(GOOGLE_CODE_VERIFIER_COOKIE, codeVerifier, {
-        maxAge: 600,
-        httpOnly: true,
-        path: "/",
-        sameSite: "Lax",
-      }),
-    ]);
-
-    return redirect(url.toString());
-  })
-  .get("/google/callback", async ({ request, set }) => {
-    const url = new URL(request.url);
-    const code = url.searchParams.get("code");
-    const state = url.searchParams.get("state");
-    const stateCookie = getCookie(request, GOOGLE_STATE_COOKIE);
-    const codeVerifierCookie = getCookie(request, GOOGLE_CODE_VERIFIER_COOKIE);
-
-    if (
-      !(code && state && stateCookie && codeVerifierCookie) ||
-      state !== stateCookie
-    ) {
-      set.status = 400;
-      return { error: "Invalid OAuth state" };
-    }
-
-    let tokens: OAuth2Tokens;
-    try {
-      tokens = await google.validateAuthorizationCode(code, codeVerifierCookie);
-    } catch {
-      set.status = 400;
-      return { error: "Failed to validate authorization code" };
-    }
-
-    const idToken = tokens.idToken();
-    if (!idToken) {
-      set.status = 400;
-      return { error: "No ID token returned" };
-    }
-
-    const payload = idToken.split(".")[1];
-    const claims = JSON.parse(atob(payload));
-    const googleEmail = claims.email as string;
-    const googleName = (claims.name as string) ?? googleEmail.split("@")[0];
-
-    const existing = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, googleEmail))
-      .limit(1);
-
-    let userId: string;
-    if (existing.length > 0) {
-      userId = existing[0].id;
-    } else {
-      const now = new Date().toISOString();
-      const [newUser] = await db
-        .insert(users)
-        .values({
-          email: googleEmail,
-          name: googleName,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-      userId = newUser.id;
-    }
-
-    const { token } = await narvik.createSession(userId);
-    setCookies(set, [
-      createDeleteCookieString(GOOGLE_STATE_COOKIE),
-      createDeleteCookieString(GOOGLE_CODE_VERIFIER_COOKIE),
-    ]);
-
-    const opaqueCode = generateOpaqueCode();
-    const now = Math.floor(Date.now() / 1000);
-    await db.insert(tempOAuthCodes).values({
-      id: opaqueCode,
-      userId,
-      payload: JSON.stringify({
-        sessionToken: token,
-        user: { id: userId, email: googleEmail, name: googleName },
-      }),
-      createdAt: now,
-      expiresAt: now + OAUTH_CODE_TTL_SECONDS,
-    });
-
-    const deepLinkUrl = `${DEEP_LINK_SCHEME}://auth?code=${opaqueCode}`;
-    set.headers["content-type"] = "text/html; charset=utf-8";
-
-    return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Menghubungkan ke Sakti POS</title></head><body style="margin:0;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background-color:#f9fafb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;text-align:center;"><div style="background-color:#ffffff;padding:32px;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,0.1);max-width:360px;width:100%;border:1px solid #f3f4f6;"><h2 style="margin:0 0 8px 0;font-size:20px;font-weight:700;color:#111827;">Login Berhasil!</h2><p style="margin:0 0 24px 0;font-size:14px;color:#6b7280;line-height:1.5;">Mengalihkan kembali ke aplikasi kasir...</p><a href="${deepLinkUrl}" style="display:inline-block;box-sizing:border-box;width:100%;padding:14px;background-color:#2563eb;color:#ffffff;font-weight:500;border-radius:12px;text-decoration:none;">Hubungkan ke Aplikasi Kasir</a></div><script>window.location.href="${deepLinkUrl}";setTimeout(function(){window.close()},5000)</script></body></html>`;
-  })
   .post(
-    "/google/exchange",
+    "/google/native",
     {
-      body: GoogleExchangeRequest,
+      body: GoogleNativeAuthRequest,
     },
     async ({ body, set }) => {
-      const code = body.code;
-      if (!code || typeof code !== "string") {
-        set.status = 400;
-        return { error: "Missing code" };
+      let googleEmail: string;
+      let googleName: string;
+      try {
+        const { payload } = await jwtVerify(body.idToken, await googleJwks(), {
+          issuer: ["https://accounts.google.com", "accounts.google.com"],
+          audience: env.GOOGLE_CLIENT_ID,
+        });
+        const claimEmail = payload.email;
+        if (
+          typeof claimEmail !== "string" ||
+          payload.email_verified === false
+        ) {
+          throw new Error("missing or unverified email claim");
+        }
+        googleEmail = claimEmail;
+        googleName =
+          typeof payload.name === "string" && payload.name.length > 0
+            ? payload.name
+            : googleEmail.split("@")[0];
+      } catch (error) {
+        let claims: Record<string, unknown> = {};
+        try {
+          claims = JSON.parse(
+            atob(
+              body.idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")
+            )
+          );
+        } catch {
+          // undecodable token — claims stay empty
+        }
+        console.log(
+          JSON.stringify({
+            lvl: "info",
+            origin: "API",
+            msg: "google_native_verify_failed",
+            reason: error instanceof Error ? error.message : String(error),
+            tokenAud: claims.aud,
+            tokenIss: claims.iss,
+            tokenExp: claims.exp,
+            tokenEmail: claims.email,
+            expectedAud: env.GOOGLE_CLIENT_ID,
+          })
+        );
+        set.status = 401;
+        return { error: "Invalid Google ID token" };
       }
 
-      const now = Math.floor(Date.now() / 1000);
-      await db
-        .delete(tempOAuthCodes)
-        .where(lt(tempOAuthCodes.expiresAt, now))
-        .execute();
-
-      const [row] = await db
+      const existing = await db
         .select()
-        .from(tempOAuthCodes)
-        .where(eq(tempOAuthCodes.id, code))
+        .from(users)
+        .where(eq(users.email, googleEmail))
         .limit(1);
 
-      if (!row || row.expiresAt < now) {
-        set.status = 401;
-        return { error: "Invalid or expired authorization code" };
+      let userId: string;
+      if (existing.length > 0) {
+        userId = existing[0].id;
+      } else {
+        const now = new Date().toISOString();
+        const [newUser] = await db
+          .insert(users)
+          .values({
+            email: googleEmail,
+            name: googleName,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        userId = newUser.id;
       }
 
-      await db
-        .delete(tempOAuthCodes)
-        .where(eq(tempOAuthCodes.id, code))
-        .execute();
-
-      const payload = JSON.parse(row.payload);
+      const { token } = await narvik.createSession(userId);
       return {
-        sessionToken: payload.sessionToken,
-        user: payload.user,
+        sessionToken: token,
+        user: { id: userId, email: googleEmail, name: googleName },
       };
     }
   );

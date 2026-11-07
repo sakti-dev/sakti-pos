@@ -6,9 +6,41 @@ import {
   onQtyChange,
   onSubtotalChange,
   type SyncableItem,
+  toBaseReceiptLine,
 } from "../receipts";
 
 const blank = (id = "t1"): SyncableItem => createBlankItem(id, "ingredient");
+
+describe("toBaseReceiptLine (per-line unit dropdown)", () => {
+  it("converts qty and per-unit cost to base (kg → g)", () => {
+    // Beli 2 kg @ 35.000/Kg → 2.000 g @ 35/gr
+    expect(toBaseReceiptLine(2, 35_000, "kg")).toEqual({
+      qty: 2000,
+      unitCost: 35,
+    });
+  });
+
+  it("base-unit lines pass through unchanged", () => {
+    expect(toBaseReceiptLine(500, 800, "g")).toEqual({
+      qty: 500,
+      unitCost: 800,
+    });
+  });
+
+  it("recipe-only units work too (sdm → ml)", () => {
+    expect(toBaseReceiptLine(2, 10_000, "sdm")).toEqual({
+      qty: 30,
+      unitCost: 666.666_666_666_666_6,
+    });
+  });
+
+  it("unknown unit passes through verbatim (never converted)", () => {
+    expect(toBaseReceiptLine(5, 1000, null)).toEqual({
+      qty: 5,
+      unitCost: 1000,
+    });
+  });
+});
 
 describe("item-sync", () => {
   describe("displaySubtotal", () => {

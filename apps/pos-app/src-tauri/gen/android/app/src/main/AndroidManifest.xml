@@ -43,7 +43,7 @@
         android:fullBackupContent="${allowBackup}"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.sakti_pos"
+        android:theme="@style/Theme.umkmsmart"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"

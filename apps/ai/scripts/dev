@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Local dev for the AI worker, mirroring apps/api/scripts/dev:
+# a local turso dev instance serves the DEDICATED AI chat database
+# (sakti-pos-ai) on port 8082 — separate from the API's business DB on
+# 8080. Mastra's LibSQLStore creates its own schema on init, so there is
+# no drizzle push for this app.
+
+REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+PROJECT_ROOT="$REPO_ROOT/apps/ai"
+cd "$PROJECT_ROOT"
+
+TURSO_PORT=8082
+DB_FILE="$REPO_ROOT/.db/ai/local.db"
+LOG_DIR="$REPO_ROOT/logs"
+LOG_FILE="$LOG_DIR/ai.log"
+
+cleanup() {
+	echo "Shutting down..."
+	[[ -n "${TURSO_PID:-}" ]] && kill "$TURSO_PID" 2>/dev/null || true
+	[[ -n "${WRANGLER_PID:-}" ]] && kill "$WRANGLER_PID" 2>/dev/null || true
+	wait 2>/dev/null
+}
+trap cleanup EXIT INT TERM
+
+mkdir -p "$(dirname "$DB_FILE")"
+mkdir -p "$LOG_DIR"
+: > "$LOG_FILE"
+
+turso dev --port "$TURSO_PORT" --db-file "$DB_FILE" &
+TURSO_PID=$!
+
+for i in $(seq 1 30); do
+	if command -v nc >/dev/null 2>&1 && nc -z 127.0.0.1 "$TURSO_PORT" 2>/dev/null; then
+		break
+	fi
+	if command -v curl >/dev/null 2>&1 && curl -sf "http://127.0.0.1:$TURSO_PORT" >/dev/null 2>&1; then
+		break
+	fi
+	sleep 0.5
+done
+
+echo "Turso AI db ready on :$TURSO_PORT (schema is managed by Mastra LibSQLStore)."
+
+echo "Starting wrangler..."
+npx wrangler dev > >(tee "$LOG_FILE") 2>&1 &
+WRANGLER_PID=$!
+
+wait

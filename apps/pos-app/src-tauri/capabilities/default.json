@@ -7,6 +7,7 @@
     "core:default",
     "core:event:default",
     "deep-link:default",
+    "google-auth:default",
     "image-pipeline:allow-pick-image",
     "image-pipeline:allow-compress-asset",
     "image-pipeline:allow-delete-asset",

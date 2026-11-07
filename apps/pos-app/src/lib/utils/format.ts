@@ -20,6 +20,17 @@ export const formatRupiah = (
 };
 
 /**
+ * Format a MINOR-unit amount ( rupiah × 100 ) as rupiah. Use this for any
+ * value ending in MinorUnits — the ÷100 lives HERE so call sites can't
+ * forget it (a missed ÷100 renders 100× too large, e.g. "Rp 14.000"
+ * instead of "Rp 140").
+ *
+ * @example formatRupiahMinor(6_800_000) → "Rp 68.000"
+ */
+export const formatRupiahMinor = (minor: number): string =>
+  formatRupiah(minor / 100);
+
+/**
  * Format an array of item names, truncating with "+N lagi" when long.
  *
  * @example formatItems(["A", "B", "C", "D"]) → "A, B +2 lagi"

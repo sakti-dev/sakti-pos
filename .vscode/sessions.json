@@ -10,32 +10,42 @@
         "name": "codex",
         "icon": "robot",
         "color": "terminal.ansiBlue",
-        "commands": ["codex --yolo"]
+        "commands": [
+          "codex --yolo"
+        ]
       },
       {
         "name": "omp",
         "icon": "robot",
         "color": "terminal.ansiGreen",
-        "commands": ["omp --yolo"]
+        "commands": [
+          "omp --yolo"
+        ]
       },
       {
         "name": "api",
         "icon": "server",
         "color": "terminal.ansiMagenta",
-        "commands": ["bun api:dev"]
+        "commands": [
+          "bun api:dev"
+        ]
       },
       [
         {
           "name": "app",
           "icon": "browser",
           "color": "terminal.ansiCyan",
-          "commands": ["bun app:dev"]
+          "commands": [
+            "bun app:dev"
+          ]
         },
         {
           "name": "logs",
           "icon": "output",
           "color": "terminal.ansiYellow",
-          "commands": ["bun app:log"]
+          "commands": [
+            "bun app:log"
+          ]
         }
       ]
     ]

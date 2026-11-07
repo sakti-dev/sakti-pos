@@ -2,6 +2,7 @@ import {
   assets,
   cashShifts,
   categories,
+  cookingRecipes,
   goodsReceiptLines,
   goodsReceipts,
   ingredientCategories,
@@ -26,7 +27,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-10-09/api-synced-schema";
+} from "@sync-contract/generated/2026-11-07/api-synced-schema";
 import { createDrizzleSyncRepository } from "baresync/server/drizzle";
 import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
 import { db } from "../db";
@@ -38,6 +39,24 @@ function requiredString(value: unknown, field: string): string {
     throw new Error(`${field} is required and must be a non-empty string`);
   }
   return value;
+}
+
+const ADJUSTMENT_REASONS = new Set([
+  "rusak",
+  "hilang",
+  "expired",
+  "hadiah",
+  "sample",
+  "dimasak",
+  "lainnya",
+]);
+
+function requiredAdjustmentReason(value: unknown): string {
+  const reason = requiredString(value, "reason");
+  if (!ADJUSTMENT_REASONS.has(reason)) {
+    throw new Error(`reason "${reason}" is not a valid adjustment reason`);
+  }
+  return reason;
 }
 
 function optionalString(value: unknown): string | null {
@@ -1113,6 +1132,78 @@ export const repository = createDrizzleSyncRepository({
           });
       },
     },
+    cooking_recipes: {
+      buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => {
+        const payload = requiredString(row.payload, "cooking_recipes.payload");
+        // Payload must at least parse as the documented batch-plan shape.
+        const parsed: unknown = JSON.parse(payload);
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          !Array.isArray(
+            (parsed as { extraIngredients?: unknown }).extraIngredients
+          )
+        ) {
+          throw new Error("cooking_recipes.payload is not a batch plan");
+        }
+        return {
+          id: requiredString(row.id, "cooking_recipes.id"),
+          merchantId: requiredString(
+            row.merchantId,
+            "cooking_recipes.merchantId"
+          ),
+          name: requiredString(row.name, "cooking_recipes.name"),
+          payload,
+          deletedAt: optionalString(row.deletedAt),
+          syncUpdatedAt,
+          createdAt: requiredString(row.createdAt, "cooking_recipes.createdAt"),
+          updatedAt,
+        };
+      },
+      readLatestRow: async ({ scopeId }) => {
+        const [row] = await db
+          .select()
+          .from(cookingRecipes)
+          .where(eq(cookingRecipes.merchantId, scopeId))
+          .orderBy(sql`${cookingRecipes.syncUpdatedAt} DESC`)
+          .limit(1);
+        return row ?? null;
+      },
+      readRows: ({ cursorTimestamp, scopeId }) =>
+        db
+          .select()
+          .from(cookingRecipes)
+          .where(
+            and(
+              eq(cookingRecipes.merchantId, scopeId),
+              cursorTimestamp > 0
+                ? gt(cookingRecipes.syncUpdatedAt, cursorTimestamp)
+                : undefined
+            )
+          )
+          .orderBy(asc(cookingRecipes.syncUpdatedAt), asc(cookingRecipes.id)),
+      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
+        await db
+          .update(cookingRecipes)
+          .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
+          .where(eq(cookingRecipes.id, id));
+      },
+      upsertRow: async (row) => {
+        await db
+          .insert(cookingRecipes)
+          .values(row as never)
+          .onConflictDoUpdate({
+            target: cookingRecipes.id,
+            set: {
+              name: sql.raw("excluded.name"),
+              payload: sql.raw("excluded.payload"),
+              deletedAt: sql.raw("excluded.deleted_at"),
+              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
+              updatedAt: sql.raw("excluded.updated_at"),
+            },
+          });
+      },
+    },
     product_ingredients: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
         id: requiredString(row.id, "product_ingredients.id"),
@@ -1251,7 +1342,7 @@ export const repository = createDrizzleSyncRepository({
         staffId: requiredString(row.staffId, "staffId"),
         ref: requiredString(row.ref, "ref"),
         targetType: requiredString(row.targetType, "targetType"),
-        reason: requiredString(row.reason, "reason"),
+        reason: requiredAdjustmentReason(row.reason),
         countedAt: requiredString(row.countedAt, "countedAt"),
         deletedAt: optionalString(row.deletedAt),
         syncUpdatedAt,
@@ -1515,7 +1606,7 @@ export const repository = createDrizzleSyncRepository({
         targetType: requiredString(row.targetType, "targetType"),
         targetId: requiredString(row.targetId, "targetId"),
         qtyDelta: requiredNumber(row.qtyDelta, "qtyDelta"),
-        reason: requiredString(row.reason, "reason"),
+        reason: requiredAdjustmentReason(row.reason),
         note: optionalString(row.note),
         deletedAt: optionalString(row.deletedAt),
         syncUpdatedAt,

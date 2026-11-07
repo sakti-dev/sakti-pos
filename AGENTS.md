@@ -24,7 +24,7 @@
 - The goal is always to make the next user log capture useful for the code that was just changed, so the user can send back `logs/app.log` and the next agent can continue from real evidence.
 - Treat `LOG_EXCLUDE` as baseline noise unless the user explicitly asks to extend it.
 - Use two standard patterns:
-  - Normal app investigation: `PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'`
+  - Normal app investigation: `PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'`
   - Crash or native investigation: add `AndroidRuntime|libc|fatal|exception|crash` to the same PID-scoped command.
 - When implementing a feature or fix that adds a new log prefix, update `openspec/APP-LOGGING-DOCS.md` in the same change so future investigations can find it.
 - Current prefix taxonomy: `openspec/APP-LOGGING-DOCS.md`.
@@ -50,8 +50,8 @@ When completing a feature, bug fix, or refactor, include a concise Verification 
 Useful command examples:
 
 ```bash
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
+PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
+PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
 adb logcat -c && adb logcat -v color "*:E"
 bun test apps/api/src/registers/__test__/routes.test.ts
 cargo test --manifest-path apps/pos-app/src-tauri/Cargo.toml --lib

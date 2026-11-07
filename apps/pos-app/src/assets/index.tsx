@@ -45,6 +45,7 @@ export { default as SettingsIcon } from "./settings.svg";
 export { default as ShareIcon } from "./share.svg";
 export { default as ShieldIcon } from "./shield.svg";
 export { default as SmileIcon } from "./smile.svg";
+export { default as StarIcon } from "./star.svg";
 export { default as StoreIcon } from "./store.svg";
 export { default as SunIcon } from "./sun.svg";
 export { default as TrashIcon } from "./trash.svg";

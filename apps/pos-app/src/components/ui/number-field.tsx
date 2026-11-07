@@ -6,8 +6,13 @@ import { cn } from "~/lib/utils";
 const formatter = new Intl.NumberFormat("id-ID", {
   maximumFractionDigits: 0,
 });
+const decimalFormatter = new Intl.NumberFormat("id-ID", {
+  maximumFractionDigits: 3,
+});
 
 const formatNum = (n: number): string => (n > 0 ? formatter.format(n) : "");
+const formatDecimal = (n: number): string =>
+  n > 0 ? decimalFormatter.format(n) : "";
 
 /** Count digit chars before a cursor position in the display string. */
 const digitsBefore = (str: string, pos: number): number => {
@@ -48,6 +53,8 @@ interface NumberFieldInputProps {
   ariaLabel?: string;
   autofocus?: boolean;
   class?: string;
+  /** Accept fractional quantities ("1,5"). Default: integers (rupiah). */
+  decimal?: boolean;
   disabled?: boolean;
   id?: string;
   onChange?: (value: number) => void;
@@ -60,6 +67,21 @@ export const NumberFieldInput = (props: NumberFieldInputProps) => {
 
   const handleInput = (e: InputEvent) => {
     const el = e.currentTarget as HTMLInputElement;
+    if (props.decimal) {
+      // Fractions: normalise the separator, keep only the first one, no
+      // grouping (cooking quantities don't need thousand separators).
+      let v = el.value.replace(",", ".").replace(/[^0-9.]/g, "");
+      const parts = v.split(".");
+      if (parts.length > 2) {
+        v = `${parts[0]}.${parts.slice(1).join("")}`;
+      }
+      if (el.value !== v) {
+        el.value = v;
+      }
+      const num = v ? Number.parseFloat(v) : 0;
+      props.onChange?.(Number.isFinite(num) ? num : 0);
+      return;
+    }
     const beforeDigits = digitsBefore(el.value, el.selectionStart ?? 0);
     const raw = el.value.replace(/\D/g, "");
     const num = raw ? Number.parseInt(raw, 10) : 0;
@@ -87,7 +109,9 @@ export const NumberFieldInput = (props: NumberFieldInputProps) => {
         if (document.activeElement === ref) {
           return;
         }
-        const formatted = formatNum(value ?? 0);
+        const formatted = props.decimal
+          ? formatDecimal(value ?? 0)
+          : formatNum(value ?? 0);
         if (ref.value !== formatted) {
           ref.value = formatted;
           ref.setSelectionRange(formatted.length, formatted.length);
@@ -110,7 +134,7 @@ export const NumberFieldInput = (props: NumberFieldInputProps) => {
       )}
       disabled={props.disabled}
       id={props.id}
-      inputMode="numeric"
+      inputMode={props.decimal ? "decimal" : "numeric"}
       onInput={handleInput}
       placeholder={props.placeholder}
       ref={(el) => {

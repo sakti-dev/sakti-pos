@@ -1,7 +1,7 @@
 use tauri::{plugin::TauriPlugin, Manager, Runtime};
 
 #[cfg(target_os = "android")]
-const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.sakti_pos.theme";
+const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.umkmsmart.theme";
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]

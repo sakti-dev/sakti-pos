@@ -11,7 +11,7 @@ SolidJS POS UI
   → TypeScript printer client (localStorage for default printer)
   → Tauri invoke commands (list/print/test/permissions)
   → Rust printer bridge (hardware/printer.rs)
-  → Tauri Android Kotlin plugin (com.sakti_dev.sakti_pos.printer)
+  → Tauri Android Kotlin plugin (com.sakti_dev.umkmsmart.printer)
   → DantSu ESCPOS-ThermalPrinter-Android
   → Bluetooth Classic ESC/POS thermal printer (58mm)
 ```

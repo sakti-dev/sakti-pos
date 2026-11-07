@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PACKAGE="com.sakti_dev.sakti_pos"
+PACKAGE="com.sakti_dev.umkmsmart"
 ASSETS_MIGRATIONS="$PROJECT_ROOT/src-tauri/gen/android/app/src/main/assets/migrations"
 
 # Waydroid: the container reaches the host through the waydroid0 bridge

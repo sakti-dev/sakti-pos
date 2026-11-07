@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn resolve_snapshot_target_path_prefers_override_path() {
-        let app_config_dir = PathBuf::from("/data/user/0/com.sakti_dev.sakti_pos/files");
+        let app_config_dir = PathBuf::from("/data/user/0/com.sakti_dev.umkmsmart/files");
         let resolved = resolve_snapshot_target_path(
             Some("/workspace/sakti-pos/apps/pos-app/.db-snapshots/latest.sqlite"),
             &app_config_dir,
@@ -137,12 +137,12 @@ mod tests {
 
     #[test]
     fn resolve_snapshot_target_path_falls_back_to_app_config_dir() {
-        let app_config_dir = PathBuf::from("/data/user/0/com.sakti_dev.sakti_pos/files");
+        let app_config_dir = PathBuf::from("/data/user/0/com.sakti_dev.umkmsmart/files");
         let resolved = resolve_snapshot_target_path(None, &app_config_dir);
 
         assert_eq!(
             resolved,
-            PathBuf::from("/data/user/0/com.sakti_dev.sakti_pos/files/db-snapshots/latest.sqlite")
+            PathBuf::from("/data/user/0/com.sakti_dev.umkmsmart/files/db-snapshots/latest.sqlite")
         );
     }
 

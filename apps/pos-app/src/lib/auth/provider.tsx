@@ -1,17 +1,12 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { listen } from "@tauri-apps/api/event";
-import { getCurrent } from "@tauri-apps/plugin-deep-link";
 import {
   createEffect,
-  onCleanup,
   onMount,
   type ParentComponent,
   Show,
   untrack,
 } from "solid-js";
-import { toast } from "solid-sonner";
 import { PreparingOverlay } from "~/components/preparing-overlay";
-import { exchangeGoogleOAuthCode, getMerchants } from "~/lib/auth/cloud";
 import { DeviceStorage, getJoinedStaff } from "~/lib/auth/device";
 import { markCloudToken, markDeviceToken, paired } from "~/lib/auth/pairing";
 import { canAccessRoute } from "~/lib/auth/roles";
@@ -26,7 +21,7 @@ import {
   isStartupReady,
 } from "~/lib/auth/startup";
 import { AuthStorage } from "~/lib/auth/storage";
-import { createLogger, describeError } from "~/lib/utils";
+import { createLogger } from "~/lib/utils";
 
 const logger = createLogger({
   domain: "AUTH",
@@ -41,66 +36,11 @@ const PUBLIC_PATHS = new Set([
   "/experiment",
 ]);
 
-async function handleOAuthUrl(
-  url: string,
-  navigate: ReturnType<typeof useNavigate>
-) {
-  try {
-    const parsed = new URL(
-      url.replace("sakti-pos-dev://", "http://localhost/")
-    );
-    const code = parsed.searchParams.get("code");
-    if (!code) {
-      logger.warn("no_code_in_url", { url });
-      return;
-    }
-
-    logger.info("exchange_start", { code });
-    const { sessionToken, user } = await exchangeGoogleOAuthCode(code);
-    await AuthStorage.saveToken(sessionToken);
-    logger.info("exchange_success", { userId: user.id });
-
-    const merchants = await getMerchants();
-    if (merchants.length > 0) {
-      navigate("/auth/login", { replace: true });
-      toast.success(`Selamat datang, ${user.name.split(" ")[0]}!`);
-    } else {
-      navigate("/onboarding", { replace: true });
-      toast.success("Akun terdaftar! Lengkapi profil bisnis Anda.");
-    }
-  } catch (err) {
-    logger.error("exchange_failed", err, { url });
-    toast.error(describeError(err));
-  }
-}
-
 export const AuthProvider: ParentComponent = (props) => {
   const navigate = useNavigate();
   const location = useLocation();
 
   onMount(async () => {
-    // Check for cold-start URLs (arrived before JS listener was ready)
-    try {
-      const currentUrls = await getCurrent();
-      if (currentUrls) {
-        for (const url of currentUrls) {
-          if (url.includes("sakti-pos-dev://auth")) {
-            logger.info("cold_start_url", { url });
-            handleOAuthUrl(url, navigate);
-          }
-        }
-      }
-    } catch {
-      // Deep-link plugin may not be available in dev browser
-    }
-
-    const unlisten = await listen<string>("google-oauth-callback", (event) => {
-      logger.info("event_received", { url: event.payload });
-      handleOAuthUrl(event.payload, navigate);
-    });
-
-    onCleanup(() => unlisten());
-
     // Pairing check: a cloud session OR a device token makes this a paired
     // device. AuthStorage/DeviceStorage writes keep `paired` current after
     // this point.

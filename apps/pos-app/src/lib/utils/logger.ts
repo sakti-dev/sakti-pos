@@ -13,6 +13,7 @@ const INTERNAL_CONTEXT_KEYS = new Set(["domain", "module", "prefix", "scope"]);
 
 export type LogDomain =
   | "ASSET"
+  | "COOKING"
   | "AUTH"
   | "DB"
   | "INVENTORY"

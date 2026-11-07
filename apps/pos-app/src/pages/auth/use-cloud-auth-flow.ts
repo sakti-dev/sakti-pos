@@ -1,12 +1,12 @@
+import { signIn } from "@choochmeque/tauri-plugin-google-auth-api";
 import { useNavigate } from "@solidjs/router";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { createSignal } from "solid-js";
 import { syncNow } from "~/lib/api/sync";
 import {
   type CurrentCloudStaff,
   createRegister,
+  exchangeGoogleIdToken,
   getCurrentCloudStaff,
-  getGoogleOAuthUrl,
   getMerchants,
   getOutlets,
   getRegisters,
@@ -240,8 +240,43 @@ export function useCloudAuthFlow() {
     navigate("/auth/pin", { replace: true });
   };
 
+  /**
+   * Native Google sign-in: the google-auth plugin pops the on-device account
+   * picker (Credential Manager) and returns an idToken; the API verifies it
+   * and mints the cloud session. The browser/deep-link round trip is gone.
+   */
   const handleGoogle = () => {
-    openUrl(getGoogleOAuthUrl());
+    (async () => {
+      const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+      if (!clientId) {
+        setError(
+          "Google client ID belum dikonfigurasi (VITE_GOOGLE_CLIENT_ID)"
+        );
+        return;
+      }
+      try {
+        cloudAuthLogger.info("google_signin:start");
+        const tokens = await signIn({
+          clientId,
+          scopes: ["openid", "email", "profile"],
+        });
+        if (!tokens.idToken) {
+          throw new Error("Google tidak mengembalikan ID token");
+        }
+        cloudAuthLogger.info("google_signin:id_token", {
+          expiresAt: tokens.expiresAt,
+        });
+        const { sessionToken, user } = await exchangeGoogleIdToken(
+          tokens.idToken
+        );
+        await AuthStorage.saveToken(sessionToken);
+        cloudAuthLogger.info("google_exchange:success", { userId: user.id });
+        await continueAfterAuth();
+      } catch (err) {
+        cloudAuthLogger.error("google_signin:failed", err);
+        setError(`Login Google gagal: ${describeError(err)}`);
+      }
+    })();
   };
 
   return {

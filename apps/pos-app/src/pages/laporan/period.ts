@@ -22,8 +22,14 @@ const dayWindow = (days: number): Period => {
     days === 1
       ? to.startOf("day")
       : to.subtract(days - 1, "day").startOf("day");
+  let kind: PeriodKind = "30d";
+  if (days === 1) {
+    kind = "today";
+  } else if (days === 7) {
+    kind = "7d";
+  }
   return {
-    kind: days === 1 ? "today" : days === 7 ? "7d" : "30d",
+    kind,
     from: from.toISOString(),
     to: to.toISOString(),
   };

@@ -49,6 +49,7 @@ export default defineConfig({
     globals: true,
     include: ["src/**/__test__/**/*.{test,spec}.{ts,tsx}"],
     css: false,
+    setupFiles: ["./vitest.setup.ts"],
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

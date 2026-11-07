@@ -5,7 +5,7 @@ use tauri::plugin::PluginHandle;
 use tauri::{plugin::TauriPlugin, Manager, Runtime};
 
 #[cfg(target_os = "android")]
-const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.sakti_pos.share";
+const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.umkmsmart.share";
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]

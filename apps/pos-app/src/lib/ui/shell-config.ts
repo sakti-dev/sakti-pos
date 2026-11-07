@@ -19,6 +19,7 @@ const FLOW_ROUTES: RegExp[] = [
   /^\/catalog\/(product|variant|category)\//,
   /^\/inventory\/(stocktake|goods-receipt|history|ingredient)(?:\/.*)?$/,
   /^\/laporan$/,
+  /^\/cooking-recipe(?:\/.*)?$/,
   /^\/onboarding(?:\/.*)?$/,
   /^\/transactions\/cash-register/,
   /^\/transactions\/dompet\/riwayat/,

@@ -26,6 +26,7 @@
     "baresync": "file:../../vendor/baresync/packages/baresync",
     "drizzle-orm": "^0.45.2",
     "elysia": "2.0.0-beta.19",
+    "jose": "6.2.14",
     "narvik": "^0.2.16",
     "uuid": "^14.0.0"
   },

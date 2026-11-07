@@ -43,6 +43,10 @@ echo "Generating Elysia AOT manifest (workerd bans new Function)..."
 bun run gen:manifest
 
 echo "Starting wrangler..."
+# workerd (NixOS) can't find system CAs on its own — outbound fetch (Google
+# JWKS) fails TLS with "unable to get local issuer certificate" without this.
+export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+export SSL_CERT_DIR="${SSL_CERT_DIR:-/etc/ssl/certs}"
 npx wrangler dev > >(tee "$LOG_FILE") 2>&1 &
 WRANGLER_PID=$!
 

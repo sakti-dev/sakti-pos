@@ -3,7 +3,7 @@
 Purpose: canonical prefix inventory and logcat filters for current app behavior.
 Scope: app log prefixes only, not feature walkthroughs or design rationale.
 Related: `README.md`, `../adr/0001-use-tauri-plugin-log-with-structured-prefixes.md`
-Last updated: 2026-10-30
+Last updated: 2026-11-07
 
 Logs are production support evidence for the offline Android POS. Keep this document focused on the prefixes to grep.
 
@@ -16,20 +16,20 @@ Format:
 Rules:
 
 - `ORIGIN` is `JS` or `RUST`.
-- `DOMAIN` is one of `ASSET`, `AUTH`, `DB`, `PHOTO`, `POS`, `PRINTER`, `REPORT`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`, `AI`.
+- `DOMAIN` is one of `ASSET`, `AUTH`, `COOKING`, `DB`, `PHOTO`, `POS`, `PRINTER`, `REPORT`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`, `AI`.
 - Put variable data at the end as `snake_case=value`.
 - JS actions come from `apps/pos-app/src/lib/logger.ts`; `load_printers:failed` becomes `LOAD_PRINTERS_FAILED`.
 
 Useful grep:
 
 ```bash
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
+PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
 ```
 
 Crash and native-failure follow-up:
 
 ```bash
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
+PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST|ANDROID)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS|TEAM):|\[baresync\]|IMAGE-PIPELINE|ImagePipelinePlugin|stage_content_uri|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image|snapshot_export_requested|snapshot_export_finished|snapshot_export_failed|snapshot_export_done'
 ```
 
 ## JS Prefixes
@@ -52,6 +52,10 @@ PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -
 | `[JS] [AUTH:CURRENT_CLOUD_STAFF_FAILED]` | `pages/login/use-cloud-auth-flow.ts` |
 | `[JS] [AUTH:CURRENT_CLOUD_STAFF_REQUEST]` | `pages/login/use-cloud-auth-flow.ts` |
 | `[JS] [AUTH:CURRENT_CLOUD_STAFF_RESULT]` | `pages/login/use-cloud-auth-flow.ts` |
+| `[JS] [AUTH:GOOGLE_SIGNIN_START]` | `pages/auth/use-cloud-auth-flow.ts` — native Google sign-in invoked (google-auth plugin) |
+| `[JS] [AUTH:GOOGLE_SIGNIN_ID_TOKEN]` | `pages/auth/use-cloud-auth-flow.ts` — plugin returned an idToken (`expires_at`) |
+| `[JS] [AUTH:GOOGLE_SIGNIN_FAILED]` | `pages/auth/use-cloud-auth-flow.ts` — plugin sign-in or id-token exchange failed (canceled picker, wrong SHA-1/client ID, network) |
+| `[JS] [AUTH:GOOGLE_EXCHANGE_SUCCESS]` | `pages/auth/use-cloud-auth-flow.ts` — API verified the idToken and minted the cloud session (`user_id`) |
 | `[JS] [AUTH:REDIRECT_UNPAIRED]` | `lib/auth/provider.tsx` — no stored cloud token, routed to email login |
 | `[JS] [AUTH:REDIRECT_PIN_GATE]` | `lib/auth/provider.tsx` — paired device without a staff session, routed to PIN gate |
 | `[JS] [AUTH:LOCAL_CLOUD_STAFF_LOGIN_FAILED]` | `pages/login/use-cloud-auth-flow.ts` |
@@ -167,6 +171,10 @@ PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -
 | `[JS] [SETTINGS:CHARGE_CONFIG_HYDRATE_FAILED]` | `db/outlets.ts` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVE_FAILED]` | `pages/setting/components/section-tax.tsx` |
 | `[JS] [REPORT:ORDERS_FETCHED]` | `lib/reports/laporan.ts` — laporan period query fetched orders (`fetched`, `kept`) |
+| `[JS] [COOKING:RECIPE_SAVED]` | `lib/cooking/batch-store.ts` — saved cooking recipe written (`rowId`, `name`) |
+| `[JS] [COOKING:RECIPE_DELETED]` | `lib/cooking/batch-store.ts` — saved cooking recipe soft-deleted (`rowId`) |
+| `[JS] [COOKING:BATCH_COOKED]` | `lib/cooking/batch-store.ts` — "Sudah Dimasak" ad-hoc deduction recorded (`lines`) |
+| `[JS] [COOKING:PRODUCT_STOCK_BUMPED]` | `lib/cooking/batch-store.ts` — finished-output stock added to a tagged product (`productId`, `delta`) |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVED]` | `db/outlets.ts` and `pages/setting/components/section-tax.tsx` |
 
 ### QRIS detection (domain `QRIS`)

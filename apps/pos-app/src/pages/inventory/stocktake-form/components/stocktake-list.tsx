@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { QuantityStepper } from "~/components/ui/quantity-stepper";
+import { unitLabel } from "~/lib/units";
 import { DeltaInline } from "./delta";
 import { EmptyStateView } from "./empty-state";
 import type { StocktakeState } from "./use-stocktake";
@@ -24,10 +25,10 @@ export function StocktakeList(props: { state: StocktakeState }) {
                 </p>
                 <div class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-body-sm text-muted-foreground">
                   <span>
-                    Stok Tercatat: {system()} {p.unit}
+                    Stok Tercatat: {system()} {unitLabel(p.unit)}
                   </span>
                   <span>· </span>
-                  <DeltaInline diff={diff()} unit={p.unit} />
+                  <DeltaInline diff={diff()} unit={unitLabel(p.unit)} />
                 </div>
               </div>
 

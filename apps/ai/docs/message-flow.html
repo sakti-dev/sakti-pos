@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: inherit; }
+  body {
+    margin: 0;
+    padding: 16px 20px;
+    color: var(--foreground, #eee);
+    font-family: var(--font-family, system-ui, sans-serif);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .lane { margin: 0 0 18px; }
+  .lane-title {
+    font-weight: 700; font-size: 12px; letter-spacing: .08em;
+    text-transform: uppercase; opacity: .65; margin: 0 0 8px;
+  }
+  .flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; }
+  .node {
+    border: 1px solid var(--border, #444);
+    border-radius: 8px;
+    padding: 8px 10px;
+    min-width: 120px;
+    background: var(--card, rgba(255,255,255,.04));
+  }
+  .node b { display: block; font-size: 13px; }
+  .node span { opacity: .7; font-size: 11.5px; }
+  .arrow {
+    align-self: center; padding: 0 6px; opacity: .55; font-size: 15px;
+    white-space: nowrap;
+  }
+  .wire {
+    border-color: #4a9eff55 !important;
+    background: rgba(74,158,255,.07) !important;
+  }
+  .tag {
+    display: inline-block; font-size: 10px; font-family: ui-monospace, monospace;
+    border: 1px solid var(--border, #555); border-radius: 4px;
+    padding: 0 4px; margin: 2px 2px 0 0; opacity: .85;
+  }
+  .tag.sse { border-color: #4a9eff88; color: #7db8ff; }
+  .tag.db  { border-color: #4caf5088; color: #7fce83; }
+  .tag.llm { border-color: #e5913c88; color: #efb56c; }
+  .loop-wrap {
+    border: 1.5px dashed var(--border, #555); border-radius: 10px;
+    padding: 10px 12px 8px; margin: 6px 0 0; position: relative;
+  }
+  .loop-label {
+    position: absolute; top: -9px; left: 14px;
+    background: var(--background, transparent);
+    background-color: var(--card, #222);
+    padding: 0 6px; font-size: 10.5px; opacity: .75; letter-spacing: .06em;
+  }
+  .exits { margin: 10px 2px 0; display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; }
+  .exits code { font-family: ui-monospace, monospace; font-size: 10.5px; opacity: .8; }
+  .note { opacity: .6; font-size: 11.5px; margin: 14px 0 0; max-width: 900px; }
+  code.k { font-family: ui-monospace, monospace; font-size: 11px; background: rgba(128,128,128,.15); border-radius: 4px; padding: 0 4px; }
+</style>
+</head>
+<body>
+
+<!-- LANE 1: guard -->
+<div class="lane">
+  <p class="lane-title">1 · Preflight Guard — one Snap call, before anything</p>
+  <div class="flow">
+    <div class="node"><b>Prompt masuk</b><span>SSE: only <code class="k">message</code> + <code class="k">threadId</code></span><span class="tag sse">POST /v1/chat</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>recall()</b><span>full prior turns → <code class="k">conversation</code></span><span class="tag db">AI DB :8082</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>guardClassifier.decide</b><span>4 atomic questions, ~1 Snap call</span><span class="tag llm">Snap</span></div>
+    <div class="arrow">→</div>
+    <div class="node wire"><b>verdict</b><span><code class="k">phase:guarding</code></span><span class="tag sse">SSE</span></div>
+  </div>
+  <div class="exits">
+    <div>❌ refuse → <code class="k">delta</code> (canned ID text) + <code class="k">done</code> — GLM never sees the prompt</div>
+    <div>⚠️ Snap down → fail-open (<code class="k">degraded:true</code>, error log), continue</div>
+    <div>✅ allow → routing</div>
+  </div>
+</div>
+
+<!-- LANE 2: loop -->
+<div class="lane">
+  <p class="lane-title">2 · Router Loop — classify → execute → re-classify (max 3 rounds)</p>
+  <div class="flow">
+    <div class="node"><b>routerClassifier.decide</b><span>state = question + conversation + fetched + data</span><span class="tag llm">Snap</span></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>pick tools</b><span>flags ≥ 0.6, minus already-run; round-1 needs <code class="k">clear_intent ≥ 0.6</code></span></div>
+    <div class="arrow">→</div>
+    <div class="node"><b>executeTool</b><span>read-only drizzle, merchant-scoped</span><span class="tag db">Biz DB :8080</span><span class="tag sse">SSE tool events</span></div>
+    <div class="arrow">↺</div>
+    <div class="node wire"><b>re-decide</b><span>state now has <code class="k">data</code>; same profile twice = oscillation kill</span></div>
+  </div>
+  <div class="exits">
+    <div>✅ <code class="k">sufficient ≥ 0.6</code> → exit (execute-then-stop if tools+sufficient same round)</div>
+    <div>↩️ <code class="k">clear_intent &lt; 0.6</code> round 1 → fallback: skip tools, GLM answers from conversation/memory</div>
+    <div>🔁 oscillation / cap → exit with partial data (never blocks on classifier)</div>
+  </div>
+</div>
+
+<!-- LANE 3: synthesis -->
+<div class="lane">
+  <p class="lane-title">3 · Synthesis — GLM presents, never decides</p>
+  <div class="flow">
+    <div class="node"><b>agent.stream</b><span>prompt = question + JSON data block · memory = OM (thread, merchantId)</span><span class="tag llm">GLM flash</span><span class="tag db">AI DB :8082</span></div>
+    <div class="arrow">→</div>
+    <div class="node wire"><b>fullStream map</b><span><code class="k">reasoning-delta</code> → thinking · <code class="k">text-delta</code> → delta</span><span class="tag sse">SSE</span></div>
+    <div class="arrow">→</div>
+    <div class="node wire"><b>done</b><span>chat persisted in AI DB; business DB untouched</span></div>
+  </div>
+</div>
+
+<p class="note">
+  Wire contract (all lanes): <code class="k">phase</code> / <code class="k">tool</code> are deterministic loop events (always);
+  <code class="k">thinking-delta</code> is GLM reasoning (only when the model emits it). Hard rules:
+  numbers reach the user ONLY via freshly-fetched tool data — the conversation block carries
+  timestamps and may be outdated; on refusal, generation surface is zero; the answer never
+  mutates the business DB (read-only scoped tools).
+</p>
+
+</body>
+</html>

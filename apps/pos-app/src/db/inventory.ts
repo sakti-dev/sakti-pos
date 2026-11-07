@@ -25,6 +25,7 @@ export type AdjustmentReason =
   | "expired"
   | "hadiah"
   | "sample"
+  | "dimasak"
   | "lainnya";
 
 function requireOutletId(): string {

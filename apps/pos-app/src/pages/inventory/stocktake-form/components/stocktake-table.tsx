@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "~/components/ui/table";
+import { unitLabel } from "~/lib/units";
 import { cn } from "~/lib/utils";
 import { DeltaBadge } from "./delta";
 import { EmptyStateView } from "./empty-state";
@@ -60,13 +61,13 @@ export function StocktakeTable(props: { state: StocktakeState }) {
                       {p.name}
                     </p>
                     <p class="text-caption-sm text-faint-foreground">
-                      {p.unit}
+                      {unitLabel(p.unit)}
                     </p>
                   </TableCell>
                   <TableCell class="px-3 py-2.5 text-center font-medium text-body-sm text-muted-foreground tabular-nums">
                     {system()}{" "}
                     <span class="text-caption text-faint-foreground">
-                      {p.unit}
+                      {unitLabel(p.unit)}
                     </span>
                   </TableCell>
                   <TableCell class="px-3 py-2.5">
@@ -81,12 +82,12 @@ export function StocktakeTable(props: { state: StocktakeState }) {
                         value={counted()}
                       />
                       <span class="shrink-0 text-caption text-faint-foreground">
-                        {p.unit}
+                        {unitLabel(p.unit)}
                       </span>
                     </div>
                   </TableCell>
                   <TableCell class="px-3 py-2.5">
-                    <DeltaBadge diff={diff()} unit={p.unit} />
+                    <DeltaBadge diff={diff()} unit={unitLabel(p.unit)} />
                   </TableCell>
                 </TableRow>
               );

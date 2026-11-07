@@ -24,6 +24,7 @@ export const syncGeneratorConfig = defineSyncConfig({
     orderItems: { scopeColumn: "outletId" },
     ingredients: { scopeColumn: "merchantId" },
     ingredientCategories: { scopeColumn: "merchantId" },
+    cookingRecipes: { scopeColumn: "merchantId" },
     productIngredients: { scopeColumn: "merchantId" },
     inventoryStocks: { scopeColumn: "outletId" },
     stocktakes: { scopeColumn: "outletId" },

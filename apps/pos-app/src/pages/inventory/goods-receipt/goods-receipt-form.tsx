@@ -10,6 +10,7 @@ import {
   NumberFieldLabel,
 } from "~/components/ui/number-field";
 import { QuantityStepper } from "~/components/ui/quantity-stepper";
+import { type UnitCode, unitLabel } from "~/lib/units";
 import { cn, createLogger, formatRupiah } from "~/lib/utils";
 import { PENDING_RECEIPT_ADD_KEY } from "../ingredient-form";
 import { displaySubtotal } from "./receipts";
@@ -186,6 +187,40 @@ export function GoodsReceiptForm(props: GoodsReceiptFormProps) {
                       <span class="font-medium text-caption text-muted-foreground">
                         Qty Beli
                       </span>
+                      <Show
+                        fallback={
+                          <span class="pb-2 text-caption text-muted-foreground">
+                            {form.productUnit(it.targetId)}
+                          </span>
+                        }
+                        when={form.unitOptionsOf(it.targetId).length > 0}
+                      >
+                        <select
+                          aria-label={`Satuan ${form.productName(it.targetId)}`}
+                          class="h-9 rounded-md border border-border bg-transparent px-1 text-caption"
+                          data-testid={`receipt-unit-${it.targetId}`}
+                          onChange={(e) =>
+                            form.setItemViewUnit(
+                              it.targetId,
+                              e.currentTarget.value as UnitCode
+                            )
+                          }
+                        >
+                          <For each={form.unitOptionsOf(it.targetId)}>
+                            {(code) => (
+                              <option
+                                selected={
+                                  code ===
+                                  (form.viewUnitOf(it.targetId) ?? code)
+                                }
+                                value={code}
+                              >
+                                {unitLabel(code)}
+                              </option>
+                            )}
+                          </For>
+                        </select>
+                      </Show>
                       <QuantityStepper
                         ariaLabel={`Qty ${form.productName(it.targetId)}`}
                         class="w-full"

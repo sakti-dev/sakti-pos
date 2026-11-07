@@ -1,32 +1,28 @@
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 use std::str::FromStr;
 use std::time::Duration;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
+// Snapshot export and other dev URLs. Google sign-in no longer rides the
+// deep link — the native google-auth plugin handles the OAuth round trip
+// entirely on-device.
 pub fn route_deep_link(app: &tauri::AppHandle, url: &str) {
-    if url.contains("sakti-pos-dev://auth") {
-        if let Some(main_window) = app.get_webview_window("main") {
-            let _ = main_window.emit("google-oauth-callback", url);
+    let pool = app.state::<crate::app::state::AppState>().db_pool.clone();
+    let handle = app.clone();
+    let url = url.to_string();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) =
+            crate::db::snapshot::handle_dev_snapshot_export_urls(&handle, &pool, &[url]).await
+        {
+            crate::pos_log!(
+                error,
+                "DB",
+                "SNAPSHOT_EXPORT_FAILED",
+                "Failed to export local DB snapshot from deep link",
+                "error" => error
+            );
         }
-    } else {
-        // Route snapshot and other URLs to existing handlers
-        let pool = app.state::<crate::app::state::AppState>().db_pool.clone();
-        let handle = app.clone();
-        let url = url.to_string();
-        tauri::async_runtime::spawn(async move {
-            if let Err(error) =
-                crate::db::snapshot::handle_dev_snapshot_export_urls(&handle, &pool, &[url]).await
-            {
-                crate::pos_log!(
-                    error,
-                    "DB",
-                    "SNAPSHOT_EXPORT_FAILED",
-                    "Failed to export local DB snapshot from deep link",
-                    "error" => error
-                );
-            }
-        });
-    }
+    });
 }
 
 pub fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {

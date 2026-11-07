@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use tauri::{plugin::TauriPlugin, Manager, Runtime};
 
 #[cfg(target_os = "android")]
-const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.sakti_pos.auth";
+const PLUGIN_IDENTIFIER: &str = "com.sakti_dev.umkmsmart.auth";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

@@ -1,4 +1,5 @@
 import type { StockTargetType } from "~/db/inventory";
+import { toBase, type UnitCode } from "~/lib/units";
 
 // ── Item sync types & pure helpers ──
 
@@ -11,6 +12,8 @@ export interface SyncableItem {
   subtotalValue: number;
   targetId: string;
   targetType: StockTargetType;
+  /** Row's display unit (dropdown); qty/cost convert to base on save. */
+  viewUnit?: UnitCode;
 }
 
 export const createBlankItem = (
@@ -24,6 +27,24 @@ export const createBlankItem = (
   targetType,
   qty: 1,
 });
+
+/**
+ * Convert one receipt line from the row's VIEW unit to BASE units
+ * (g/ml/pcs): qty scales up, per-unit cost scales down — so the stored
+ * line is always in the ingredient's base unit regardless of what the
+ * user picked in the dropdown (or their ingredient's legacy unit).
+ */
+export const toBaseReceiptLine = (
+  qty: number,
+  costPrice: number,
+  viewUnit: UnitCode | null
+): { qty: number; unitCost: number } => {
+  if (!viewUnit) {
+    return { qty, unitCost: costPrice };
+  }
+  const factor = toBase(1, viewUnit);
+  return { qty: qty * factor, unitCost: costPrice / factor };
+};
 
 /** Display value for subtotal field */
 export const displaySubtotal = (it: SyncableItem): number =>

@@ -39,8 +39,8 @@ export const LogoutResponse = t.Object({
   success: t.Boolean(),
 });
 
-export const GoogleExchangeRequest = t.Object({
-  code: t.String(),
+export const GoogleNativeAuthRequest = t.Object({
+  idToken: t.String(),
 });
 
 export type ApiUser = Static<typeof ApiUser>;

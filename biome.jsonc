@@ -16,6 +16,8 @@
       "!!**/vendor",
       "!!**/src-tauri/gen",
       "!!**/permissions/schemas",
+      "!!apps/ai/scripts",
+      "!!apps/ai/src",
       "!!packages/protobuf/src/proto",
       "!!**/node_modules",
       "!!**/.vscode/sessions.json",

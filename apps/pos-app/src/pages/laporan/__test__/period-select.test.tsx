@@ -6,6 +6,10 @@ import type { Period } from "../period";
 import { customPeriod, todayPeriod } from "../period";
 import { CustomRangeRow, PeriodSelect } from "../period-select";
 
+const PERIODE_LABEL = /periode laporan/i;
+const RANGE_1_20_OCT = /1 Oct.*20 Oct/;
+const RESET = /reset/i;
+
 describe("PeriodSelect", () => {
   it("renders a select-look trigger showing the active preset", () => {
     render(() => (
@@ -16,7 +20,7 @@ describe("PeriodSelect", () => {
       />
     ));
 
-    const trigger = screen.getByRole("button", { name: /periode laporan/i });
+    const trigger = screen.getByRole("button", { name: PERIODE_LABEL });
     expect(trigger.textContent).toContain("Hari ini");
   });
 
@@ -32,8 +36,8 @@ describe("PeriodSelect", () => {
       />
     ));
 
-    const trigger = screen.getByRole("button", { name: /periode laporan/i });
-    expect(trigger.textContent).toMatch(/1 Oct.*20 Oct/);
+    const trigger = screen.getByRole("button", { name: PERIODE_LABEL });
+    expect(trigger.textContent).toMatch(RANGE_1_20_OCT);
   });
 
   it("applies a preset from the drawer and closes it", async () => {
@@ -46,7 +50,7 @@ describe("PeriodSelect", () => {
       />
     ));
 
-    screen.getByRole("button", { name: /periode laporan/i }).click();
+    screen.getByRole("button", { name: PERIODE_LABEL }).click();
     // Drawer options appear.
     const seven = await vi.waitFor(() => {
       const el = screen.getByText("7 hari");
@@ -67,7 +71,7 @@ describe("PeriodSelect", () => {
       />
     ));
 
-    screen.getByRole("button", { name: /periode laporan/i }).click();
+    screen.getByRole("button", { name: PERIODE_LABEL }).click();
     await vi.waitFor(() => {
       screen.getByText("Rentang tanggal kustom").click();
     });
@@ -137,7 +141,7 @@ describe("CustomRangeRow", () => {
   it("resets to hari ini via the X button", () => {
     const { onReset } = mountRow("2026-10-01", "2026-10-20");
 
-    screen.getByRole("button", { name: /reset/i }).click();
+    screen.getByRole("button", { name: RESET }).click();
     expect(onReset).toHaveBeenCalledTimes(1);
   });
 });

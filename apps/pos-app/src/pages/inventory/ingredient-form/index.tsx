@@ -28,8 +28,10 @@ import {
   stopTracking,
 } from "~/db/inventory";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { normalizeUnit, unitLabel } from "~/lib/units";
 
-const UNIT_OPTIONS = ["Pcs/Sachet", "Kg", "Gram", "Liter"] as const;
+// Preset units: DB stores short codes; chips show friendly labels.
+const UNIT_OPTIONS = ["g", "kg", "ml", "l", "pcs"] as const;
 
 /** Session handoff: ingredient screen → open penerimaan nota. */
 export const PENDING_RECEIPT_ADD_KEY = "sakti:pending-receipt-add";
@@ -81,7 +83,7 @@ export default function IngredientFormPage() {
     () => listResult()?.ingredient ?? null,
     (ingredient) => {
       setName(ingredient.name);
-      setUnit(ingredient.unit);
+      setUnit(normalizeUnit(ingredient.unit) ?? ingredient.unit);
       setCategory(ingredient.category ?? "");
     }
   );
@@ -266,7 +268,7 @@ export default function IngredientFormPage() {
                     onClick={() => setUnit(u)}
                     type="button"
                   >
-                    {u}
+                    {unitLabel(u)}
                   </button>
                 )}
               </For>

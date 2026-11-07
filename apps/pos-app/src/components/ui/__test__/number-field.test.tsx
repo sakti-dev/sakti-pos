@@ -144,3 +144,67 @@ describe("NumberFieldInput", () => {
     expect(input.selectionStart).toBe(2);
   });
 });
+
+describe("NumberFieldInput decimal mode", () => {
+  it("accepts a dot decimal while typing", () => {
+    const onChange = vi.fn();
+    const { getByPlaceholderText } = render(() => (
+      <NumberFieldInput decimal onChange={onChange} placeholder="Qty" />
+    ));
+    const input = getByPlaceholderText("Qty") as HTMLInputElement;
+
+    for (const ch of ["1", ".", "5"]) {
+      typeAtEnd(input, ch);
+    }
+    expect(input.value).toBe("1.5");
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it("normalises the id-ID comma separator", () => {
+    const onChange = vi.fn();
+    const { getByPlaceholderText } = render(() => (
+      <NumberFieldInput decimal onChange={onChange} placeholder="Qty" />
+    ));
+    const input = getByPlaceholderText("Qty") as HTMLInputElement;
+
+    typeAtEnd(input, "1");
+    typeAtEnd(input, ",");
+    typeAtEnd(input, "5");
+    expect(onChange).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it("keeps only the first separator", () => {
+    const onChange = vi.fn();
+    const { getByPlaceholderText } = render(() => (
+      <NumberFieldInput decimal onChange={onChange} placeholder="Qty" />
+    ));
+    const input = getByPlaceholderText("Qty") as HTMLInputElement;
+
+    for (const ch of ["1", ".", "5", ".", "5"]) {
+      typeAtEnd(input, ch);
+    }
+    expect(input.value).toBe("1.55");
+    expect(onChange).toHaveBeenLastCalledWith(1.55);
+  });
+
+  it("renders fractional value props with id-ID decimal", () => {
+    const { getByPlaceholderText } = render(() => (
+      <NumberFieldInput decimal placeholder="Qty" value={1.5} />
+    ));
+    expect((getByPlaceholderText("Qty") as HTMLInputElement).value).toBe("1,5");
+  });
+
+  it("integer mode stays strict — decimal input strips to digits", () => {
+    const onChange = vi.fn();
+    const { getByPlaceholderText } = render(() => (
+      <NumberFieldInput onChange={onChange} placeholder="Price" />
+    ));
+    const input = getByPlaceholderText("Price") as HTMLInputElement;
+
+    typeAtEnd(input, "1");
+    typeAtEnd(input, ",");
+    typeAtEnd(input, "5");
+    expect(input.value).toBe("15");
+    expect(onChange).toHaveBeenLastCalledWith(15);
+  });
+});

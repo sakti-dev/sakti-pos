@@ -15,11 +15,11 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 36
-    namespace = "com.sakti_dev.sakti_pos"
+    namespace = "com.sakti_dev.umkmsmart"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         manifestPlaceholders["allowBackup"] = "true"
-        applicationId = "com.sakti_dev.sakti_pos"
+        applicationId = "com.sakti_dev.umkmsmart"
         minSdk = 24
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

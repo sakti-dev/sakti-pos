@@ -69,24 +69,17 @@ let walletTxRows: Record<string, unknown>[] = [];
 mockSelect.mockImplementation((_fields?: unknown) => ({
   from: (table: unknown) => ({
     where: () => {
-      const rows =
-        table === orders
-          ? orderRows
-          : table === orderItems
-            ? itemRows
-            : table === products
-              ? productRows
-              : table === categories
-                ? categoryRows
-                : table === productIngredients
-                  ? recipeRows
-                  : table === goodsReceiptLines
-                    ? receiptLineRows
-                    : table === goodsReceipts
-                      ? receiptRows
-                      : table === walletTransactions
-                        ? walletTxRows
-                        : [];
+      const rowsByTable = new Map<unknown, unknown[]>([
+        [orders, orderRows],
+        [orderItems, itemRows],
+        [products, productRows],
+        [categories, categoryRows],
+        [productIngredients, recipeRows],
+        [goodsReceiptLines, receiptLineRows],
+        [goodsReceipts, receiptRows],
+        [walletTransactions, walletTxRows],
+      ]);
+      const rows = rowsByTable.get(table) ?? [];
       return Object.assign(Promise.resolve(rows), {
         orderBy: () => Promise.resolve(rows),
         limit: () => Promise.resolve(rows),

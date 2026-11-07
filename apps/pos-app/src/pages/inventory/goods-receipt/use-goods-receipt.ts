@@ -2,7 +2,17 @@ import { createMemo, createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { getIngredientStockList, type StockTargetType } from "~/db/inventory";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
-import { createBlankItem, type SyncableItem } from "./receipts";
+import {
+  kindOf,
+  normalizeUnit,
+  type UnitCode,
+  unitsForKind,
+} from "~/lib/units";
+import {
+  createBlankItem,
+  type SyncableItem,
+  toBaseReceiptLine,
+} from "./receipts";
 
 // ── Types ──
 
@@ -45,8 +55,23 @@ export function useGoodsReceipt() {
     if (findIndex(pick.id) >= 0) {
       return;
     }
-    setItems(items.length, createBlankItem(pick.id, pick.targetType));
+    const blank = createBlankItem(pick.id, pick.targetType);
+    // Line dropdown defaults to the ingredient's canonical unit.
+    setItems(items.length, {
+      ...blank,
+      viewUnit: normalizeUnit(pick.unit) ?? undefined,
+    });
     setPickerOpen(false);
+  };
+
+  /** Per-line view unit (dropdown) — qty/cost convert to base on save. */
+  const setItemViewUnit = (id: string, unit: UnitCode) => {
+    patchItem(id, { viewUnit: unit });
+  };
+
+  const unitOptionsOf = (id: string): readonly UnitCode[] => {
+    const code = normalizeUnit(productUnit(id));
+    return code ? unitsForKind(kindOf(code)) : [];
   };
 
   const patchItem = (id: string, patch: Partial<SyncableItem>) => {
@@ -165,13 +190,19 @@ export function useGoodsReceipt() {
   // ── Save payload (caller persists via recordGoodsReceipt) ──
 
   const buildLines = (): GoodsReceiptLineInput[] =>
-    items.map((i) => ({
-      qty: i.qty,
-      targetId: i.targetId,
-      targetType: i.targetType,
-      unitCostMinorUnits:
-        i.costPrice > 0 ? Math.round(i.costPrice * 100) : null,
-    }));
+    items.map((i) => {
+      const { qty, unitCost } = toBaseReceiptLine(
+        i.qty,
+        i.costPrice,
+        i.viewUnit ?? null
+      );
+      return {
+        qty,
+        targetId: i.targetId,
+        targetType: i.targetType,
+        unitCostMinorUnits: unitCost > 0 ? Math.round(unitCost * 100) : null,
+      };
+    });
 
   return {
     // Signals (read)
@@ -194,6 +225,9 @@ export function useGoodsReceipt() {
     // Actions
     addItem,
     removeItem,
+    setItemViewUnit,
+    unitOptionsOf,
+    viewUnitOf: (id: string) => items.find((x) => x.targetId === id)?.viewUnit,
     handleCostPriceChange,
     handleSubtotalChange,
     handleQtyChange,

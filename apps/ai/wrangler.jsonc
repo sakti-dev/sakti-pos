@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "dev": {
+    "ip": "0.0.0.0",
+    "port": 3002
+  },
+  "vars": {
+    "API_URL": "http://localhost:3001",
+    "NODE_ENV": "development"
+  }
+}

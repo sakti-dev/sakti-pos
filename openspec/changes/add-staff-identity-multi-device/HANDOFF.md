@@ -110,6 +110,19 @@ Replaces owner-email-gated multi-device auth with a proper staff identity layer.
 
 **NOTE:** task 7.2 found and fixed: router ping-pong (roles gate), PIN-gate null crash, and the structural missing-provisioning bug (§0). The §9 D9-reversal flows (fresh join both paths, PIN gate, activation, switcher, kas) still need a clean on-device pass after an APK rebuild — server side needs no restart unless API files changed since.
 
+## 5b. Google OAuth native sign-in (2026-11-07, separate session — uncommitted)
+
+The browser+deep-link Google path is GONE, replaced by `tauri-plugin-google-auth` (native Credential Manager on Android, plugin pinned `=0.6.0-rc.5` Rust + npm):
+
+- **Flow now:** login/register "Masuk dengan Google" → plugin `signIn()` (on-device account picker, scopes openid/email/profile, client ID from `VITE_GOOGLE_CLIENT_ID` in `apps/pos-app/.env`) → idToken → `POST /api/auth/google/native` (`jose` verifies JWKS + aud `GOOGLE_CLIENT_ID` from `.dev.vars`, email_verified) → find-or-create user → `narvik.createSession` → `{ sessionToken, user }` → `AuthStorage.saveToken` → `continueAfterAuth()` (merchant-picker or onboarding).
+- **Deleted:** API `/google` authorize + `/google/callback` HTML deep-link page + `/google/exchange` opaque-code route, `apps/api/src/lib/oauth.ts` (arctic), `tempOAuthCodes` table (dropped via `bun run db:push`), provider.tsx deep-link handling, Rust `sakti-pos-dev://auth` branch in `route_deep_link` (deep-link plugin STAYS — snapshot export URLs still ride it), `google-oauth-callback` event.
+- **User prerequisites (blocker for on-device test):** Google Cloud Console needs a **Web application** OAuth client (ID shared by app `.env` + API `.dev.vars`) and an **Android** OAuth client (package `com.sakti_dev.umkmsmart`, debug SHA-1 `4A:16:C4:26:16:BF:4F:D9:06:26:09:C7:9E:DF:AC:F7:22:32:91:C1`); add test users while consent screen is in Testing.
+- **Verified:** API 139/139 (5 new `/google/native` route tests), pos-app vitest 343/343, tsc + ultracite clean, host `cargo check` green in the nix devShell. NOTE: vitest reports 2 pre-existing unhandled `ResizeObserver is not defined` errors from other uncommitted pages (home/goods-receipt/laporan tests) — not from this change.
+- Logging: `[AUTH:GOOGLE_SIGNIN_*]` / `[AUTH:GOOGLE_EXCHANGE_SUCCESS]` documented in `openspec/DOCUMENTED-LOG-PREFIX.md`; LOG_FILTER already captures `[AUTH:`.
+- **Kotlin bump gotcha:** the plugin's Android Kotlin needs metadata ≥2.2 — `gen/android/build.gradle.kts` KGP bumped 1.9.25 → **2.2.20** (the 1.9 compiler fails `compileReleaseKotlin` with "metadata version 2.2.0"). `kotlinOptions jvmTarget 1.8` still works, only deprecated. **`tauri android gen` template regeneration will overwrite this bump — re-apply after regen.** Full APK verified: `nix develop -c bash scripts/build-apk` → signed `apps/pos-app/sakti-pos.apk` (distrobox NOT needed for this build; the nix devShell SDK/NDK/JDK worked).
+- APK built with `VITE_GOOGLE_CLIENT_ID` still EMPTY — fill `apps/pos-app/.env` before the on-device Google test, rebuild once after.
+- **Rebrand (2026-11-07): package renamed `com.sakti_dev.sakti_pos` → `com.sakti_dev.umkmsmart`** (user decision, to match the Google Cloud Android client + product direction). Changed: `tauri.conf.json` identifier `com.sakti-dev.umkmsmart`, android namespace/applicationId, Kotlin java dirs moved to `java/com/sakti_dev/umkmsmart/` (all 18 main + 4 test kt files' package/import lines), plugin pref keys (`umkmsmart_auth_token_store`/`_v1`), proguard files, `Theme.umkmsmart` styles, launcher label "UMKM Smart", Rust PLUGIN_IDENTIFIER constants + snapshot paths, vendor image-pipeline lib.rs, scripts/dev + local-db-studio (+test) + capture-adb-logcat.sh (`i_dev\.umkmsmart` excludes), AGENTS.md + DOCUMENTED-LOG-PREFIX adb commands, printer-receipt spec. NOT changed: crate/lib `sakti_pos_lib` (`System.loadLibrary` — must match Cargo), deep-link scheme `sakti-pos-dev://`, APK filename `sakti-pos.apk`. Android target caches wiped before rebuild. **Devices: the new package installs as a separate app — old app + its local data stay until manually uninstalled; rebrand-era devices rejoin/re-login fresh.**
+
 ---
 
 ## 6. Pending work
@@ -146,7 +159,7 @@ bunx drizzle-kit push --force               # dev Turso at 127.0.0.1:8080
 
 # logs
 bash logs/capture-adb-logcat.sh             # writes logs/app.log
-PID="$(adb shell pidof -s com.sakti_dev.sakti_pos | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(AUTH|TEAM|POS|SYNC|SHIFT):'
+PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(AUTH|TEAM|POS|SYNC|SHIFT):'
 ```
 
 ## 8. Handoff rules

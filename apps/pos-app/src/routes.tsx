@@ -18,14 +18,17 @@ import CatalogPage from "./pages/catalog";
 import CategoryFormPage from "./pages/catalog/category-form";
 import ProductFormPage from "./pages/catalog/product-form";
 import VariantFormPage from "./pages/catalog/variant-form";
+import CookingRecipeListPage from "./pages/cooking-recipe";
+import CookingRecipeFormPage from "./pages/cooking-recipe/form";
+import CookingRecipeUsagePage from "./pages/cooking-recipe/usage";
 import ExperimentPage from "./pages/experiment";
 import HomePage from "./pages/home";
 import InventoryPage from "./pages/inventory";
-import LaporanPage from "./pages/laporan";
 import GoodsReceiptPage from "./pages/inventory/goods-receipt";
 import HistoryPage from "./pages/inventory/history";
 import IngredientFormPage from "./pages/inventory/ingredient-form";
 import StocktakePage from "./pages/inventory/stocktake-form";
+import LaporanPage from "./pages/laporan";
 import OnboardingPage from "./pages/onboarding";
 import SettingPage from "./pages/setting";
 import AddMemberPage from "./pages/setting/add-member";
@@ -87,6 +90,9 @@ export default function AppRoutes() {
     >
       <Route component={HomePage} path="/" />
       <Route component={LaporanPage} path="/laporan" />
+      <Route component={CookingRecipeFormPage} path="/cooking-recipe/form" />
+      <Route component={CookingRecipeUsagePage} path="/cooking-recipe/:id" />
+      <Route component={CookingRecipeListPage} path="/cooking-recipe" />
       <Route component={ExperimentPage} path="/experiment" />
       <Route component={Transactions} path="/transactions" />
       <Route component={SettingPage} path="/setting">

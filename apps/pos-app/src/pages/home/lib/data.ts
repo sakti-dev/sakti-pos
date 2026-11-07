@@ -7,6 +7,7 @@ import {
   PeopleIcon,
   QrCodeIcon,
   TruckIcon,
+  UtensilsIcon,
   WalletIcon,
 } from "~/assets";
 
@@ -37,6 +38,11 @@ export const menuGroups: readonly MenuGroup[] = [
       { Icon: GridDetailIcon, href: "/catalog", label: "Katalog" },
       { Icon: PeopleIcon, href: "/setting", label: "Pelanggan" },
       { Icon: ChartIcon, href: "/laporan", label: "Laporan" },
+      {
+        Icon: UtensilsIcon,
+        href: "/cooking-recipe",
+        label: "Kalkulator Resep",
+      },
       { Icon: WalletIcon, href: "/transactions/dompet", label: "Dompet" },
     ],
   },

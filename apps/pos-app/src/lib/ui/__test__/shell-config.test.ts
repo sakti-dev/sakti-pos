@@ -25,3 +25,10 @@ describe("getNavKey", () => {
     expect(getNavKey("/laporan")).toBe("home");
   });
 });
+
+it("cooking-recipe subtree is full-screen flow routes", () => {
+  expect(getZone("/cooking-recipe", false)).toBe("flow");
+  expect(getZone("/cooking-recipe", true)).toBe("flow");
+  expect(getZone("/cooking-recipe/new", false)).toBe("flow");
+  expect(getZone("/cooking-recipe/cr-1", false)).toBe("flow");
+});

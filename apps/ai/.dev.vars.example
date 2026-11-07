@@ -1,0 +1,22 @@
+# Local development secrets for the AI worker (apps/ai).
+# This file is gitignored — never commit it.
+# For production, set these with: bunx wrangler secret put <NAME>
+
+# z.ai key for the GLM synthesis model (zai/glm-5.3-flash)
+ZHIPU_API_KEY=
+
+# SubQ key for the snap decision model (subq-snap-1.1)
+SUBQ_API_KEY=
+
+# Shared secret between apps/api and apps/ai for the authorize handshake.
+# Must match the value set on the API worker (same name there).
+INTERNAL_KEY=
+
+# Dedicated AI chat database (turso dev on :8082 locally via scripts/dev;
+# a separate remote Turso DB in production). Written by Mastra storage only.
+AI_TURSO_DATABASE_URL=http://127.0.0.1:8082
+
+# Read-only connection to the business Turso DB for analytics tools.
+# Locally: same URL as apps/api uses (http://127.0.0.1:8080); the token
+# must be a READ-ONLY token in production.
+BUSINESS_TURSO_DATABASE_URL=http://127.0.0.1:8080

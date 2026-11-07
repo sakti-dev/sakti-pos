@@ -52,6 +52,7 @@
         "baresync": "file:../../vendor/baresync/packages/baresync",
         "drizzle-orm": "^0.45.2",
         "elysia": "2.0.0-beta.19",
+        "jose": "6.2.14",
         "narvik": "^0.2.16",
         "uuid": "^14.0.0",
       },
@@ -71,6 +72,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@amad3v/solid-chart": "1.0.4",
+        "@choochmeque/tauri-plugin-google-auth-api": "0.6.0-rc.5",
         "@corvu/dialog": "^0.2.4",
         "@corvu/drawer": "^0.2.4",
         "@elysia/eden": "2.0.0-beta.5",
@@ -237,6 +239,8 @@
     "@bramus/specificity": ["@bramus/specificity@2.4.2", "", { "dependencies": { "css-tree": "^3.0.0" }, "bin": { "specificity": "bin/cli.js" } }, "sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw=="],
 
     "@chat-adapter/catalog": ["@chat-adapter/catalog@4.43.0", "", {}, "sha512-JRH40HwYIXdIiwSc/gNw65q5T/gaf691n4//2YOhjRE4YO9KzSFJ/N+RrTD3M8iGz2jI4Jg92wb6OAqfYsAkTQ=="],
+
+    "@choochmeque/tauri-plugin-google-auth-api": ["@choochmeque/tauri-plugin-google-auth-api@0.6.0-rc.5", "", { "dependencies": { "@tauri-apps/api": "^2.0.0" } }, "sha512-euVLQarYZ/FRwv+xI5ragR3fupOTTNoQdi0rndp/2jjf6HcQoJuyO8nEz3oi2i8jcnvJIAM6aMtPVZllyz721w=="],
 
     "@clack/core": ["@clack/core@1.3.0", "", { "dependencies": { "fast-wrap-ansi": "^0.2.0", "sisteransi": "^1.0.5" } }, "sha512-xJPHpAmEQUBrXSLx0gF+q5K/IyihXpsHZcha+jB+tyahsKRK3Dxo4D0coZDewHo12NhiuzC3dTtMPbm53GEAAA=="],
 
