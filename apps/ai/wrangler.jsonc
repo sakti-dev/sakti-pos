@@ -9,7 +9,10 @@
     "port": 3002
   },
   "vars": {
-    "API_URL": "http://localhost:3001",
-    "NODE_ENV": "development"
+    // Local default; the deploy script overrides this per deployment with
+    // --var API_URL=<deployed api url> (jsonc vars shadow secrets, so the
+    // production value must come through here, not wrangler secret put).
+    "API_URL": "http://127.0.0.1:3001",
+    "FTS_MODE": "turso"
   }
 }

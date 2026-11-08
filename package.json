@@ -23,7 +23,8 @@
     "migrate:server": "cd apps/api && bunx drizzle-kit generate",
     "generate:sync:check": "cd packages/sync-contract && bunx baresync generate --check",
     "generate:sync:doctor": "cd packages/sync-contract && bunx baresync doctor",
-    "db:api:migrate": "bun --env-file=apps/api/.env.prod apps/api/scripts/db-migrate.ts"
+    "db:api:migrate": "bun --env-file=apps/api/.env.prod apps/api/scripts/db-migrate.ts",
+    "deploy": "bun --env-file=packages/deploy/.env packages/deploy/deploy.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.12",

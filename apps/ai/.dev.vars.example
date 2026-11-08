@@ -12,14 +12,22 @@ SUBQ_API_KEY=
 # Must match the value set on the API worker (same name there).
 INTERNAL_KEY=
 
+# URL of the API worker (authorize handshake target). Locally the API
+# worker runs on :3001; in production this is the deployed api URL.
+API_URL=http://127.0.0.1:3001
+
 # Dedicated AI chat database (turso dev on :8082 locally via scripts/dev;
 # a separate remote Turso DB in production). Written by Mastra storage only.
+# Local turso dev needs no auth — the token is REQUIRED in production.
 AI_TURSO_DATABASE_URL=http://127.0.0.1:8082
+AI_TURSO_AUTH_TOKEN=
 
 # Read-only connection to the business Turso DB for analytics tools.
 # Locally: same URL as apps/api uses (http://127.0.0.1:8080); the token
-# must be a READ-ONLY token in production.
+# must be a READ-ONLY token in production (REQUIRED — no auth only works
+# on local turso dev).
 BUSINESS_TURSO_DATABASE_URL=http://127.0.0.1:8080
+BUSINESS_TURSO_AUTH_TOKEN=
 
 # FTS dialect of the business DB: "fts5" = local sqld (turso dev) — default,
 # can be omitted. "turso" = Turso Cloud native USING fts — set in wrangler

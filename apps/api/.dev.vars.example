@@ -1,0 +1,26 @@
+# Local development secrets for the API worker (apps/api).
+# This file is gitignored — never commit it.
+# Every variable here is verified against runtime usage; production values
+# are set with: bunx wrangler secret put <NAME>
+
+# Business Turso DB (turso dev on :8080 locally via scripts/dev)
+TURSO_DATABASE_URL=http://127.0.0.1:8080
+TURSO_AUTH_TOKEN=
+
+# Google native login — only the CLIENT_ID is needed (id_token verified
+# against Google's public JWKS; there is no client secret in this flow).
+GOOGLE_CLIENT_ID=
+
+# Asset upload presigning (S3-compatible, e.g. Cloudflare R2)
+ASSET_S3_BUCKET=
+ASSET_S3_ENDPOINT=
+ASSET_S3_REGION=auto
+ASSET_S3_ACCESS_KEY_ID=
+ASSET_S3_SECRET_ACCESS_KEY=
+
+# Shared secret between apps/api and apps/ai for the authorize handshake.
+# Must match the value set on the AI worker (same name there).
+INTERNAL_KEY=
+
+# File sink for structured request logs (scripts/dev only; optional).
+API_LOG_FILE=
