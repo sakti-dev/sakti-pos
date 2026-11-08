@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "umkm-smart-web",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".output/public"
+  },
+  "routes": [
+    {
+      "pattern": "umkm-smart.hieka.id/*",
+      "zone_name": "hieka.id"
+    }
+  ]
+}

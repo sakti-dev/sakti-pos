@@ -118,6 +118,20 @@ if (
   die("AI DB schema init failed");
 }
 
+// ── 3b. Web site (SolidStart on workers, route umkm-smart.hieka.id/*) ─
+log("building web site (nitro preset cloudflare_module)");
+process.env.NITRO_PRESET = "cloudflare_module";
+if (run(["pnpm", "build"], { cwd: join(root, "apps", "web") }) !== 0) {
+  die("web site build failed");
+}
+log("deploying web worker");
+if (
+  run(["bunx", "wrangler", "deploy"], { cwd: join(root, "apps", "web") }) !== 0
+) {
+  die("web worker deploy failed");
+}
+log("web worker live at https://umkm-smart.hieka.id");
+
 // ── 4. API worker secrets ───────────────────────────────────────────
 log("api worker secrets");
 const apiSecrets: [string, string][] = [
@@ -217,8 +231,9 @@ if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
 
 // ── Done ─────────────────────────────────────────────────────────────
 console.log(`\n[deploy] ✅ done.
-  api: ${apiUrl}
-  ai:  ${aiUrl}`);
+  site: https://umkm-smart.hieka.id
+  api:  ${apiUrl}
+  ai:   ${aiUrl}/v1/chat`);
 
 if (buildApk) {
   log("building release APK against the deployed workers...");
