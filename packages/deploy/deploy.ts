@@ -145,12 +145,13 @@ const apiDeploy = spawnSync("bunx", ["wrangler", "deploy"], {
 if (apiDeploy.status !== 0) {
   die("api worker deploy failed");
 }
-const apiUrl = (apiDeploy.stdout ?? "").match(
-  /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/
-)?.[0];
-if (!apiUrl) {
-  die("could not parse the deployed api URL from wrangler output");
-}
+// Custom routes are declared in wrangler.jsonc — wrangler disables the
+// workers.dev trigger when routes exist, so the canonical base is the
+// domain (api serves /api/*). Keep any parsed URL for the log line.
+const apiUrl =
+  (apiDeploy.stdout ?? "").match(
+    /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
+  )?.[0] ?? "https://umkm-smart.hieka.id";
 log(`api worker live at ${apiUrl}`);
 
 // ── 6. AI worker secrets (worker-to-worker calls go through the API
@@ -184,12 +185,11 @@ const aiDeploy = spawnSync(
 if (aiDeploy.status !== 0) {
   die("ai worker deploy failed");
 }
-const aiUrl = (aiDeploy.stdout ?? "").match(
-  /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/
-)?.[0];
-if (!aiUrl) {
-  die("could not parse the deployed ai URL from wrangler output");
-}
+// ai serves its app under the /ai mount on the domain route.
+const aiUrl =
+  (aiDeploy.stdout ?? "").match(
+    /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
+  )?.[0] ?? "https://umkm-smart.hieka.id/ai";
 log(`ai worker live at ${aiUrl}`);
 
 // ── 8. Smoke check (reachable + auth gates wired) ───────────────────
