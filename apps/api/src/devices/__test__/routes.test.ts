@@ -37,8 +37,8 @@ vi.mock("../../lib/auth", () => ({
 
 vi.mock("cloudflare:workers", () => ({
   env: {
-    TURSO_DATABASE_URL: "http://127.0.0.1:8080",
-    TURSO_AUTH_TOKEN: "",
+    BUSINESS_TURSO_DATABASE_URL: "http://127.0.0.1:8080",
+    BUSINESS_TURSO_AUTH_TOKEN: "",
     GOOGLE_CLIENT_ID: "",
     GOOGLE_CLIENT_SECRET: "",
     API_URL: "http://localhost:3001",

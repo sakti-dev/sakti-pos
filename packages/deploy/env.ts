@@ -9,9 +9,9 @@ import { z } from "zod";
  */
 export const env = createEnv({
   server: {
-    // ── Business DB (api worker + FTS bootstrap) ──
-    TURSO_DATABASE_URL: z.url(),
-    TURSO_AUTH_TOKEN: z.string().min(10),
+    // ── Business DB (both workers: api runtime + ai tools/FTS) ──
+    BUSINESS_TURSO_DATABASE_URL: z.url(),
+    BUSINESS_TURSO_AUTH_TOKEN: z.string().min(10),
 
     // ── API worker ──
     GOOGLE_CLIENT_ID: z.string().min(5),
@@ -31,8 +31,6 @@ export const env = createEnv({
     SUBQ_API_KEY: z.string().min(10),
     AI_TURSO_DATABASE_URL: z.url(),
     AI_TURSO_AUTH_TOKEN: z.string().min(10),
-    BUSINESS_TURSO_DATABASE_URL: z.url(),
-    BUSINESS_TURSO_AUTH_TOKEN: z.string().min(10),
     FTS_MODE: z.enum(["turso", "fts5"]).default("turso"),
   },
   runtimeEnv: process.env,

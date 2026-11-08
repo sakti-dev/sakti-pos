@@ -92,8 +92,8 @@ if (run(["bun", "apps/ai/scripts/ensure-fts.ts"], { cwd: aiDir }) !== 0) {
 // ── 4. API worker secrets ───────────────────────────────────────────
 log("api worker secrets");
 const apiSecrets: [string, string][] = [
-  ["TURSO_DATABASE_URL", env.TURSO_DATABASE_URL],
-  ["TURSO_AUTH_TOKEN", env.TURSO_AUTH_TOKEN],
+  ["BUSINESS_TURSO_DATABASE_URL", env.BUSINESS_TURSO_DATABASE_URL],
+  ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
   ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
   ["INTERNAL_KEY", env.INTERNAL_KEY],
   ["ASSET_S3_BUCKET", env.ASSET_S3_BUCKET],

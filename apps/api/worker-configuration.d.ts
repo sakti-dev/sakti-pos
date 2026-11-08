@@ -4,8 +4,8 @@
 interface __BaseEnv_Env {
 	INTERNAL_KEY: "";
 	NODE_ENV: string;
-	TURSO_DATABASE_URL: string;
-	TURSO_AUTH_TOKEN: string;
+	BUSINESS_TURSO_DATABASE_URL: string;
+	BUSINESS_TURSO_AUTH_TOKEN: string;
 	GOOGLE_CLIENT_ID: string;
 	GOOGLE_CLIENT_SECRET: string;
 	API_URL: string;

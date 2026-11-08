@@ -38,8 +38,8 @@ const schema = {
 
 export const db = drizzle({
   connection: {
-    url: env.TURSO_DATABASE_URL ?? "http://127.0.0.1:8080",
-    authToken: env.TURSO_AUTH_TOKEN || undefined,
+    url: env.BUSINESS_TURSO_DATABASE_URL ?? "http://127.0.0.1:8080",
+    authToken: env.BUSINESS_TURSO_AUTH_TOKEN || undefined,
   },
   schema,
 });

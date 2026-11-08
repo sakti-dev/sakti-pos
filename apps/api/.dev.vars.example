@@ -4,8 +4,8 @@
 # are set with: bunx wrangler secret put <NAME>
 
 # Business Turso DB (turso dev on :8080 locally via scripts/dev)
-TURSO_DATABASE_URL=http://127.0.0.1:8080
-TURSO_AUTH_TOKEN=
+BUSINESS_TURSO_DATABASE_URL=http://127.0.0.1:8080
+BUSINESS_TURSO_AUTH_TOKEN=
 
 # Google native login — only the CLIENT_ID is needed (id_token verified
 # against Google's public JWKS; there is no client secret in this flow).

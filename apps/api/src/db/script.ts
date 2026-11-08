@@ -31,8 +31,8 @@ const schema = {
 
 export const scriptDb = drizzle({
   connection: {
-    authToken: process.env.TURSO_AUTH_TOKEN || undefined,
-    url: process.env.TURSO_DATABASE_URL ?? "http://127.0.0.1:8080",
+    authToken: process.env.BUSINESS_TURSO_AUTH_TOKEN || undefined,
+    url: process.env.BUSINESS_TURSO_DATABASE_URL ?? "http://127.0.0.1:8080",
   },
   schema,
 });

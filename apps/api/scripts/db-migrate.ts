@@ -5,8 +5,8 @@
  *
  * Connection settings come from apps/api/.env.prod (loaded via bun's
  * --env-file flag — see the db:api:migrate script in the root package.json):
- *   TURSO_DATABASE_URL=libsql://...        (required)
- *   TURSO_AUTH_TOKEN=...                   (required for remote DBs)
+ *   BUSINESS_TURSO_DATABASE_URL=libsql://...        (required)
+ *   BUSINESS_TURSO_AUTH_TOKEN=...                   (required for remote DBs)
  *
  * Run from the repo root:  bun run db:api:migrate
  */
@@ -16,12 +16,12 @@ import { join } from "node:path";
 import { createClient } from "@libsql/client";
 
 const here = import.meta.dir;
-const url = process.env.TURSO_DATABASE_URL;
-const authToken = process.env.TURSO_AUTH_TOKEN;
+const url = process.env.BUSINESS_TURSO_DATABASE_URL;
+const authToken = process.env.BUSINESS_TURSO_AUTH_TOKEN;
 
 if (!url) {
   console.error(
-    "[db:api:migrate] TURSO_DATABASE_URL missing — is apps/api/.env.prod set?"
+    "[db:api:migrate] BUSINESS_TURSO_DATABASE_URL missing — is apps/api/.env.prod set?"
   );
   process.exit(1);
 }

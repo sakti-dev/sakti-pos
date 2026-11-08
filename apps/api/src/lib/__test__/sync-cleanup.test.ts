@@ -14,8 +14,8 @@ vi.mock("cloudflare:workers", () => ({
     GOOGLE_CLIENT_ID: "",
     GOOGLE_CLIENT_SECRET: "",
     NODE_ENV: "development",
-    TURSO_AUTH_TOKEN: "",
-    TURSO_DATABASE_URL: "http://127.0.0.1:8080",
+    BUSINESS_TURSO_AUTH_TOKEN: "",
+    BUSINESS_TURSO_DATABASE_URL: "http://127.0.0.1:8080",
   },
 }));
 
