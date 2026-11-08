@@ -139,13 +139,13 @@ describe("devices JSON routes", () => {
     vi.clearAllMocks();
   });
 
-  test("POST /api/devices/join returns 404 for unknown code", async () => {
+  test("POST /api/v1/devices/join returns 404 for unknown code", async () => {
     mockSelect.mockReturnValue(selectChain([]));
 
     const response = await devicesRoutes
       .compile()
       .handle(
-        makeJsonRequest("/api/devices/join", { body: { code: "AB12CD34" } })
+        makeJsonRequest("/api/v1/devices/join", { body: { code: "AB12CD34" } })
       );
 
     expect(response.status).toBe(404);
@@ -154,7 +154,7 @@ describe("devices JSON routes", () => {
     );
   });
 
-  test("POST /api/devices/join returns 410 for expired code", async () => {
+  test("POST /api/v1/devices/join returns 410 for expired code", async () => {
     mockSelect.mockReturnValue(
       selectChain([
         {
@@ -173,7 +173,7 @@ describe("devices JSON routes", () => {
     const response = await devicesRoutes
       .compile()
       .handle(
-        makeJsonRequest("/api/devices/join", { body: { code: "AB12CD34" } })
+        makeJsonRequest("/api/v1/devices/join", { body: { code: "AB12CD34" } })
       );
 
     expect(response.status).toBe(410);
@@ -182,7 +182,7 @@ describe("devices JSON routes", () => {
     );
   });
 
-  test("POST /api/devices/join returns 403 for deactivated staff", async () => {
+  test("POST /api/v1/devices/join returns 403 for deactivated staff", async () => {
     mockSelect.mockReturnValue(
       selectChain([
         {
@@ -201,13 +201,13 @@ describe("devices JSON routes", () => {
     const response = await devicesRoutes
       .compile()
       .handle(
-        makeJsonRequest("/api/devices/join", { body: { code: "AB12CD34" } })
+        makeJsonRequest("/api/v1/devices/join", { body: { code: "AB12CD34" } })
       );
 
     expect(response.status).toBe(403);
   });
 
-  test("POST /api/devices/join mints a staff-bound token and clears the code", async () => {
+  test("POST /api/v1/devices/join mints a staff-bound token and clears the code", async () => {
     mockSelect.mockReturnValue(
       selectChain([
         {
@@ -249,7 +249,7 @@ describe("devices JSON routes", () => {
     const response = await devicesRoutes
       .compile()
       .handle(
-        makeJsonRequest("/api/devices/join", { body: { code: "AB12CD34" } })
+        makeJsonRequest("/api/v1/devices/join", { body: { code: "AB12CD34" } })
       );
 
     expect(response.status).toBe(200);
@@ -268,7 +268,7 @@ describe("devices JSON routes", () => {
     expect(typeof setArg.syncUpdatedAt).toBe("number");
   });
 
-  test("POST /api/devices/join reports hasPin when the staff row already has a PIN", async () => {
+  test("POST /api/v1/devices/join reports hasPin when the staff row already has a PIN", async () => {
     mockSelect.mockReturnValue(
       selectChain([
         {
@@ -310,7 +310,7 @@ describe("devices JSON routes", () => {
     const response = await devicesRoutes
       .compile()
       .handle(
-        makeJsonRequest("/api/devices/join", { body: { code: "AB12CD34" } })
+        makeJsonRequest("/api/v1/devices/join", { body: { code: "AB12CD34" } })
       );
 
     expect(response.status).toBe(200);
@@ -321,9 +321,9 @@ describe("devices JSON routes", () => {
     );
   });
 
-  test("POST /api/devices/register requires a session", async () => {
+  test("POST /api/v1/devices/register requires a session", async () => {
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/register", {
+      makeJsonRequest("/api/v1/devices/register", {
         body: { outletId: "o-1", registerId: "r-1" },
       })
     );
@@ -331,7 +331,7 @@ describe("devices JSON routes", () => {
     expect(response.status).toBe(401);
   });
 
-  test("POST /api/devices/register returns 404 for unknown outlet", async () => {
+  test("POST /api/v1/devices/register returns 404 for unknown outlet", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -339,7 +339,7 @@ describe("devices JSON routes", () => {
     mockSelect.mockReturnValue(selectChain([]));
 
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/register", {
+      makeJsonRequest("/api/v1/devices/register", {
         bearer: "session-token",
         body: { outletId: "o-1", registerId: "r-1" },
       })
@@ -351,7 +351,7 @@ describe("devices JSON routes", () => {
     );
   });
 
-  test("POST /api/devices/register returns 403 without membership", async () => {
+  test("POST /api/v1/devices/register returns 403 without membership", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -370,7 +370,7 @@ describe("devices JSON routes", () => {
       .mockImplementationOnce(() => selectChain([]));
 
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/register", {
+      makeJsonRequest("/api/v1/devices/register", {
         bearer: "session-token",
         body: { outletId: "o-1", registerId: "r-1" },
       })
@@ -379,7 +379,7 @@ describe("devices JSON routes", () => {
     expect(response.status).toBe(403);
   });
 
-  test("POST /api/devices/register mints a register-bound token", async () => {
+  test("POST /api/v1/devices/register mints a register-bound token", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -426,7 +426,7 @@ describe("devices JSON routes", () => {
     });
 
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/register", {
+      makeJsonRequest("/api/v1/devices/register", {
         bearer: "session-token",
         body: { outletId: "o-1", registerId: "r-1" },
       })
@@ -439,7 +439,7 @@ describe("devices JSON routes", () => {
     expect((body.outlet as Record<string, unknown>).merchantId).toBe("m-1");
   });
 
-  test("POST /api/devices/revoke returns 404 for unknown device", async () => {
+  test("POST /api/v1/devices/revoke returns 404 for unknown device", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -447,7 +447,7 @@ describe("devices JSON routes", () => {
     mockSelect.mockReturnValue(selectChain([]));
 
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/revoke", {
+      makeJsonRequest("/api/v1/devices/revoke", {
         bearer: "session-token",
         body: { deviceId: "d-x" },
       })
@@ -456,7 +456,7 @@ describe("devices JSON routes", () => {
     expect(response.status).toBe(404);
   });
 
-  test("POST /api/devices/revoke sets revokedAt once", async () => {
+  test("POST /api/v1/devices/revoke sets revokedAt once", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -473,7 +473,7 @@ describe("devices JSON routes", () => {
     });
 
     const response = await devicesRoutes.compile().handle(
-      makeJsonRequest("/api/devices/revoke", {
+      makeJsonRequest("/api/v1/devices/revoke", {
         bearer: "session-token",
         body: { deviceId: "d-1" },
       })
@@ -486,7 +486,7 @@ describe("devices JSON routes", () => {
     expect(revokeUpdate).toHaveBeenCalled();
   });
 
-  describe("POST /api/devices/update-own-pin (initial PIN set at join)", () => {
+  describe("POST /api/v1/devices/update-own-pin (initial PIN set at join)", () => {
     const DEVICE_ROW = {
       id: "d-1",
       merchantId: "m-1",
@@ -528,7 +528,7 @@ describe("devices JSON routes", () => {
       const updateSet = mockPinUpdate();
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/update-own-pin", {
+        makeJsonRequest("/api/v1/devices/update-own-pin", {
           bearer: "sakti_dev_token",
           body: { newPin: "123456" },
         })
@@ -547,7 +547,7 @@ describe("devices JSON routes", () => {
       mockDeviceThenStaff({ pin: "hash", isActive: true });
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/update-own-pin", {
+        makeJsonRequest("/api/v1/devices/update-own-pin", {
           bearer: "sakti_dev_token",
           body: { newPin: "123456" },
         })
@@ -561,7 +561,7 @@ describe("devices JSON routes", () => {
 
     test("returns 401 for a non-device bearer token", async () => {
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/update-own-pin", {
+        makeJsonRequest("/api/v1/devices/update-own-pin", {
           bearer: "cloud-session-token",
           body: { newPin: "123456" },
         })
@@ -571,7 +571,7 @@ describe("devices JSON routes", () => {
     });
   });
 
-  describe("POST /api/devices/context", () => {
+  describe("POST /api/v1/devices/context", () => {
     const DEVICE_STAFF_BOUND = {
       id: "d-1",
       merchantId: "m-1",
@@ -605,7 +605,7 @@ describe("devices JSON routes", () => {
         .mockImplementationOnce(() => selectChain([REGISTER_1]));
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "sakti_dev_token",
           body: {},
         })
@@ -635,7 +635,7 @@ describe("devices JSON routes", () => {
       mockInsert.mockReturnValue({ values: insertValues });
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "sakti_dev_token",
           body: {},
         })
@@ -661,7 +661,7 @@ describe("devices JSON routes", () => {
         .mockImplementationOnce(() => selectChain([REGISTER_1]));
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "sakti_dev_token",
           body: {},
         })
@@ -682,7 +682,7 @@ describe("devices JSON routes", () => {
         .mockImplementationOnce(() => selectChain([REGISTER_1]));
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "sakti_dev_token",
           body: { outletId: "o-2" },
         })
@@ -702,7 +702,7 @@ describe("devices JSON routes", () => {
         );
 
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "sakti_dev_token",
           body: { outletId: "o-other" },
         })
@@ -713,7 +713,7 @@ describe("devices JSON routes", () => {
 
     test("returns 401 for a non-device bearer token", async () => {
       const response = await devicesRoutes.compile().handle(
-        makeJsonRequest("/api/devices/context", {
+        makeJsonRequest("/api/v1/devices/context", {
           bearer: "cloud-session-token",
           body: {},
         })

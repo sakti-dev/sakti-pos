@@ -83,7 +83,7 @@ function encodeRegister(row: {
   };
 }
 
-export const outletsRoutes = new Elysia({ prefix: "/api/outlets" })
+export const outletsRoutes = new Elysia({ prefix: "/api/v1/outlets" })
   .use(authenticated)
   .post(
     "/create",

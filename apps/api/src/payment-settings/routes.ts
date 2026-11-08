@@ -27,7 +27,7 @@ async function verifyMerchantAccess(
 }
 
 export const paymentSettingsRoutes = new Elysia({
-  prefix: "/api/payment-settings",
+  prefix: "/api/v1/payment-settings",
 })
   .use(authenticated)
   .post(

@@ -87,7 +87,7 @@ describe("asset JSON routes", () => {
 
   test("returns 401 when upload presign request has no session", async () => {
     const response = await makeJsonRequest(
-      "/api/assets/presign-upload",
+      "/api/v1/assets/presign-upload",
       {
         merchantId: "merchant-1",
         contentType: "image/webp",
@@ -114,7 +114,7 @@ describe("asset JSON routes", () => {
     });
     mockPresignUploadUrl.mockResolvedValue("https://upload.example.test");
 
-    const response = await makeJsonRequest("/api/assets/presign-upload", {
+    const response = await makeJsonRequest("/api/v1/assets/presign-upload", {
       merchantId: "merchant-1",
       contentType: "image/webp",
       assetId: "asset-1",
@@ -149,7 +149,7 @@ describe("asset JSON routes", () => {
     });
     mockPresignUploadUrl.mockResolvedValue("https://upload.example.test");
 
-    const response = await makeJsonRequest("/api/assets/presign-upload", {
+    const response = await makeJsonRequest("/api/v1/assets/presign-upload", {
       merchantId: "merchant-1",
       contentType: "image/webp",
       assetId: "my-asset",
@@ -186,7 +186,7 @@ describe("asset JSON routes", () => {
       });
     mockPresignDownloadUrl.mockResolvedValue("https://download.example.test");
 
-    const response = await makeJsonRequest("/api/assets/presign-download", {
+    const response = await makeJsonRequest("/api/v1/assets/presign-download", {
       assetId: "asset-1",
     });
 

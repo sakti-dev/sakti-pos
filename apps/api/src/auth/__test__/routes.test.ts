@@ -68,7 +68,7 @@ function makeJsonRequest(
   return app.handle(request);
 }
 
-describe("POST /api/auth/register", () => {
+describe("POST /api/v1/auth/register", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
@@ -101,7 +101,7 @@ describe("POST /api/auth/register", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/auth/register", {
+    const response = await makeJsonRequest("/api/v1/auth/register", {
       body: {
         email: "test@example.com",
         name: "Test User",
@@ -129,7 +129,7 @@ describe("POST /api/auth/register", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/auth/register", {
+    const response = await makeJsonRequest("/api/v1/auth/register", {
       body: {
         email: "test@example.com",
         name: "Test User",
@@ -145,7 +145,7 @@ describe("POST /api/auth/register", () => {
   });
 
   test("validates password minimum length", async () => {
-    const response = await makeJsonRequest("/api/auth/register", {
+    const response = await makeJsonRequest("/api/v1/auth/register", {
       body: {
         email: "test@example.com",
         name: "Test User",
@@ -158,7 +158,7 @@ describe("POST /api/auth/register", () => {
   });
 });
 
-describe("POST /api/auth/login", () => {
+describe("POST /api/v1/auth/login", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
@@ -172,7 +172,7 @@ describe("POST /api/auth/login", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/auth/login", {
+    const response = await makeJsonRequest("/api/v1/auth/login", {
       body: {
         email: "nonexistent@example.com",
         password: "password123",
@@ -187,13 +187,13 @@ describe("POST /api/auth/login", () => {
   });
 });
 
-describe("POST /api/auth/session", () => {
+describe("POST /api/v1/auth/session", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
 
   test("returns empty session when no session cookie", async () => {
-    const response = await makeJsonRequest("/api/auth/session", {
+    const response = await makeJsonRequest("/api/v1/auth/session", {
       method: "POST",
     });
 
@@ -240,7 +240,7 @@ describe("POST /api/auth/session", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/auth/session", {
+    const response = await makeJsonRequest("/api/v1/auth/session", {
       cookie: "narvik_session=valid-token",
       method: "POST",
     });
@@ -255,7 +255,7 @@ describe("POST /api/auth/session", () => {
   });
 });
 
-describe("POST /api/auth/google/native", () => {
+describe("POST /api/v1/auth/google/native", () => {
   afterEach(() => {
     vi.clearAllMocks();
     mockJwtVerify.mockReset();
@@ -296,7 +296,7 @@ describe("POST /api/auth/google/native", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/auth/google/native", {
+    const response = await makeJsonRequest("/api/v1/auth/google/native", {
       body: { idToken: "valid.jwt.token" },
     });
 
@@ -319,7 +319,7 @@ describe("POST /api/auth/google/native", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/auth/google/native", {
+    const response = await makeJsonRequest("/api/v1/auth/google/native", {
       body: { idToken: "valid.jwt.token" },
     });
 
@@ -331,7 +331,7 @@ describe("POST /api/auth/google/native", () => {
   test("returns 401 when the id token fails verification", async () => {
     mockJwtVerify.mockRejectedValue(new Error("signature verification failed"));
 
-    const response = await makeJsonRequest("/api/auth/google/native", {
+    const response = await makeJsonRequest("/api/v1/auth/google/native", {
       body: { idToken: "tampered.jwt.token" },
     });
 
@@ -344,7 +344,7 @@ describe("POST /api/auth/google/native", () => {
   test("returns 401 when the verified token has no email claim", async () => {
     mockJwtVerify.mockResolvedValue({ payload: { sub: "google-sub-1" } });
 
-    const response = await makeJsonRequest("/api/auth/google/native", {
+    const response = await makeJsonRequest("/api/v1/auth/google/native", {
       body: { idToken: "valid.jwt.token" },
     });
 
@@ -355,7 +355,7 @@ describe("POST /api/auth/google/native", () => {
   });
 
   test("returns 400 when idToken is missing from the body", async () => {
-    const response = await makeJsonRequest("/api/auth/google/native", {
+    const response = await makeJsonRequest("/api/v1/auth/google/native", {
       body: {},
     });
 
@@ -363,13 +363,13 @@ describe("POST /api/auth/google/native", () => {
   });
 });
 
-describe("POST /api/auth/logout", () => {
+describe("POST /api/v1/auth/logout", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
 
   test("returns success even without session", async () => {
-    const response = await makeJsonRequest("/api/auth/logout", {
+    const response = await makeJsonRequest("/api/v1/auth/logout", {
       method: "POST",
     });
 

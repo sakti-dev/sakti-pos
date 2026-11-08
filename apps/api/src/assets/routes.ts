@@ -54,7 +54,7 @@ function normalizeOptionalString(value: string): string | null {
   return value.trim().length > 0 ? value : null;
 }
 
-export const assetsRoutes = new Elysia({ prefix: "/api/assets" })
+export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
   .use(authenticated)
   .post(
     "/presign-upload",

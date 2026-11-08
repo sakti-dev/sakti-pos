@@ -112,7 +112,7 @@ function requireRole(
   throw new BadRequestError("role is invalid");
 }
 
-export const staffRoutes = new Elysia({ prefix: "/api/staff" })
+export const staffRoutes = new Elysia({ prefix: "/api/v1/staff" })
   .use(authenticated)
   .post(
     "/current",
@@ -667,7 +667,7 @@ async function resolveOwnerByPin(
   return null;
 }
 
-export const staffElevateRoute = new Elysia({ prefix: "/api/staff" }).post(
+export const staffElevateRoute = new Elysia({ prefix: "/api/v1/staff" }).post(
   "/elevate",
   {
     body: StaffElevateRequest,

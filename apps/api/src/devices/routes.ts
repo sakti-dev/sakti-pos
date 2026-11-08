@@ -131,7 +131,7 @@ async function resolveContextOutlet(
   return { outlet: firstOutlet };
 }
 
-export const devicesRoutes = new Elysia({ prefix: "/api/devices" })
+export const devicesRoutes = new Elysia({ prefix: "/api/v1/devices" })
   .post(
     "/join",
     {

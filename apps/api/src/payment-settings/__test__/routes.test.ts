@@ -102,22 +102,22 @@ describe("payment-settings JSON routes", () => {
     vi.clearAllMocks();
   });
 
-  test("POST /api/payment-settings/get returns 401 when unauthenticated", async () => {
-    const response = await makeJsonRequest("/api/payment-settings/get", {
+  test("POST /api/v1/payment-settings/get returns 401 when unauthenticated", async () => {
+    const response = await makeJsonRequest("/api/v1/payment-settings/get", {
       body: { merchantId: "merchant-1" },
     });
 
     expect(response.status).toBe(401);
   });
 
-  test("POST /api/payment-settings/get returns the merchant row", async () => {
+  test("POST /api/v1/payment-settings/get returns the merchant row", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
     });
     mockSelectQueue([[{ id: "um-1", role: "owner" }], [settingsRow]]);
 
-    const response = await makeJsonRequest("/api/payment-settings/get", {
+    const response = await makeJsonRequest("/api/v1/payment-settings/get", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -129,14 +129,14 @@ describe("payment-settings JSON routes", () => {
     );
   });
 
-  test("POST /api/payment-settings/get returns null when no row exists", async () => {
+  test("POST /api/v1/payment-settings/get returns null when no row exists", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
     });
     mockSelectQueue([[{ id: "um-1", role: "owner" }], []]);
 
-    const response = await makeJsonRequest("/api/payment-settings/get", {
+    const response = await makeJsonRequest("/api/v1/payment-settings/get", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -146,14 +146,14 @@ describe("payment-settings JSON routes", () => {
     expect(decoded.paymentSettings).toBeNull();
   });
 
-  test("POST /api/payment-settings/get returns 403 without merchant access", async () => {
+  test("POST /api/v1/payment-settings/get returns 403 without merchant access", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
     });
     mockSelectQueue([[]]);
 
-    const response = await makeJsonRequest("/api/payment-settings/get", {
+    const response = await makeJsonRequest("/api/v1/payment-settings/get", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -161,7 +161,7 @@ describe("payment-settings JSON routes", () => {
     expect(response.status).toBe(403);
   });
 
-  test("POST /api/payment-settings/upsert inserts when absent", async () => {
+  test("POST /api/v1/payment-settings/upsert inserts when absent", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -174,7 +174,7 @@ describe("payment-settings JSON routes", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/payment-settings/upsert", {
+    const response = await makeJsonRequest("/api/v1/payment-settings/upsert", {
       body: {
         merchantId: "merchant-1",
         qrisStatisEnabled: true,
@@ -191,7 +191,7 @@ describe("payment-settings JSON routes", () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
-  test("POST /api/payment-settings/upsert updates when present", async () => {
+  test("POST /api/v1/payment-settings/upsert updates when present", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -208,7 +208,7 @@ describe("payment-settings JSON routes", () => {
     });
     mockUpdate.mockReturnValue({ set: updateValues });
 
-    const response = await makeJsonRequest("/api/payment-settings/upsert", {
+    const response = await makeJsonRequest("/api/v1/payment-settings/upsert", {
       body: { merchantId: "merchant-1", qrisStatisEnabled: true },
       cookie: "narvik_session=valid-token",
     });

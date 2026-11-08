@@ -73,7 +73,7 @@ function logStartup(entry: {
   );
 }
 
-export const startupRoutes = new Elysia({ prefix: "/api/startup" }).post(
+export const startupRoutes = new Elysia({ prefix: "/api/v1/startup" }).post(
   "/",
   {
     body: StartupRequest,

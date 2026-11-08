@@ -127,7 +127,7 @@ function setCookies(
   set.headers["Set-Cookie"] = cookies;
 }
 
-export const authRoutes = new Elysia({ prefix: "/api/auth" })
+export const authRoutes = new Elysia({ prefix: "/api/v1/auth" })
   .post(
     "/register",
     {

@@ -74,7 +74,7 @@ describe("outlets JSON routes", () => {
   });
 
   test("returns 401 when no session", async () => {
-    const response = await makeJsonRequest("/api/outlets/create", {
+    const response = await makeJsonRequest("/api/v1/outlets/create", {
       body: {
         address: "",
         hasAddress: false,
@@ -151,7 +151,7 @@ describe("outlets JSON routes", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/outlets/create", {
+    const response = await makeJsonRequest("/api/v1/outlets/create", {
       body: {
         address: "Jl. Test",
         hasAddress: true,
@@ -211,7 +211,7 @@ describe("outlets JSON routes", () => {
         }),
       }));
 
-    const response = await makeJsonRequest("/api/outlets/list", {
+    const response = await makeJsonRequest("/api/v1/outlets/list", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -287,7 +287,7 @@ describe("outlets JSON routes", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/outlets/update", {
+    const response = await makeJsonRequest("/api/v1/outlets/update", {
       body: {
         address: "Jl. Baru",
         hasAddress: true,

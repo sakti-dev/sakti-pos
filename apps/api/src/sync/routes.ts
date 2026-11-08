@@ -59,7 +59,7 @@ const syncAuthenticated = new Elysia({ name: "sync-authenticated" })
   })
   .as("plugin");
 
-export const syncRoutes = new Elysia({ prefix: "/api/sync/v1" })
+export const syncRoutes = new Elysia({ prefix: "/api/v1/sync/v1" })
   .use(syncAuthenticated)
   .post("/push", { parse: "none" }, (c) =>
     syncServer.push(c.request, { syncAuth: c.syncAuth })

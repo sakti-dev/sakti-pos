@@ -108,7 +108,7 @@ describe("startup handshake", () => {
   test("returns 401 when no session", async () => {
     mockGetSessionFromRequest.mockResolvedValue(null);
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
 
@@ -119,7 +119,7 @@ describe("startup handshake", () => {
     mockGetSessionFromRequest.mockResolvedValue(session);
     selectQueue([[]]);
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "nope" },
     });
 
@@ -141,7 +141,7 @@ describe("startup handshake", () => {
     ]);
     mockInsert.mockReturnValue({ values: mockValues });
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
     const json = (await response.json()) as {
@@ -164,7 +164,7 @@ describe("startup handshake", () => {
     ]);
     mockInsert.mockReturnValue({ values: mockValues });
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
     const json = (await response.json()) as { applied: string[] };
@@ -189,7 +189,7 @@ describe("startup handshake", () => {
     ]);
     mockInsert.mockReturnValue({ values: mockValues });
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
     const json = (await response.json()) as { applied: string[] };
@@ -208,7 +208,7 @@ describe("startup handshake", () => {
     ]);
     mockInsert.mockReturnValue({ values: mockValues });
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
     const json = (await response.json()) as { applied: string[] };
@@ -224,7 +224,7 @@ describe("startup handshake", () => {
       [], // no userMerchants row
     ]);
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       body: { outletId: "outlet-1" },
     });
 
@@ -232,7 +232,7 @@ describe("startup handshake", () => {
     expect(mockInsert).not.toHaveBeenCalled();
   });
 
-  test("POST /api/startup with a device token applies the store invariants", async () => {
+  test("POST /api/v1/startup with a device token applies the store invariants", async () => {
     mockGetActiveDeviceByToken.mockResolvedValue({
       id: "device-1",
       merchantId: "merchant-1",
@@ -254,7 +254,7 @@ describe("startup handshake", () => {
       values: vi.fn().mockResolvedValue(undefined),
     }));
 
-    const response = await makeJsonRequest("/api/startup", {
+    const response = await makeJsonRequest("/api/v1/startup", {
       bearer: "sakti_dev_abc",
       body: { outletId: "outlet-1" },
     });

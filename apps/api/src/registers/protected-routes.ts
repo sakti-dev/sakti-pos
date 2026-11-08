@@ -63,7 +63,9 @@ function encodeRegister(row: {
   };
 }
 
-export const protectedRegisterRoutes = new Elysia({ prefix: "/api/registers" })
+export const protectedRegisterRoutes = new Elysia({
+  prefix: "/api/v1/registers",
+})
   .use(authenticated)
   .post(
     "/create",

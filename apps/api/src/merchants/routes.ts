@@ -6,7 +6,7 @@ import { authenticated } from "../lib/authenticated";
 import { BadRequestError, requireNonEmptyString } from "../lib/validation";
 import { MerchantCreateRequest } from "./merchants.model";
 
-export const merchantsRoutes = new Elysia({ prefix: "/api/merchants" })
+export const merchantsRoutes = new Elysia({ prefix: "/api/v1/merchants" })
   .use(authenticated)
   .post(
     "/create",

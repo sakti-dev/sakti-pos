@@ -1,7 +1,7 @@
 /**
  * LIVE SMOKE — end-to-end through the real workers (workerd):
  *
- *   device token → API /api/ai/authorize → AI /v1/chat (SSE)
+ *   device token → API /api/v1/ai/authorize → AI /v1/chat (SSE)
  *     → guard → GLM → request_data [snap → fetch → verify] → answer
  *
  * Scenarios:

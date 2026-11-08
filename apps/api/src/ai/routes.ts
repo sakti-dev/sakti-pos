@@ -47,7 +47,7 @@ async function resolveStaffRole(
   return row ?? null;
 }
 
-export const aiRoutes = new Elysia({ prefix: "/api/ai" }).post(
+export const aiRoutes = new Elysia({ prefix: "/api/v1/ai" }).post(
   "/authorize",
   {
     body: AiAuthorizeRequest,

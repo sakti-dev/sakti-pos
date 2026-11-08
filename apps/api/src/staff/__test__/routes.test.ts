@@ -95,15 +95,15 @@ describe("staff JSON routes", () => {
     vi.clearAllMocks();
   });
 
-  test("POST /api/staff/current returns 401 when unauthenticated", async () => {
-    const response = await makeJsonRequest("/api/staff/current", {
+  test("POST /api/v1/staff/current returns 401 when unauthenticated", async () => {
+    const response = await makeJsonRequest("/api/v1/staff/current", {
       body: { merchantId: "merchant-1" },
     });
 
     expect(response.status).toBe(401);
   });
 
-  test("POST /api/staff/current claims the owner staff row", async () => {
+  test("POST /api/v1/staff/current claims the owner staff row", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -150,7 +150,7 @@ describe("staff JSON routes", () => {
       values: vi.fn().mockResolvedValue(undefined),
     });
 
-    const response = await makeJsonRequest("/api/staff/current", {
+    const response = await makeJsonRequest("/api/v1/staff/current", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -165,7 +165,7 @@ describe("staff JSON routes", () => {
     );
   });
 
-  test("POST /api/staff/create creates a PIN-less staff member", async () => {
+  test("POST /api/v1/staff/create creates a PIN-less staff member", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -190,7 +190,7 @@ describe("staff JSON routes", () => {
     });
     mockInsert.mockImplementation(() => ({ values: insertValues }));
 
-    const response = await makeJsonRequest("/api/staff/create", {
+    const response = await makeJsonRequest("/api/v1/staff/create", {
       body: {
         merchantId: "merchant-1",
         name: "Cashier",
@@ -213,7 +213,7 @@ describe("staff JSON routes", () => {
     expect(values.mustChangePin).toBeUndefined();
   });
 
-  test("POST /api/staff/create stores the onboarding owner's own PIN", async () => {
+  test("POST /api/v1/staff/create stores the onboarding owner's own PIN", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -238,7 +238,7 @@ describe("staff JSON routes", () => {
     });
     mockInsert.mockImplementation(() => ({ values: insertValues }));
 
-    const response = await makeJsonRequest("/api/staff/create", {
+    const response = await makeJsonRequest("/api/v1/staff/create", {
       body: {
         merchantId: "merchant-1",
         name: "Owner",
@@ -258,7 +258,7 @@ describe("staff JSON routes", () => {
     expect(values.mustChangePin).toBeUndefined();
   });
 
-  test("POST /api/staff/create stores null outletId when omitted or empty", async () => {
+  test("POST /api/v1/staff/create stores null outletId when omitted or empty", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -283,7 +283,7 @@ describe("staff JSON routes", () => {
     });
     mockInsert.mockImplementation(() => ({ values: insertValues }));
 
-    const response = await makeJsonRequest("/api/staff/create", {
+    const response = await makeJsonRequest("/api/v1/staff/create", {
       body: {
         merchantId: "merchant-1",
         name: "Cashier",
@@ -297,7 +297,7 @@ describe("staff JSON routes", () => {
     expect(values.outletId).toBeNull();
   });
 
-  test("POST /api/staff/list returns staff rows", async () => {
+  test("POST /api/v1/staff/list returns staff rows", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -328,7 +328,7 @@ describe("staff JSON routes", () => {
         }),
       }));
 
-    const response = await makeJsonRequest("/api/staff/list", {
+    const response = await makeJsonRequest("/api/v1/staff/list", {
       body: { merchantId: "merchant-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -341,7 +341,7 @@ describe("staff JSON routes", () => {
     expect(first?.hasPin).toBe(true);
   });
 
-  test("POST /api/staff/update-pin updates the pin as a final owner-set PIN", async () => {
+  test("POST /api/v1/staff/update-pin updates the pin as a final owner-set PIN", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -367,7 +367,7 @@ describe("staff JSON routes", () => {
     });
     mockUpdate.mockReturnValue({ set: updateSet });
 
-    const response = await makeJsonRequest("/api/staff/update-pin", {
+    const response = await makeJsonRequest("/api/v1/staff/update-pin", {
       body: { id: "staff-1", pin: "654321" },
       cookie: "narvik_session=valid-token",
     });
@@ -381,7 +381,7 @@ describe("staff JSON routes", () => {
     expect(setArg.pin).toMatch(PIN_HASH);
   });
 
-  test("POST /api/staff/delete deactivates staff", async () => {
+  test("POST /api/v1/staff/delete deactivates staff", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -396,7 +396,7 @@ describe("staff JSON routes", () => {
       values: vi.fn().mockResolvedValue(undefined),
     });
 
-    const response = await makeJsonRequest("/api/staff/delete", {
+    const response = await makeJsonRequest("/api/v1/staff/delete", {
       body: { id: "staff-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -407,7 +407,7 @@ describe("staff JSON routes", () => {
     );
   });
 
-  test("POST /api/staff/create still accepts owner role for onboarding", async () => {
+  test("POST /api/v1/staff/create still accepts owner role for onboarding", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -433,7 +433,7 @@ describe("staff JSON routes", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/staff/create", {
+    const response = await makeJsonRequest("/api/v1/staff/create", {
       body: {
         merchantId: "merchant-1",
         name: "Owner",
@@ -448,14 +448,14 @@ describe("staff JSON routes", () => {
     expect((decoded.staff as Record<string, unknown>)?.role).toBe("owner");
   });
 
-  test("POST /api/staff/delete refuses to deactivate an owner row", async () => {
+  test("POST /api/v1/staff/delete refuses to deactivate an owner row", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
     });
     mockSelectQueue([[{ merchantId: "merchant-1", role: "owner" }]]);
 
-    const response = await makeJsonRequest("/api/staff/delete", {
+    const response = await makeJsonRequest("/api/v1/staff/delete", {
       body: { id: "staff-owner" },
       cookie: "narvik_session=valid-token",
     });
@@ -466,7 +466,7 @@ describe("staff JSON routes", () => {
     );
   });
 
-  test("POST /api/staff/update refuses role changes on owner rows", async () => {
+  test("POST /api/v1/staff/update refuses role changes on owner rows", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -476,7 +476,7 @@ describe("staff JSON routes", () => {
       [{ id: "um-1" }],
     ]);
 
-    const response = await makeJsonRequest("/api/staff/update", {
+    const response = await makeJsonRequest("/api/v1/staff/update", {
       body: { id: "staff-owner", role: "cashier" },
       cookie: "narvik_session=valid-token",
     });
@@ -487,7 +487,7 @@ describe("staff JSON routes", () => {
     );
   });
 
-  test("POST /api/staff/invite generates a code and stores it with expiry", async () => {
+  test("POST /api/v1/staff/invite generates a code and stores it with expiry", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -519,7 +519,7 @@ describe("staff JSON routes", () => {
     });
     mockUpdate.mockReturnValue({ set: updateSet });
 
-    const response = await makeJsonRequest("/api/staff/invite", {
+    const response = await makeJsonRequest("/api/v1/staff/invite", {
       body: { staffId: "staff-1" },
       cookie: "narvik_session=valid-token",
     });

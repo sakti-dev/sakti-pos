@@ -39,7 +39,7 @@ beforeAll(async () => {
   origFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes("/api/ai/authorize")) {
+    if (url.includes("/api/v1/ai/authorize")) {
       return new Response(JSON.stringify(AUTH_OK), {
         status: 200,
         headers: { "Content-Type": "application/json" },

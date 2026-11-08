@@ -71,13 +71,13 @@ function makeJsonRequest(
   return app.handle(request);
 }
 
-describe("POST /api/merchants/create", () => {
+describe("POST /api/v1/merchants/create", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
 
   test("returns 401 when no session", async () => {
-    const response = await makeJsonRequest("/api/merchants/create", {
+    const response = await makeJsonRequest("/api/v1/merchants/create", {
       body: { name: "Test Merchant" },
       method: "POST",
     });
@@ -100,7 +100,7 @@ describe("POST /api/merchants/create", () => {
       })),
     }));
 
-    const response = await makeJsonRequest("/api/merchants/create", {
+    const response = await makeJsonRequest("/api/v1/merchants/create", {
       body: { name: "Test Merchant" },
       cookie: "narvik_session=valid-token",
       method: "POST",
@@ -134,7 +134,7 @@ describe("POST /api/merchants/create", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/merchants/create", {
+    const response = await makeJsonRequest("/api/v1/merchants/create", {
       body: { name: "Test Merchant" },
       cookie: "narvik_session=valid-token",
       method: "POST",
@@ -151,13 +151,13 @@ describe("POST /api/merchants/create", () => {
   });
 });
 
-describe("POST /api/merchants/list", () => {
+describe("POST /api/v1/merchants/list", () => {
   afterEach(() => {
     vi.clearAllMocks();
   });
 
   test("returns 401 when no session", async () => {
-    const response = await makeJsonRequest("/api/merchants/list", {
+    const response = await makeJsonRequest("/api/v1/merchants/list", {
       method: "POST",
     });
 
@@ -185,7 +185,7 @@ describe("POST /api/merchants/list", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/merchants/list", {
+    const response = await makeJsonRequest("/api/v1/merchants/list", {
       cookie: "narvik_session=valid-token",
       method: "POST",
     });

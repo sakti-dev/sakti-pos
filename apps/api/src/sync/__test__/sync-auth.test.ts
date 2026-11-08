@@ -59,7 +59,7 @@ function makeRequest(options: { bearer?: string; cookie?: string } = {}) {
   if (options.cookie) {
     headers.cookie = options.cookie;
   }
-  return new Request("http://localhost/api/sync/v1/status", { headers });
+  return new Request("http://localhost/api/v1/sync/v1/status", { headers });
 }
 
 const tabletDevice = {

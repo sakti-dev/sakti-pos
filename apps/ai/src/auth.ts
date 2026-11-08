@@ -34,7 +34,7 @@ export class AuthError extends Error {
 const BEARER_PREFIX = "Bearer ";
 
 /**
- * Forwards the caller's bearer token to `POST /api/ai/authorize` on the
+ * Forwards the caller's bearer token to `POST /api/v1/ai/authorize` on the
  * API worker with the shared internal secret. The API worker is the only
  * credential authority; this service stores no tokens. No caching in v1 —
  * one Worker-to-Worker call per chat request (design D2).
@@ -65,7 +65,7 @@ export async function authorize(
     // workers.dev subrequests to other workers.dev routes are blocked by
     // Cloudflare); plain fetch against API_URL otherwise (local/dev/test).
     const doFetch: typeof fetch = env.API ? env.API.fetch.bind(env.API) : fetch;
-    response = await doFetch(`${apiUrl}/api/ai/authorize`, {
+    response = await doFetch(`${apiUrl}/api/v1/ai/authorize`, {
       method: "POST",
       headers: {
         Authorization: bearer,

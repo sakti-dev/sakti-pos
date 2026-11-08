@@ -77,7 +77,7 @@ describe("registers JSON routes", () => {
     vi.clearAllMocks();
   });
 
-  test("POST /api/registers/create creates register", async () => {
+  test("POST /api/v1/registers/create creates register", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -108,7 +108,7 @@ describe("registers JSON routes", () => {
       }),
     }));
 
-    const response = await makeJsonRequest("/api/registers/create", {
+    const response = await makeJsonRequest("/api/v1/registers/create", {
       body: { name: "Register 1", outletId: "outlet-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -120,7 +120,7 @@ describe("registers JSON routes", () => {
     );
   });
 
-  test("POST /api/registers/list returns outlet registers", async () => {
+  test("POST /api/v1/registers/list returns outlet registers", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -158,7 +158,7 @@ describe("registers JSON routes", () => {
         }),
       }));
 
-    const response = await makeJsonRequest("/api/registers/list", {
+    const response = await makeJsonRequest("/api/v1/registers/list", {
       body: { outletId: "outlet-1" },
       cookie: "narvik_session=valid-token",
     });
@@ -171,7 +171,7 @@ describe("registers JSON routes", () => {
     );
   });
 
-  test("POST /api/registers/delete deactivates register", async () => {
+  test("POST /api/v1/registers/delete deactivates register", async () => {
     mockValidateSession.mockResolvedValue({
       id: "session-1",
       userId: "user-1",
@@ -206,7 +206,7 @@ describe("registers JSON routes", () => {
       }),
     });
 
-    const response = await makeJsonRequest("/api/registers/delete", {
+    const response = await makeJsonRequest("/api/v1/registers/delete", {
       body: { id: "reg-1" },
       cookie: "narvik_session=valid-token",
     });

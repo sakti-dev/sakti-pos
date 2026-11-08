@@ -93,7 +93,7 @@ function makeRequest(
   if (options.internalKey !== undefined) {
     headers["x-internal-key"] = options.internalKey;
   }
-  return new Request("http://localhost/api/ai/authorize", {
+  return new Request("http://localhost/api/v1/ai/authorize", {
     body: JSON.stringify(options.body ?? {}),
     headers,
     method: "POST",
@@ -123,7 +123,7 @@ async function call(options?: Parameters<typeof makeRequest>[0]) {
   };
 }
 
-describe("POST /api/ai/authorize", () => {
+describe("POST /api/v1/ai/authorize", () => {
   afterEach(() => {
     vi.clearAllMocks();
     selectQueue.length = 0;

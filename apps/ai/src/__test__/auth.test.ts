@@ -61,7 +61,7 @@ describe("authorize handshake", () => {
       principalId: "s-1",
     });
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.example.com/api/ai/authorize");
+    expect(url).toBe("https://api.example.com/api/v1/ai/authorize");
     const sentHeaders = new Headers(init.headers as HeadersInit);
     expect(sentHeaders.get("authorization")).toBe("Bearer sakti_dev_x");
     expect(sentHeaders.get("x-internal-key")).toBe("secret-1");

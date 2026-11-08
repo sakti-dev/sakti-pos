@@ -195,7 +195,7 @@ log(`ai worker live at ${aiUrl}`);
 // ── 8. Smoke check (reachable + auth gates wired) ───────────────────
 log("smoke check");
 // Wrong internal key -> the api gate answers 401 before any DB work.
-const apiSmoke = await fetch(`${apiUrl}/api/ai/authorize`, {
+const apiSmoke = await fetch(`${apiUrl}/api/v1/ai/authorize`, {
   method: "POST",
   headers: {
     "x-internal-key": "wrong",
@@ -209,7 +209,7 @@ const apiSmoke = await fetch(`${apiUrl}/api/ai/authorize`, {
 const aiSmoke = await fetch(`${aiUrl}/v1/me`, {
   headers: { authorization: "Bearer probe" },
 });
-log(`api /api/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`);
+log(`api /api/v1/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`);
 log(`ai /v1/me (bogus bearer) -> ${aiSmoke.status} (expect 401)`);
 if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
   die("smoke check failed — unexpected status from the auth gates");
