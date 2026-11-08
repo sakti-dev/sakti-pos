@@ -3,16 +3,31 @@ import { For } from "solid-js";
 
 const sections = [
   {
+    heading: "Tentang kebijakan ini",
+    paragraphs: [
+      "Kebijakan ini disusun mengikuti Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Dalam kebijakan ini, kami adalah pengendali data pribadi untuk layanan yang berjalan di umkm-smart.hieka.id dan aplikasi UMKM Smart.",
+      "Singkatnya: data hanya dipakai untuk menjalankan layanan kasir dan manajemen tokomu.",
+    ],
+  },
+  {
     heading: "Data yang kami kumpulkan",
     paragraphs: [
-      "UMKM Smart adalah aplikasi kasir dan manajemen toko. Untuk menggunakannya, kamu masuk menggunakan akun Google. Dari proses itu kami menerima nama, alamat email, dan foto profil akunmu.",
-      "Saat kamu menjalankan toko di UMKM Smart, kami menyimpan data yang kamu masukkan sendiri: data produk dan bahan, transaksi penjualan, stok, resep, dan laporan yang dihasilkan darinya. Kami tidak mengumpulkan data lain dari perangkatmu di luar yang diperlukan aplikasi berjalan.",
+      "Data akun. Untuk masuk, kamu menggunakan akun Google. Dari proses itu kami menerima nama, alamat email, dan foto profil akunmu.",
+      "Data toko. Saat kamu menjalankan toko, kami menyimpan data yang kamu masukkan sendiri: produk dan bahan, transaksi penjualan, stok, resep, laporan, serta data pembeli yang kamu pilih untuk catat (misalnya nama atau nomor telepon untuk pesanan antar).",
+      "Data teknis. Setiap permintaan ke server kami tercatat dalam log: waktu, alamat IP, jenis perangkat dan browser, serta status permintaan, untuk keamanan dan diagnosis gangguan.",
+      "Izin perangkat. Aplikasi meminta izin kamera untuk memindai QRIS dan barcode produk, serta izin penyimpanan untuk fitur yang membutuhkannya. Kamu dapat menolak izin ini, dengan konsekuensi fitur terkait tidak berfungsi.",
+    ],
+  },
+  {
+    heading: "Dasar pemrosesan data",
+    paragraphs: [
+      "Sesuai UU PDP, kami memproses data pribadimu dengan dasar: pelaksanaan kewajiban kontrak (menjalankan layanan yang kamu pakai), kepentingan sah (keamanan, pencegahan penyalahgunaan, perbaikan gangguan), persetujuan (untuk pemrosesan di luar kebutuhan inti, dan dapat ditarik kapan pun), dan pemenuhan kewajiban hukum.",
     ],
   },
   {
     heading: "Cara kami menggunakan data",
     paragraphs: [
-      "Data akun dipakai untuk mengenali toko dan akunmu saat masuk. Data toko dipakai untuk menjalankan fitur yang kamu gunakan: kasir, stok, laporan, dan asisten AI yang menjawab pertanyaan dari database tokomu sendiri.",
+      "Data akun dipakai untuk mengenali toko dan akunmu saat masuk. Data toko dipakai untuk menjalankan fitur yang kamu gunakan: kasir, stok, laporan, dan asisten AI yang menjawab pertanyaan dari database tokomu sendiri. Data teknis dipakai untuk keamanan dan diagnosis gangguan.",
       "Kami tidak menjual data kamu, tidak memakainya untuk iklan, dan tidak menggunakannya untuk melatih model apa pun.",
     ],
   },
@@ -30,15 +45,34 @@ const sections = [
     ],
   },
   {
+    heading: "Cookie",
+    paragraphs: [
+      "Situs ini hanya menggunakan penyimpanan fungsional yang diperlukan agar layanan bekerja. Tidak ada cookie iklan atau pelacakan.",
+    ],
+  },
+  {
     heading: "Retensi dan penghapusan",
     paragraphs: [
-      "Data toko disimpan selama akunmu aktif. Kamu dapat menghapus data lewat fitur yang tersedia di aplikasi, mencabut akses UMKM Smart dari halaman keamanan akun Google-mu, atau meminta penghapusan penuh lewat email. Kami mengeksekusi permintaan penghapusan dalam waktu paling lama 30 hari.",
+      "Data toko disimpan selama akunmu aktif. Kamu dapat menghapus data lewat fitur yang tersedia di aplikasi, mencabut akses UMKM Smart dari halaman keamanan akun Google-mu, atau meminta penghapusan penuh lewat email. Kami mengeksekusi permintaan penghapusan dalam waktu paling lama 30 hari; salinan cadangan dihapus secara berkala setelahnya.",
+    ],
+  },
+  {
+    heading: "Hak kamu sebagai subjek data",
+    paragraphs: [
+      "Sesuai UU PDP, kamu berhak: mengakses dan mendapatkan salinan data pribadimu, meminta koreksi data yang tidak lengkap atau tidak akurat, meminta penghapusan, membatasi pemrosesan tertentu, menerima data dalam format yang umum dipakai (portabilitas), menolak pemrosesan tertentu, dan menarik persetujuan tanpa memengaruhi sahnya pemrosesan sebelumnya.",
+      "Untuk menggunakan hak-hak ini, kirim permintaan ke email kontak di bawah. Kami merespons paling lama 30 hari dan dapat meminta verifikasi identitas untuk melindungi datamu.",
+    ],
+  },
+  {
+    heading: "Anak di bawah umur",
+    paragraphs: [
+      "Layanan ini tidak ditujukan untuk anak di bawah 18 tahun. Kami tidak dengan sengaja mengumpulkan data anak di bawah umur; bila hal itu terjadi, hubungi kami untuk penghapusan.",
     ],
   },
   {
     heading: "Perubahan kebijakan",
     paragraphs: [
-      "Jika kebijakan ini berubah, kami memperbarui halaman ini beserta tanggal di bawah, dan memberi tahu perubahan yang bersifat material lewat aplikasi atau email.",
+      "Jika kebijakan ini berubah, kami memperbarui halaman ini beserta tanggal di bawah. Perubahan yang bersifat material diberitahukan paling lambat 14 hari sebelum berlaku, lewat aplikasi atau email.",
     ],
   },
 ];

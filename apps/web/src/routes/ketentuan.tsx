@@ -3,10 +3,16 @@ import { For } from "solid-js";
 
 const sections = [
   {
+    heading: "Penerimaan",
+    paragraphs: [
+      "Dengan membuat toko atau menggunakan UMKM Smart, kamu menyetujui ketentuan ini dan Kebijakan Privasi kami. Kamu menyatakan berusia minimal 18 tahun atau memiliki kapasitas hukum untuk mengikatkan diri pada perjanjian ini.",
+    ],
+  },
+  {
     heading: "Layanan",
     paragraphs: [
       "UMKM Smart menyediakan aplikasi kasir dan manajemen toko yang berjalan di perangkat Android dengan sinkronisasi data melalui server kami, termasuk fitur laporan dan asisten AI yang menjawab pertanyaan dari data toko sendiri.",
-      "Fitur dapat berkembang dari waktu ke waktu. Perubahan yang bersifat material terhadap inti layanan akan kami beritahukan.",
+      "Fitur dapat berkembang dari waktu ke waktu. Perubahan yang bersifat material terhadap inti layanan akan kami beritahukan terlebih dahulu.",
     ],
   },
   {
@@ -17,16 +23,36 @@ const sections = [
     ],
   },
   {
-    heading: "Data toko",
+    heading: "Data toko dan tanggung jawabmu",
     paragraphs: [
       "Data yang kamu masukkan (produk, transaksi, stok, resep, laporan) tetap milikmu. Kami memprosesnya hanya untuk menjalankan layanan dan memberimu akses kembali kapan pun.",
+      "Kamu adalah pengendali data atas data pelanggan yang tercatat melalui kasirmu (nama, nomor telepon untuk pesanan antar, dan sejenisnya). Pastikan penggunaanmu terhadap data itu mematuhi peraturan yang berlaku, termasuk UU PDP.",
+      "Kewajiban pajak, pelaporan usaha, dan kepatuhan transaksi tokomu sepenuhnya tanggung jawabmu; UMKM Smart adalah alat pencatat, bukan penasihat pajak.",
       "Sinkronisasi dan cadangan adalah bagian dari layanan, tetapi bukan jaminan bebas dari kehilangan data. Simpan catatan penting di luar sistem bila bisnismu menuntutnya.",
+    ],
+  },
+  {
+    heading: "Perangkat dan persyaratan sistem",
+    paragraphs: [
+      "Layanan dirancang untuk tablet dan perangkat Android modern dengan koneksi internet yang stabil. Kamera perangkat dipakai untuk memindai QRIS dan barcode produk.",
+    ],
+  },
+  {
+    heading: "Biaya",
+    paragraphs: [
+      "Selama masa pengembangan, UMKM Smart dapat digunakan tanpa biaya. Apabila di kemudian hari ada fitur berbayar, harga dan fiturnya akan diumumkan terlebih dahulu dan tidak dikenakan secara surut.",
     ],
   },
   {
     heading: "Batasan penggunaan",
     paragraphs: [
-      "Kamu dilarang menggunakan UMKM Smart untuk aktivitas melanggar hukum, mencoba mengakses data toko lain, mengganggu infrastruktur layanan, atau menyalin bagian layanan tanpa izin.",
+      "Kamu dilarang menggunakan UMKM Smart untuk aktivitas melanggar hukum, mencoba mengakses data toko lain, mengganggu infrastruktur layanan, menyalin bagian layanan tanpa izin, atau menjual kembali layanan tanpa perjanjian terpisah.",
+    ],
+  },
+  {
+    heading: "Kekayaan intelektual",
+    paragraphs: [
+      "Perangkat lunak, desain, dan merek UMKM Smart tetap milik kami. Data tokomu tetap milikmu, dan ketentuan ini tidak mengubah itu.",
     ],
   },
   {
@@ -38,7 +64,13 @@ const sections = [
   {
     heading: "Pengakhiran",
     paragraphs: [
-      "Kamu dapat berhenti menggunakan UMKM Smart kapan pun. Kami dapat menangguhkan atau mengakhiri akun yang melanggar ketentuan ini. Setelah pengakhiran, data toko akan dihapus sesuai Kebijakan Privasi.",
+      "Kamu dapat berhenti menggunakan UMKM Smart kapan pun. Kami dapat menangguhkan atau mengakhiri akun yang melanggar ketentuan ini, dengan pemberitahuan bila memungkinkan. Setelah pengakhiran, data toko akan dihapus sesuai Kebijakan Privasi.",
+    ],
+  },
+  {
+    heading: "Ganti rugi",
+    paragraphs: [
+      "Kamu setuju membebani kami dari klaim pihak ketiga yang timbul dari pelanggaran ketentuan ini atau pelanggaran hukum yang kamu lakukan dalam pemakaian layanan.",
     ],
   },
   {
@@ -48,8 +80,10 @@ const sections = [
     ],
   },
   {
-    heading: "Hukum yang berlaku",
-    paragraphs: ["Ketentuan ini tunduk pada hukum Republik Indonesia."],
+    heading: "Hukum yang berlaku dan penyelesaian sengketa",
+    paragraphs: [
+      "Ketentuan ini tunduk pada hukum Republik Indonesia. Sengketa diupayakan selesai lewat musyawarah; bila tidak tercapai, diselesaikan melalui pengadilan yang berwenang di Indonesia.",
+    ],
   },
 ];
 
