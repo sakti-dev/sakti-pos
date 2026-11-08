@@ -61,7 +61,11 @@ export async function authorize(
   const apiUrl = trimmedApiUrl;
   let response: Response;
   try {
-    response = await fetch(`${apiUrl}/api/ai/authorize`, {
+    // Worker-to-worker via the service binding when bound (prod —
+    // workers.dev subrequests to other workers.dev routes are blocked by
+    // Cloudflare); plain fetch against API_URL otherwise (local/dev/test).
+    const doFetch: typeof fetch = env.API ? env.API.fetch.bind(env.API) : fetch;
+    response = await doFetch(`${apiUrl}/api/ai/authorize`, {
       method: "POST",
       headers: {
         Authorization: bearer,

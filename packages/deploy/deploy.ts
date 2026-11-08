@@ -18,6 +18,16 @@ const apiDir = join(root, "apps", "api");
 const aiDir = join(root, "apps", "ai");
 
 const log = (msg: string) => console.log(`[deploy] ${msg}`);
+
+/**
+ * `turso db show <name> --url` prints turso:// URLs (CLI-only scheme);
+ * the libsql client needs libsql://. Accept either, always normalize.
+ */
+const TURSO_SCHEME_PATTERN = /^turso:\/\//;
+
+const libsqlUrl = (u: string): string =>
+  u.replace(TURSO_SCHEME_PATTERN, "libsql://");
+
 function die(msg: string): never {
   console.error(`[deploy] FAILED: ${msg}`);
   process.exit(1);
@@ -76,23 +86,40 @@ if (who.code !== 0 || !/logged in|You are logged in|@/.test(who.stdout)) {
 
 // ── 2. Business DB migrations (non-destructive, tracked) ────────────
 log("business DB migrations");
+process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
+  env.BUSINESS_TURSO_DATABASE_URL
+);
 if (run(["bun", "apps/api/scripts/db-migrate.ts"]) !== 0) {
   die("business DB migration failed");
 }
 
 // ── 3. FTS bootstrap on the business DB ─────────────────────────────
 log("FTS bootstrap (FTS_MODE=turso)");
-process.env.BUSINESS_TURSO_DATABASE_URL = env.BUSINESS_TURSO_DATABASE_URL;
+process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
+  env.BUSINESS_TURSO_DATABASE_URL
+);
 process.env.BUSINESS_TURSO_AUTH_TOKEN = env.BUSINESS_TURSO_AUTH_TOKEN;
 process.env.FTS_MODE = "turso";
-if (run(["bun", "apps/ai/scripts/ensure-fts.ts"], { cwd: aiDir }) !== 0) {
+if (
+  run(["bun", join(aiDir, "scripts", "ensure-fts.ts")], { cwd: aiDir }) !== 0
+) {
   die("FTS bootstrap failed");
+}
+
+// ── 3b. AI DB schema (Mastra chat/OM tables — lazy otherwise) ───────
+log("AI DB schema (Mastra)");
+process.env.AI_TURSO_DATABASE_URL = libsqlUrl(env.AI_TURSO_DATABASE_URL);
+process.env.AI_TURSO_AUTH_TOKEN = env.AI_TURSO_AUTH_TOKEN;
+if (
+  run(["bun", join(aiDir, "scripts", "init-ai-db.ts")], { cwd: aiDir }) !== 0
+) {
+  die("AI DB schema init failed");
 }
 
 // ── 4. API worker secrets ───────────────────────────────────────────
 log("api worker secrets");
 const apiSecrets: [string, string][] = [
-  ["BUSINESS_TURSO_DATABASE_URL", env.BUSINESS_TURSO_DATABASE_URL],
+  ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
   ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
   ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
   ["INTERNAL_KEY", env.INTERNAL_KEY],
@@ -124,16 +151,16 @@ if (!apiUrl) {
 }
 log(`api worker live at ${apiUrl}`);
 
-// ── 6. AI worker secrets (API_URL points at the deployed api) ───────
+// ── 6. AI worker secrets (worker-to-worker calls go through the API
+// service binding; API_URL stays a local-only jsonc var)
 log("ai worker secrets");
 const aiSecrets: [string, string][] = [
   ["ZHIPU_API_KEY", env.ZHIPU_API_KEY],
   ["SUBQ_API_KEY", env.SUBQ_API_KEY],
   ["INTERNAL_KEY", env.INTERNAL_KEY],
-  ["API_URL", apiUrl],
-  ["AI_TURSO_DATABASE_URL", env.AI_TURSO_DATABASE_URL],
+  ["AI_TURSO_DATABASE_URL", libsqlUrl(env.AI_TURSO_DATABASE_URL)],
   ["AI_TURSO_AUTH_TOKEN", env.AI_TURSO_AUTH_TOKEN],
-  ["BUSINESS_TURSO_DATABASE_URL", env.BUSINESS_TURSO_DATABASE_URL],
+  ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
   ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
 ];
 for (const [name, value] of aiSecrets) {
@@ -165,10 +192,23 @@ log(`ai worker live at ${aiUrl}`);
 
 // ── 8. Smoke check (reachable + auth gates wired) ───────────────────
 log("smoke check");
-const apiSmoke = await fetch(`${apiUrl}/api/ai/authorize`, { method: "POST" });
-const aiSmoke = await fetch(`${aiUrl}/v1/me`);
-log(`api /api/ai/authorize (no auth) -> ${apiSmoke.status} (expect 401)`);
-log(`ai /v1/me (no auth) -> ${aiSmoke.status} (expect 401)`);
+// Wrong internal key -> the api gate answers 401 before any DB work.
+const apiSmoke = await fetch(`${apiUrl}/api/ai/authorize`, {
+  method: "POST",
+  headers: {
+    "x-internal-key": "wrong",
+    authorization: "Bearer probe",
+    "content-type": "application/json",
+  },
+  body: "{}",
+});
+// Bogus bearer through the ai gate -> 401 propagated from the api
+// (via the service binding) — also proves the api<->ai wiring works.
+const aiSmoke = await fetch(`${aiUrl}/v1/me`, {
+  headers: { authorization: "Bearer probe" },
+});
+log(`api /api/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`);
+log(`ai /v1/me (bogus bearer) -> ${aiSmoke.status} (expect 401)`);
 if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
   die("smoke check failed — unexpected status from the auth gates");
 }

@@ -64,10 +64,17 @@ for (const file of pending) {
     .split("--> statement-breakpoint")
     .map((s) => s.trim())
     .filter(Boolean);
+  let skipped = 0;
   for (const [i, statement] of statements.entries()) {
     try {
       await client.execute(statement);
     } catch (error) {
+      // Idempotent DDL: an object that already exists means the DB was
+      // provisioned before this tracking table existed — skip, don't fail.
+      if (/already exists|duplicate column/i.test(String(error))) {
+        skipped += 1;
+        continue;
+      }
       console.error(
         `[db:api:migrate] FAILED ${file}#${i + 1}: ${statement.slice(0, 80)}...`
       );
@@ -80,7 +87,7 @@ for (const file of pending) {
     args: [file, Date.now()],
   });
   console.log(
-    `[db:api:migrate] applied ${file} (${statements.length} statements)`
+    `[db:api:migrate] applied ${file} (${statements.length} statements, ${skipped} already present)`
   );
 }
 

@@ -5,6 +5,9 @@
  * can read them off the Env binding — never from process.env.
  */
 interface Env {
+	/** Worker-to-worker binding to the api worker (prod). Falls back to a
+	 * plain fetch against API_URL when absent (local/dev/test). */
+	API?: Fetcher;
 	API_URL: string;
 	NODE_ENV: string;
 	/** Shared secret for the apps/api authorize handshake (D2). */

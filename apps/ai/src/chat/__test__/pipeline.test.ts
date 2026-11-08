@@ -8,6 +8,7 @@ const AUTH: AuthContext = {
   outletId: "o-1",
   role: "owner",
   staffId: "s-1",
+   principalId: "s-1",
 };
 
 function fakeSynthesis(
