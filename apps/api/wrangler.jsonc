@@ -3,6 +3,12 @@
   "name": "umkm-smart-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
+  "routes": [
+    {
+      "pattern": "umkm-smart.hieka.id/api/*",
+      "zone_name": "hieka.id"
+    }
+  ],
   "dev": {
     "ip": "0.0.0.0",
     "port": 3001

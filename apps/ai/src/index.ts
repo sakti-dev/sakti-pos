@@ -381,4 +381,9 @@ app.post("/v1/chat", async (c) => {
   });
 });
 
+// Custom-domain mount: the deployed worker is routed at
+// umkm-smart.hieka.id/ai/* — serve the whole app under that prefix as
+// well (workers.dev keeps the unprefixed paths for local/dev).
+app.route("/ai", app);
+
 export default app;

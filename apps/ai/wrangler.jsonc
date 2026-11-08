@@ -3,6 +3,12 @@
   "name": "umkm-smart-ai",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
+  "routes": [
+    {
+      "pattern": "umkm-smart.hieka.id/ai/*",
+      "zone_name": "hieka.id"
+    }
+  ],
   "compatibility_flags": ["nodejs_compat"],
   "dev": {
     "ip": "0.0.0.0",
