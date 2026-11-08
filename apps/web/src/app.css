@@ -1,0 +1,73 @@
+/* Hallmark · v2.0.0 · theme: sakti-pos (apps/pos-app/DESIGN.md, locked) · genre: editorial · job: try (download pending) · hero: Banner (surface: banner gradient) · posture: Restrained */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V, first build in this log; carried the /ai mount and the read-only business token as specifics */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/*
+ * UMKM Smart web tokens (apps/pos-app/DESIGN.md, "Apothecary Greenhouse").
+ * Parchment canvas, one deep canopy green, sparing lime accent.
+ */
+@theme {
+  --color-parchment: #fcfcf7;
+  --color-stone: #eeeee9;
+  --color-canopy: #1c3a13;
+  --color-canopy-hover: #244a18;
+  --color-canopy-active: #142b0e;
+  --color-lime: #d3fa99;
+  --color-moss: #4b5640;
+  --color-fern: #6e7864;
+  --color-line: rgba(28, 58, 19, 0.12);
+  --color-banner-from: #0b5239;
+  --color-banner-to: #063a28;
+
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --shadow-card:
+    0 1px 2px rgba(28, 58, 19, 0.05), 0 8px 24px -10px rgba(28, 58, 19, 0.12);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+  color: var(--color-canopy);
+  caret-color: var(--color-canopy);
+  scrollbar-color: var(--color-fern) var(--color-parchment);
+  background-color: var(--color-parchment);
+}
+
+::selection {
+  color: var(--color-canopy);
+  background-color: var(--color-lime);
+}
+
+a,
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-canopy);
+  outline-offset: 2px;
+}
+
+.prose-id p {
+  max-width: 68ch;
+  line-height: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
