@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+const SYNC_CATEGORY_PATTERN = /^SYNC TEST Category /;
+const SYNC_PRODUCT_PATTERN = /^SYNC TEST Product /;
 
 const mockSelect = vi.fn();
 const mockTransaction = vi.fn();
@@ -48,8 +51,8 @@ describe("simulateProductChange", () => {
 
     expect(result.merchantId).toBe("merchant-1");
     expect(result.outletId).toBe("outlet-1");
-    expect(result.categoryName).toStartWith("SYNC TEST Category ");
-    expect(result.productName).toStartWith("SYNC TEST Product ");
+    expect(result.categoryName).toMatch(SYNC_CATEGORY_PATTERN);
+    expect(result.productName).toMatch(SYNC_PRODUCT_PATTERN);
     expect(insertedRows).toHaveLength(3);
     expect(insertedRows[0]).toEqual(
       expect.objectContaining({

@@ -38,11 +38,11 @@
 
 ## 6. POS client (`apps/pos-app`)
 
-- [ ] 6.1 Add the "Asisten AI" route to `routes.tsx` and `canAccessRoute` allowlists for owner+supervisor only, ensuring the route and its back destination are inside the allowed set (repo rule: gate destinations must be legal); verify with existing router-gate test patterns that kasir gets denied and owner/supervisor pass
-- [ ] 6.2 Build the chat page: message list, streaming renderer, send box, thread continuity within session, retryable error state, and the offline/"butuh internet" state; follow vitest mock discipline (mock the SSE boundary module in every test file for the page, include failing-path tests); verify `bun run test` in `apps/pos-app` passes
-- [ ] 6.3 Implement the localStorage answer cache (`ai:` namespace, last N answers, never a synced table) with offline readback; verify cache round-trip and that Airplane-mode simulation shows cached answers + disabled send
-- [ ] 6.4 Add `[AI:CHAT:CLIENT]` logging via `src/lib/logger.ts` (send/receive/failure, no message content); update `LOG_FILTER` in `logs/capture-adb-logcat.sh` for the new AI path and add the `[AI:CHAT]` family (HANDSHAKE/ROUTER/TOOL/MODEL/CLIENT) to `openspec/APP-LOGGING-DOCS.md` in the same change; verify the documented logcat command matches a dev build's output
-- [ ] 6.5 Ensure non-interference: no assistant import/poll on app start or any sales flow; verify by grepping startup modules for the AI page import and by the existing home-shell tests passing untouched
+- [x] 6.1 Add the "Asisten AI" route to `routes.tsx` and `canAccessRoute` allowlists for owner+supervisor only, ensuring the route and its back destination are inside the allowed set (repo rule: gate destinations must be legal); verify with existing router-gate test patterns that kasir gets denied and owner/supervisor pass
+- [x] 6.2 Build the chat page: message list, streaming renderer, send box, thread continuity within session, retryable error state, and the offline/"butuh internet" state; follow vitest mock discipline (mock the SSE boundary module in every test file for the page, include failing-path tests); verify `bun run test` in `apps/pos-app` passes
+- [x] 6.3 Implement the localStorage answer cache (`ai:` namespace, last N answers, never a synced table) with offline readback; verify cache round-trip and that Airplane-mode simulation shows cached answers + disabled send
+- [x] 6.4 Add `[AI:CHAT:CLIENT]` logging via `src/lib/logger.ts` (send/receive/failure, no message content); update `LOG_FILTER` in `logs/capture-adb-logcat.sh` for the new AI path and add the `[AI:CHAT]` family (HANDSHAKE/ROUTER/TOOL/MODEL/CLIENT) to `openspec/APP-LOGGING-DOCS.md` in the same change; verify the documented logcat command matches a dev build's output
+- [x] 6.5 Ensure non-interference: no assistant import/poll on app start or any sales flow; verify by grepping startup modules for the AI page import and by the existing home-shell tests passing untouched
 
 ## 7. Integration & verification
 

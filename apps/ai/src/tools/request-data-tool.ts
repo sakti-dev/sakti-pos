@@ -16,7 +16,7 @@ import { type RequestDataDeps, runRequestData } from "./request-data";
 export function createRequestDataTool(deps: RequestDataDeps) {
   return createTool({
     id: "request-data",
-    description: `Ambil data bisnis toko (penjualan, produk terlaris, stok menipis, kas shift, dompet) dari database.
+    description: `Ambil data bisnis toko (penjualan, produk terlaris, stok menipis, kas shift, dompet, resep masakan tersimpan) dari database.
 
 ATURAN PENULISAN 'request':
 - Tulis dalam Bahasa Indonesia, satu kalimat, HANYA tentang satu kebutuhan data.
@@ -36,10 +36,11 @@ Contoh request yang BURUK:
 - "gimana menurutmu penjualan produk ayam bawang putih?" (ada opini)
 - "penjualan produk itu" (kata ganti, tidak spesifik)
 
-BEDAKAN dua kebutuhan berbeda:
-- Angka penjualan SATU produk tertentu → "penjualan produk <nama produk>"
-- Peringkat produk terlaris → "daftar produk terlaris <periode>"
-Jangan tukar-dua: kalau user menyebut nama produk spesifik, itu bukan pertanyaan peringkat.`,
+BEDAKAN tiga kebutuhan berbeda:
+- Angka penjualan SATU produk tertentu → "penjualan produk <nama produk>" (isi filter dengan nama produknya)
+- Peringkat produk terlaris → "daftar produk terlaris <periode>" (tanpa filter)
+- Resep masakan yang TERSIMPAN (bahan resep, isi resep, batch plan) → "resep <nama resep> berisi bahan apa saja" (isi filter dengan nama resepnya). Resep = data yang disimpan user di kalkulator resep, BUKAN pertanyaan penjualan.
+Jangan tukar-dua: nama produk spesifik bukan pertanyaan peringkat; resep tersimpan bukan angka penjualan.`,
     inputSchema: z.object({
       request: z
         .string()
@@ -56,27 +57,25 @@ Jangan tukar-dua: kalau user menyebut nama produk spesifik, itu bukan pertanyaan
         .describe(
           "Tanggal akhir rentang kustom (inklusif), format YYYY-MM-DD."
         ),
-      productName: z
+      filter: z
         .string()
         .optional()
         .describe(
-          "Nama produk persis seperti di percakapan — WAJIB jika request menanyakan penjualan satu produk tertentu."
+          "Kata kunci untuk mempersempit data (mis. nama resep atau nama produk) — WAJIB jika request menanyakan satu resep atau satu produk tertentu. Kosongkan untuk permintaan agregat/peringkat."
         ),
     }),
     execute: async (inputData: {
       request: string;
       from?: string;
       to?: string;
-      productName?: string;
+      filter?: string;
     }) =>
       runRequestData(deps, {
         request: inputData.request,
         ...(inputData.from && inputData.to
           ? { from: inputData.from, to: inputData.to }
           : {}),
-        ...(inputData.productName
-          ? { productName: inputData.productName }
-          : {}),
+        ...(inputData.filter ? { filter: inputData.filter } : {}),
       }),
   });
 }

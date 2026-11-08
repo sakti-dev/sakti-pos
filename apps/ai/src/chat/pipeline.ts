@@ -120,6 +120,7 @@ export async function* runChatPipeline(input: {
   // pipeline bug — surface it as an error event, still fail-open.
   if (input.guard) {
     input.events?.onPhase("guarding");
+    yield { type: "phase", phase: "guarding" };
     let verdict: Awaited<ReturnType<GuardPort["check"]>>;
     try {
       verdict = await input.guard.check(input.question);
@@ -137,6 +138,7 @@ export async function* runChatPipeline(input: {
     }
   }
   input.events?.onPhase("answering");
+  yield { type: "phase", phase: "answering" };
   try {
     for await (const part of input.synthesis.stream(
       input.question,
@@ -147,6 +149,12 @@ export async function* runChatPipeline(input: {
         yield { type: "thinking-delta", text: part.text };
       } else if (part.kind === "tool") {
         input.events?.onTool(part.tool, part.status, part.rows);
+        yield {
+          type: "tool",
+          tool: part.tool,
+          status: part.status,
+          rows: part.rows,
+        };
       } else {
         yield { type: "delta", text: part.text };
       }

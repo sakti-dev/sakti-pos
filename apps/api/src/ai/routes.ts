@@ -71,23 +71,51 @@ export const aiRoutes = new Elysia({ prefix: "/api/ai" }).post(
     // so staff-less devices are rejected (no person to hold a role).
     if (isDeviceToken(bearer)) {
       const device = await getActiveDeviceByToken(bearer);
-      if (!device?.staffId) {
+      if (!device) {
         set.status = 401;
         return { error: "Unauthorized" };
       }
-      const staffRow = await resolveStaffRole(
-        device.merchantId,
-        device.staffId
-      );
-      if (!staffRow) {
+      if (device.staffId) {
+        const staffRow = await resolveStaffRole(
+          device.merchantId,
+          device.staffId
+        );
+        if (!staffRow) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        return {
+          merchantId: device.merchantId,
+          outletId: staffRow.outletId ?? device.outletId ?? null,
+          role: staffRow.role,
+          staffId: device.staffId,
+          principalId: device.staffId,
+        };
+      }
+      // Register-only device (pairing flow never binds staff): the
+      // tablet IS the owner's own machine, so the role resolves from the
+      // merchant's ONE owner membership — the same 1-owner-per-merchant
+      // model the cloud-session path relies on. 0 or >1 memberships are
+      // refused rather than guessed.
+      const memberships = await db
+        .select({
+          merchantId: userMerchants.merchantId,
+          role: userMerchants.role,
+          userId: userMerchants.userId,
+        })
+        .from(userMerchants)
+        .where(eq(userMerchants.merchantId, device.merchantId));
+      const owners = memberships.filter((m) => m.role === "owner");
+      if (owners.length !== 1) {
         set.status = 401;
         return { error: "Unauthorized" };
       }
       return {
         merchantId: device.merchantId,
-        outletId: staffRow.outletId ?? device.outletId ?? null,
-        role: staffRow.role,
-        staffId: device.staffId,
+        outletId: device.outletId ?? null,
+        role: owners[0].role,
+        staffId: null,
+        principalId: owners[0].userId,
       };
     }
 
@@ -120,6 +148,7 @@ export const aiRoutes = new Elysia({ prefix: "/api/ai" }).post(
       outletId: null,
       role: membership.role,
       staffId: null,
+      principalId: session.userId,
     };
   }
 );

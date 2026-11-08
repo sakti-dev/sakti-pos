@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@velomark/core/styles.css";
 @import "./theme.css";
 
 /* biome-ignore-all format: tailwind v4 custom at-rules */

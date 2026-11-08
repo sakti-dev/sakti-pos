@@ -19,6 +19,21 @@ describe("canAccessRoute — all roles, all routes (unlocked)", () => {
   });
 });
 
+describe("canAccessRoute — /assistant (owner + supervisor only)", () => {
+  // The assistant reads business-wide data; kasir is out until a scoped
+  // design exists. The gate's deny-fallback (/transactions/cash-register)
+  // is open to every role, so a kasir bounce can never ping-pong.
+  it("owner and supervisor pass", () => {
+    expect(canAccessRoute("owner", "/assistant")).toBe(true);
+    expect(canAccessRoute("manager", "/assistant")).toBe(true);
+  });
+
+  it("kasir is denied — exact path and any subpath", () => {
+    expect(canAccessRoute("cashier", "/assistant")).toBe(false);
+    expect(canAccessRoute("cashier", "/assistant/other")).toBe(false);
+  });
+});
+
 describe("ROLE_PERMISSIONS", () => {
   it("kasir cancel needs approval; supervisor/owner are direct", () => {
     expect(ROLE_PERMISSIONS.cancelOrder("cashier")).toBe("needs-approval");

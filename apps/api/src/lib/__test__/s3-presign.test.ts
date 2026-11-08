@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, test } from "vitest";
 import { presignS3Url } from "../s3-presign";
 
 const HEX_SIGNATURE_REGEX = /^[0-9a-f]{64}$/;

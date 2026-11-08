@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, test, vi } from "vitest";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import type { ClassifierPort } from "../loop";
@@ -27,7 +27,8 @@ describe("tool logging (4.7)", () => {
             need_sales_trend: { type: "boolean", probability: 0.05 },
             need_category_sales: { type: "boolean", probability: 0.05 },
             need_expenses: { type: "boolean", probability: 0.05 },
-            need_product_sales: { type: "boolean", probability: 0.05 },
+            need_recipes: { type: "boolean", probability: 0.05 },
+    need_product_sales: { type: "boolean", probability: 0.05 },
             period: TODAY,
             sufficient: T,
             clear_intent: T,

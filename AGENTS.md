@@ -44,7 +44,7 @@ When completing a feature, bug fix, or refactor, include a concise Verification 
 - Manual UI steps: exact screens and actions to exercise the change.
 - Log checks: exact `adb logcat` or `grep` commands for relevant `[DOMAIN:ACTION]` prefixes from `openspec/DOCUMENTED-LOG-PREFIX.md`.
 - State/database checks: SQLite, Turso, or MCP commands when state changes.
-- Automated tests: specific scoped `bun test`, `cargo test`, or other commands for touched behavior.
+- Automated tests: specific scoped `vitest run <path>` (apps/api, apps/ai, apps/pos-app — vitest everywhere since the API/AI runner migration), `cargo test`, or other commands for touched behavior.
 - Edge cases: one or two realistic production failure modes and how to simulate them locally.
 
 Useful command examples:
@@ -53,7 +53,7 @@ Useful command examples:
 PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
 PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -v brief --pid="$PID" | grep --line-buffered -iE '\[(JS|RUST)\] \[(PHOTO|ASSET|SYNC|DB|UI|PRINTER|AUTH|POS|SETTINGS):|AndroidRuntime|libc|fatal|exception|crash|pending_asset_preview|enqueue_asset_processing|product_image_link|resolve_cached_image'
 adb logcat -c && adb logcat -v color "*:E"
-bun test apps/api/src/registers/__test__/routes.test.ts
+vitest run apps/api/src/registers/__test__/routes.test.ts
 cargo test --manifest-path apps/pos-app/src-tauri/Cargo.toml --lib
 ```
 

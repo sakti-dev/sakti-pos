@@ -43,7 +43,20 @@ done
 
 echo "Turso AI db ready on :$TURSO_PORT (schema is managed by Mastra LibSQLStore)."
 
+echo "Ensuring recipes FTS objects on the business DB..."
+# Idempotent bootstrap for the recipes tool's full-text search. Local sqld
+# takes FTS5 (virtual table + triggers); Turso Cloud takes USING fts. The
+# BUSINESS_TURSO_DATABASE_URL server (:8080, api dev) must be up — if it
+# is not, this warns and the tool degrades to LIKE matching until next boot.
+bun run scripts/ensure-fts.ts || true
+
 echo "Starting wrangler..."
+# workerd (NixOS) can't find system CAs on its own — outbound fetch (z.ai,
+# SubQ Snap) fails TLS with "unable to get local issuer certificate" without
+# these. NODE_EXTRA_CA_CERTS is what wrangler/workerd actually reads.
+export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+export SSL_CERT_DIR="${SSL_CERT_DIR:-/etc/ssl/certs}"
+export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-/etc/ssl/certs/ca-certificates.crt}"
 npx wrangler dev > >(tee "$LOG_FILE") 2>&1 &
 WRANGLER_PID=$!
 

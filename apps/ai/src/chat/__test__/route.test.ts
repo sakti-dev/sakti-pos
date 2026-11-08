@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createClient } from "@libsql/client";
 import { setSubqRuntimeApiKey } from "../../decision/subq-adapter";
 import app from "../../index";
@@ -14,6 +14,7 @@ const AUTH_OK = {
   outletId: "o-1",
   role: "owner",
   staffId: "s-1",
+  principalId: "s-1",
 };
 
 let origFetch: typeof fetch;
@@ -79,7 +80,11 @@ afterAll(() => {
   setSubqRuntimeApiKey(undefined);
 });
 
-function request(body: unknown, env: Record<string, string>) {
+function request(
+  body: unknown,
+  env: Record<string, string>,
+  extraHeaders: Record<string, string> = {}
+) {
   return app.request(
     "/v1/chat",
     {
@@ -88,6 +93,7 @@ function request(body: unknown, env: Record<string, string>) {
         Authorization: "Bearer test-token",
         "Content-Type": "application/json",
         Origin: "http://localhost:1420",
+        ...extraHeaders,
       },
       body: JSON.stringify(body),
     },
@@ -144,6 +150,20 @@ describe("POST /v1/chat (SSE)", () => {
     );
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
       "http://localhost:1420"
+    );
+  });
+
+  test("CORS allows the Android webview origin (http://tauri.localhost)", async () => {
+    // On Android the Tauri webview origin is http://tauri.localhost —
+    // NOT tauri://localhost (iOS). This was a real on-device failure:
+    // send from the assistant page died with "Failed to fetch".
+    const res = await request(
+      { threadId: "t-e2e", message: "penjualan hari ini?" },
+      {},
+      { Origin: "http://tauri.localhost" }
+    );
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe(
+      "http://tauri.localhost"
     );
   });
 });

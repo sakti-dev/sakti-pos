@@ -53,6 +53,11 @@ export const ROUTER_QUESTIONS = {
     instructions:
       "Does answering this require recorded business expenses or spending (pengeluaran, kas keluar, biaya)?",
   } as const,
+  need_recipes: {
+    type: "boolean",
+    instructions:
+      "Does answering this require saved cooking recipes or batch plans (what ingredients a recipe needs, what a recipe contains)?",
+  } as const,
   need_product_sales: {
     type: "boolean",
     instructions:

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { LoopState } from "../../tools/loop";
 import { buildAnnotatedPrompt, stateToolPayloads } from "../annotated-prompt";
 import {

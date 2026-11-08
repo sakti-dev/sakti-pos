@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "vitest";
 import { type Client, createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import type { AiDb, ToolContext } from "../context";
@@ -55,6 +55,19 @@ describe("productSales — per-product sales (the known gap)", () => {
     };
     const rows = await productSales(db, CTX, range, "Nasi Goreng");
     expect(rows).toEqual([]);
+  });
+
+  test("filter tokens match in ANY order (reversed word order)", async () => {
+    // User phrasing "bawang ayam" must still match
+    // "Ayam Bawang Putih" — each token must appear, order-free.
+    const range = {
+      from: "2026-10-01T00:00:00.000Z",
+      to: "2026-11-01T00:00:00.000Z",
+    };
+    const rows = await productSales(db, CTX, range, "putih bawang ayam");
+    expect(rows.length).toBe(1);
+    expect(rows[0].productName).toBe("Ayam Bawang Putih");
+    expect(rows[0].quantitySold).toBe(5);
   });
 
   test("category filter narrows to that category", async () => {

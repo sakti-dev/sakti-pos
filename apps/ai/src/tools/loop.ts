@@ -4,6 +4,7 @@ import { shiftCashHistory, walletBalances } from "./cash";
 import type { AiDb, Period, ToolContext } from "./context";
 import { lowStock } from "./low-stock";
 import { productSales } from "./product-sales";
+import { recipes } from "./recipes";
 import {
   cashExpenses,
   categoryBreakdown,
@@ -42,6 +43,7 @@ export interface LoopState {
   lowStock?: Awaited<ReturnType<typeof lowStock>>;
   period?: PeriodKey;
   productSales?: Awaited<ReturnType<typeof productSales>>;
+  recipes?: Awaited<ReturnType<typeof import("./recipes").recipes>>;
   rounds: number;
   salesSummary?: Awaited<ReturnType<typeof salesSummary>>;
   salesTrend?: SalesTrendResult;
@@ -81,6 +83,7 @@ const TOOL_BY_FLAG = [
   ["need_category_sales", "category_sales"],
   ["need_expenses", "cash_expenses"],
   ["need_product_sales", "product_sales"],
+  ["need_recipes", "recipes"],
 ] as const;
 
 export function periodToRange(key: PeriodKey, now: Date): Period {
@@ -139,7 +142,7 @@ async function executeTool(
   ctx: ToolContext,
   tool: string,
   period: Period,
-  productName?: string
+  filter?: string
 ): Promise<unknown> {
   switch (tool) {
     case "sales_summary":
@@ -162,7 +165,9 @@ async function executeTool(
     case "cash_expenses":
       return cashExpenses(db, ctx, period);
     case "product_sales":
-      return productSales(db, ctx, period, productName);
+      return productSales(db, ctx, period, filter);
+    case "recipes":
+      return recipes(db, ctx, filter);
     default:
       return;
   }
@@ -197,6 +202,9 @@ function assignResult(state: LoopState, tool: string, result: unknown): void {
     case "product_sales":
       state.productSales = result as LoopState["productSales"];
       break;
+    case "recipes":
+      state.recipes = result as LoopState["recipes"];
+      break;
   }
 }
 
@@ -223,8 +231,8 @@ export async function runLoop(
   onToolEvent?: ToolEventSink,
   /** Explicit date range from GLM — overrides snap's period answer. */
   fixedPeriod?: Period,
-  /** Product name from GLM — narrows product_sales to this product. */
-  productName?: string
+  /** Keyword filter from GLM — narrows name-matched tools. */
+  filter?: string
 ): Promise<LoopOutcome> {
   const state: LoopState = { rounds: 0, toolsRun: [] };
   let lastToolsWanted = "";
@@ -268,7 +276,7 @@ export async function runLoop(
     for (const tool of pending) {
       onToolEvent?.(tool, "running");
       const startedAt = Date.now();
-      const result = await executeTool(db, ctx, tool, period, productName);
+      const result = await executeTool(db, ctx, tool, period, filter);
       const rowCount = Array.isArray(result) ? result.length : undefined;
       logToolExecution({
         merchantId: ctx.merchantId,

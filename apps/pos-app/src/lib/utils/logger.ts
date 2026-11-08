@@ -12,6 +12,7 @@ const LOG_VALUE_NEEDS_QUOTES_PATTERN = /[\s"=]/;
 const INTERNAL_CONTEXT_KEYS = new Set(["domain", "module", "prefix", "scope"]);
 
 export type LogDomain =
+  | "AI"
   | "ASSET"
   | "COOKING"
   | "AUTH"

@@ -6,6 +6,7 @@ import {
 } from "@sync-contract/generated/2026-11-07/api-synced-schema";
 import { and, between, eq, inArray, isNull, like, sql, sum } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
+import { tokenizeFilter } from "./recipes";
 import { scopedOutletIds } from "./scope";
 
 export interface ProductSaleRow {
@@ -62,8 +63,10 @@ export async function productSales(
     conditions.push(inArray(orderItems.productId, ids));
   }
 
-  if (productName) {
-    conditions.push(like(orderItems.productName, `%${productName}%`));
+  // Token-AND name matching: every whitespace token must appear in the
+  // product name, order-free — "goreng ayam" matches "Ayam Bawang Putih".
+  for (const token of tokenizeFilter(productName ?? "")) {
+    conditions.push(like(orderItems.productName, `%${token}%`));
   }
 
   const rows = await db

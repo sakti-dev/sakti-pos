@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, test, vi } from "vitest";
 import type { Experimental_DecisionModelV4 as DecisionModelV4 } from "@ai-sdk/provider";
 import { ROUTER_QUESTIONS } from "../router";
 
@@ -26,6 +26,7 @@ const FULL_ROUND_1 = {
   need_sales_trend: { type: "boolean", probability: 0.05 },
   need_category_sales: { type: "boolean", probability: 0.05 },
   need_expenses: { type: "boolean", probability: 0.05 },
+  need_recipes: { type: "boolean", probability: 0.05 },
   need_product_sales: { type: "boolean", probability: 0.05 },
   period: PERIOD_TODAY,
   sufficient: BOOL_FALSE,

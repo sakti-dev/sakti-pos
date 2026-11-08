@@ -6,6 +6,7 @@ import {
   MoreHorizontalIcon,
   PeopleIcon,
   QrCodeIcon,
+  SparklesIcon,
   TruckIcon,
   UtensilsIcon,
   WalletIcon,
@@ -44,6 +45,7 @@ export const menuGroups: readonly MenuGroup[] = [
         label: "Kalkulator Resep",
       },
       { Icon: WalletIcon, href: "/transactions/dompet", label: "Dompet" },
+      { Icon: SparklesIcon, href: "/assistant", label: "Asisten AI" },
     ],
   },
   {

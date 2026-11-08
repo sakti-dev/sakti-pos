@@ -10,6 +10,7 @@ import { createEffect } from "solid-js";
 import { AuthProvider } from "~/lib/auth/provider";
 import { AppShell } from "./components/layout/app-shell";
 import { Toaster } from "./components/ui/toaster";
+import AssistantPage from "./pages/assistant";
 import JoinPage from "./pages/auth/join";
 import LoginPage from "./pages/auth/login";
 import PinLoginPage from "./pages/auth/pin";
@@ -123,6 +124,7 @@ export default function AppRoutes() {
       <Route component={IngredientFormPage} path="/inventory/ingredient/:id" />
       <Route component={StocktakePage} path="/inventory/stocktake/new" />
       <Route component={GoodsReceiptPage} path="/inventory/goods-receipt/new" />
+      <Route component={AssistantPage} path="/assistant" />
       <Route component={CashRegisterPage} path="/transactions/cash-register" />
       <Route component={DompetPage} path="/transactions/dompet" />
       <Route

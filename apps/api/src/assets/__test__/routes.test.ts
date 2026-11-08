@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 const mockSelect = vi.fn();
 const mockGetSessionFromRequest = vi.fn();

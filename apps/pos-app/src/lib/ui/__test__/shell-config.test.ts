@@ -14,6 +14,13 @@ describe("getZone", () => {
     expect(getZone("/", false)).toBe("shell");
   });
 
+  it("assistant is a full-screen flow route (no dashboard chrome)", () => {
+    // The assistant renders on SubPageShell like riwayat/cash-register; a
+    // missing FLOW_ROUTES entry would wrap it in the dashboard layout.
+    expect(getZone("/assistant", false)).toBe("flow");
+    expect(getZone("/assistant", true)).toBe("flow");
+  });
+
   it("auth routes stay full-screen", () => {
     expect(getZone("/auth/pin", false)).toBe("auth");
   });

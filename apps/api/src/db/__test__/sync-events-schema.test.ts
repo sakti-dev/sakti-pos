@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
 import * as apiSchema from "@sync-contract/api-schema";
 import { getTableColumns } from "drizzle-orm";
+import { describe, expect, test } from "vitest";
 
 describe("api smart sync schema", () => {
   test("does not export syncEvents", () => {

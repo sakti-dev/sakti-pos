@@ -34,6 +34,9 @@ export function createBusinessDb(url: string, authToken?: string): AiDb {
 
 /** Role/handshake context resolved by the API authorize handshake (D2). */
 export interface ToolContext {
+  /** FTS engine flavor of the business DB: "fts5" = local sqld (default),
+   * "turso" = Turso Cloud native USING fts. Wrong value degrades to LIKE. */
+  ftsMode?: "fts5" | "turso";
   merchantId: string;
   /** Outlet scope — present when the staff's device is outlet-bound. */
   outletId?: string;

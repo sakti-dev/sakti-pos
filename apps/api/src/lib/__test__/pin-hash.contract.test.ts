@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { verifyPinHash as appVerifyPinHash } from "../../../../pos-app/src/lib/auth/pin-hash";
 
 const PIN_HASH = /^[0-9a-f]{32}:[0-9a-f]{64}$/;

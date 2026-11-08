@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, test, vi } from "vitest";
 import { boolProbability, choiceKey, logRouterRound } from "../router-log";
 
 describe("router logging", () => {
@@ -20,7 +20,8 @@ describe("router logging", () => {
         need_sales_trend: { type: "boolean", probability: 0.05 },
         need_category_sales: { type: "boolean", probability: 0.05 },
         need_expenses: { type: "boolean", probability: 0.05 },
-        need_product_sales: { type: "boolean", probability: 0.05 },
+        need_recipes: { type: "boolean", probability: 0.05 },
+    need_product_sales: { type: "boolean", probability: 0.05 },
         period: { type: "choice", choice: "today" },
         sufficient: { type: "boolean", probability: 0.003 },
         clear_intent: { type: "boolean", probability: 0.9 },

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../../db", () => {
   const upsertRow = vi.fn();

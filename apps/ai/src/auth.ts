@@ -9,6 +9,12 @@ export interface AuthContext {
   outletId: string | null;
   role: string;
   staffId: string | null;
+  /**
+   * Stable per-user identity (staff id, or the owner's user id for
+   * register-only devices / cloud sessions). The client derives its ONE
+   * thread id from this — owner and manager threads never mix.
+   */
+  principalId: string;
 }
 
 /** Roles allowed to chat (design D3 / spec: role gate, deny-by-default). */
@@ -80,13 +86,18 @@ export async function authorize(
   const payload = (await response.json()) as {
     merchantId?: unknown;
     outletId?: unknown;
+    principalId?: unknown;
     role?: unknown;
     staffId?: unknown;
   };
   if (
     typeof payload.merchantId !== "string" ||
-    typeof payload.role !== "string"
+    typeof payload.role !== "string" ||
+    typeof payload.principalId !== "string"
   ) {
+    // principalId is REQUIRED: the client derives its per-user thread id
+    // from it. Falling back to the merchant would silently share one
+    // thread between owner and manager.
     throw new AuthError(502, "Authorization response malformed");
   }
   // Role gate lives here (the AI worker owns its policy); the authorize
@@ -100,5 +111,6 @@ export async function authorize(
     outletId: typeof payload.outletId === "string" ? payload.outletId : null,
     role: payload.role,
     staffId: typeof payload.staffId === "string" ? payload.staffId : null,
+    principalId: payload.principalId,
   };
 }

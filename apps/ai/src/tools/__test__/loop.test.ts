@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { RouterAnswers } from "../../decision/router-log";
 import type { ClassifierPort, LoopOutcome } from "../loop";
 import { runLoop } from "../loop";
@@ -17,6 +17,7 @@ function answers(overrides: Partial<RouterAnswers>): RouterAnswers {
     need_sales_trend: { type: "boolean", probability: 0.05 },
     need_category_sales: { type: "boolean", probability: 0.05 },
     need_expenses: { type: "boolean", probability: 0.05 },
+    need_recipes: { type: "boolean", probability: 0.05 },
     need_product_sales: { type: "boolean", probability: 0.05 },
     period: TODAY,
     sufficient: T,

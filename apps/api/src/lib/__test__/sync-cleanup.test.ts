@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "bun:test";
+import { describe, expect, test, vi } from "vitest";
 
 const mockDelete = vi.fn();
 
@@ -20,7 +20,9 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 describe("cleanupSyncHistory", () => {
-  test("deletes soft-deleted rows older than the retention window", async () => {
+  test("deletes soft-deleted rows older than the retention window", {
+    timeout: 30_000,
+  }, async () => {
     const where = vi.fn().mockResolvedValue({ rowsAffected: 3 });
     mockDelete.mockReturnValue({ where });
 
@@ -34,7 +36,9 @@ describe("cleanupSyncHistory", () => {
     expect(mockDelete).toHaveBeenCalled();
   });
 
-  test("does not hard-delete orders during sync cleanup", async () => {
+  test("does not hard-delete orders during sync cleanup", {
+    timeout: 30_000,
+  }, async () => {
     const where = vi.fn().mockResolvedValue({ rowsAffected: 0 });
     mockDelete.mockReturnValue({ where });
 

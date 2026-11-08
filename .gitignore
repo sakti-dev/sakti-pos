@@ -74,3 +74,6 @@ references
 apps/api/src/manifest.generated.js
 apps/api/dist-cf/
 apps/api/.wrangler/
+
+# Miniflare local dev state (apps/ai)
+apps/ai/.wrangler/

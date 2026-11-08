@@ -268,6 +268,14 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [UI:ASSET_EVENT_LISTENERS_START_FAILED]` | `lib/app/listeners.ts` |
 | `[JS] [UI:LAYOUT_GUARD]` | `components/layout.tsx` |
 | `[JS] [UI:REQUIRE_AUTH_GUARD]` | `App.tsx` |
+| `[JS] [AI:SEND]` | `lib/ai/client.ts` — chat turn submitted (device → AI worker), includes `threadId`, `questionLength` — never question content |
+| `[JS] [AI:SEND_BLOCKED_OFFLINE]` | `lib/ai/client.ts` — send refused because `navigator.onLine` is false, includes `threadId` |
+| `[JS] [AI:SEND_FAILED]` | `lib/ai/client.ts` — stream/transport threw, includes `threadId`, `error` |
+| `[JS] [AI:CHAT_HTTP_ERROR]` | `lib/ai/sse.ts` — non-OK HTTP from the AI worker, includes `status`, `path` |
+| `[JS] [AI:CHAT_STREAM_DONE]` | `lib/ai/sse.ts` — SSE stream consumed, includes `threadId`, `events` count |
+| `[JS] [AI:ASSISTANT_OPENED]` | `pages/assistant/index.tsx` — assistant page mounted, includes `threadId` |
+| `[JS] [AI:ASSISTANT_SEND]` | `pages/assistant/index.tsx` — send tapped in the UI, includes `threadId` |
+| `[JS] [AI:CACHE_WRITE_FAILED]` | `lib/ai/cache.ts` — localStorage quota write failed (cache is best-effort), includes `error` |
 
 ## API Server Logs
 

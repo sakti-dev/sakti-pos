@@ -1,6 +1,30 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+/**
+ * Result rows for the NEXT select call. One entry per query the route
+ * runs, consumed in order.
+ */
+const selectQueue: unknown[][] = [];
 
 const mockSelect = vi.fn();
+
+/**
+ * Drizzle chain mock (thenable pattern): `.where()` returns an object that
+ * is BOTH awaitable (direct-await queries) AND chainable (`.limit(1)`
+ * queries) — no endWithLimit flags, no runner-specific semantics.
+ */
+mockSelect.mockImplementation(() => {
+  const rows = selectQueue.shift() ?? [];
+  return {
+    from: vi.fn().mockReturnValue({
+      where: vi.fn().mockImplementation(() =>
+        Object.assign(Promise.resolve(rows), {
+          limit: vi.fn().mockResolvedValue(rows),
+        })
+      ),
+    }),
+  };
+});
 
 const mockDb = {
   delete: vi.fn(),
@@ -45,43 +69,15 @@ process.env.INTERNAL_KEY = "test-internal-key";
 
 const { aiRoutes } = await import("../routes");
 
-interface SelectSpec {
-  endWithLimit: boolean;
-  value: unknown;
-}
-
 /**
  * The route issues up to two select chains: the device→staff lookup
  * (`.limit(1)`) and the user_merchants membership list (awaited directly,
- * no limit). Pass `{value, endWithLimit: false}` for the direct-await
- * chain shape; a bare value defaults to the `.limit(1)` shape.
+ * no limit). Each queueSelect call passes the RESULT ROWS for one query
+ * (the thenable mock serves both await and .limit shapes).
  */
-function queueSelect(...specs: (SelectSpec | unknown)[]): void {
-  const queues = specs.map((spec): SelectSpec => {
-    if (
-      spec !== null &&
-      typeof spec === "object" &&
-      "endWithLimit" in spec &&
-      "value" in spec
-    ) {
-      return spec as SelectSpec;
-    }
-    return { value: spec, endWithLimit: true };
-  });
-  mockSelect.mockImplementation(() => {
-    const entry: SelectSpec = queues.shift() ?? {
-      endWithLimit: true,
-      value: [],
-    };
-    const endValue = Array.isArray(entry.value) ? entry.value : [entry.value];
-    const limit = vi.fn().mockResolvedValue(endValue);
-    const whereResult = entry.endWithLimit ? { limit } : limit();
-    return {
-      from: vi.fn().mockReturnValue({
-        where: vi.fn().mockReturnValue(whereResult),
-      }),
-    };
-  });
+
+function queueSelect(rows: unknown[]): void {
+  selectQueue.push(rows);
 }
 
 function makeRequest(
@@ -130,6 +126,7 @@ async function call(options?: Parameters<typeof makeRequest>[0]) {
 describe("POST /api/ai/authorize", () => {
   afterEach(() => {
     vi.clearAllMocks();
+    selectQueue.length = 0;
   });
 
   test("401 without the internal key header", async () => {
@@ -169,6 +166,7 @@ describe("POST /api/ai/authorize", () => {
       outletId: "o-staff",
       role: "owner",
       staffId: "s-1",
+      principalId: "s-1",
     });
   });
 
@@ -186,14 +184,55 @@ describe("POST /api/ai/authorize", () => {
     expect(body.role).toBe("supervisor");
   });
 
-  test("revoked or register-only device (no staff binding) is 401", async () => {
+  test("register-only device (no staff binding) resolves the merchant's single owner", async () => {
+    // Owner's own register tablet: pairing never binds staff, so the
+    // authorize resolves the role from the merchant's ONE owner membership
+    // (same 1-owner-per-merchant model as the cloud-session path).
     mockGetActiveDeviceByToken.mockResolvedValue(deviceRow({ staffId: null }));
+    queueSelect([{ merchantId: "m-1", role: "owner", userId: "u-owner-1" }]);
+    const res = await call({
+      bearer: "sakti_dev_abc",
+      internalKey: "test-internal-key",
+    });
+    expect(res.status).toBe(200);
+    const body = res.body as {
+      merchantId: string;
+      role: string;
+      outletId: string | null;
+      staffId: string | null;
+    };
+    expect(body.merchantId).toBe("m-1");
+    expect(body.role).toBe("owner");
+    expect(body.outletId).toBe("o-1");
+    expect(body.staffId).toBeNull();
+    // Register device: principal is the resolved owner's user id.
+    expect(body.principalId).toBe("u-owner-1");
+  });
+
+  test("register device with no owner membership is 401", async () => {
+    mockGetActiveDeviceByToken.mockResolvedValue(deviceRow({ staffId: null }));
+    queueSelect([]);
+    const out = await call({
+      bearer: "sakti_dev_abc",
+      internalKey: "test-internal-key",
+    });
+    expect(out.status).toBe(401);
+  });
+
+  test("register device with ambiguous memberships is 401, not guessed", async () => {
+    mockGetActiveDeviceByToken.mockResolvedValue(deviceRow({ staffId: null }));
+    queueSelect([
+      { merchantId: "m-1", role: "owner" },
+      { merchantId: "m-1", role: "owner" },
+    ]);
     const { status } = await call({
       bearer: "sakti_dev_abc",
       internalKey: "test-internal-key",
     });
     expect(status).toBe(401);
+  });
 
+  test("revoked device is 401", async () => {
     mockGetActiveDeviceByToken.mockResolvedValue(null);
     const second = await call({
       bearer: "sakti_dev_abc",
@@ -215,10 +254,7 @@ describe("POST /api/ai/authorize", () => {
 
   test("cloud session resolves role from a single membership", async () => {
     mockValidateSession.mockResolvedValue({ userId: "u-1" });
-    queueSelect({
-      value: [{ merchantId: "m-9", role: "owner" }],
-      endWithLimit: false,
-    });
+    queueSelect([{ merchantId: "m-9", role: "owner" }]);
 
     const { status, body } = await call({
       bearer: "narvik-session-token",
@@ -232,12 +268,13 @@ describe("POST /api/ai/authorize", () => {
       outletId: null,
       role: "owner",
       staffId: null,
+      principalId: "u-1",
     });
   });
 
   test("cloud session with zero memberships is 401", async () => {
     mockValidateSession.mockResolvedValue({ userId: "u-1" });
-    queueSelect({ value: [], endWithLimit: false });
+    queueSelect([]);
 
     const { status } = await call({
       bearer: "narvik-session-token",
@@ -248,13 +285,10 @@ describe("POST /api/ai/authorize", () => {
 
   test("cloud session with ambiguous memberships is 401, not guessed", async () => {
     mockValidateSession.mockResolvedValue({ userId: "u-1" });
-    queueSelect({
-      value: [
-        { merchantId: "m-9", role: "owner" },
-        { merchantId: "m-10", role: "manager" },
-      ],
-      endWithLimit: false,
-    });
+    queueSelect([
+      { merchantId: "m-9", role: "owner" },
+      { merchantId: "m-10", role: "manager" },
+    ]);
 
     const { status } = await call({
       bearer: "narvik-session-token",

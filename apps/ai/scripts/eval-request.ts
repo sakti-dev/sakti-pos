@@ -83,6 +83,13 @@ const CASES: RequestCase[] = [
     question: "isi dompet sekarang ada berapa?",
     expectFlags: ["need_wallets"],
   },
+  {
+    id: "rq-recipes",
+    history: [],
+    question: "resep ayam bawang putih itu isinya bahan apa aja?",
+    // Saved batch-plan data, NOT sales numbers — the recipes tool.
+    expectFlags: ["need_recipes"],
+  },
 ];
 
 const TOOL_FLAGS = [
@@ -91,6 +98,7 @@ const TOOL_FLAGS = [
   "need_low_stock",
   "need_shift_cash",
   "need_wallets",
+  "need_recipes",
 ] as const;
 
 async function main(): Promise<void> {

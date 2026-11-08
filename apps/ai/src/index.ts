@@ -35,6 +35,8 @@ import { createBusinessDb } from "./tools/context";
 
 interface Bindings {
   AI_TURSO_AUTH_TOKEN?: string;
+  /** "fts5" (local sqld, default) | "turso" (Turso Cloud native FTS). */
+  FTS_MODE?: string;
   AI_TURSO_DATABASE_URL: string;
   API_URL: string;
   BUSINESS_TURSO_AUTH_TOKEN?: string;
@@ -65,6 +67,8 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:1420",
   "http://127.0.0.1:1420",
+  // Android Tauri webview origin (iOS keeps tauri://localhost).
+  "http://tauri.localhost",
   "tauri://localhost",
 ]);
 
@@ -170,6 +174,23 @@ function synthesisPort(
   };
 }
 
+app.get("/v1/me", async (c) => {
+  let auth: AuthContext;
+  try {
+    auth = await authorizeMiddleware(c.req.raw, c.env);
+  } catch (error) {
+    const status = error instanceof AuthError ? error.status : 500;
+    return c.json({ error: "unauthorized" }, status as 401 | 403 | 500);
+  }
+  // The client derives its ONE per-user thread id from principalId —
+  // owner and manager threads never mix, and the id survives reinstalls.
+  return c.json({
+    principalId: auth.principalId,
+    role: auth.role,
+    merchantId: auth.merchantId,
+  });
+});
+
 app.post("/v1/chat", async (c) => {
   let auth: AuthContext;
   try {
@@ -214,6 +235,7 @@ app.post("/v1/chat", async (c) => {
   const requestDataDeps: RequestDataDeps = {
     db,
     ctx: {
+      ftsMode: c.env.FTS_MODE === "turso" ? "turso" : "fts5",
       merchantId: auth.merchantId,
       outletId: auth.outletId ?? undefined,
       role: auth.role,

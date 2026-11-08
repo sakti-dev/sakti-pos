@@ -1,5 +1,5 @@
-import { describe, expect, test, vi } from "bun:test";
 import contract from "@sync-contract/generated/2026-11-07/sync-contract.json";
+import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../../db", () => ({ db: {} }));
 vi.mock("cloudflare:workers", () => ({ env: {} }));

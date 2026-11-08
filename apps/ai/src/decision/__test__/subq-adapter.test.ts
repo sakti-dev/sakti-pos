@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createSubqSnap,
   SUBQ_SNAP_MODEL_ID,

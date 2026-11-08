@@ -1,11 +1,11 @@
 import type { StaffRole } from "~/lib/auth/pin";
 
 /**
- * Route access: currently every authenticated role may reach every screen.
- * Per-role restrictions are deferred — when they return, encode them here
- * (the router gate in lib/auth/provider.tsx is the only consumer) and keep
- * the deny-fallback target inside EVERY role's allowlist or the gate
- * ping-pongs (a kasir once got trapped on Mulai Jualan exactly this way).
+ * Route access: every authenticated role may reach every screen EXCEPT the
+ * routes gated below (currently /assistant, owner+supervisor only). When
+ * more gates return, keep the deny-fallback target inside EVERY role's
+ * allowlist or the gate ping-pongs (a kasir once got trapped on Mulai
+ * Jualan exactly this way).
  */
 export const ROLE_LABELS: Record<StaffRole, string> = {
   cashier: "Kasir",
@@ -13,7 +13,14 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
   owner: "Owner",
 };
 
-export function canAccessRoute(_role: StaffRole, _pathname: string): boolean {
+export function canAccessRoute(role: StaffRole, pathname: string): boolean {
+  // Per-role restrictions return one route at a time as they ship. The
+  // assistant reads business-wide data, so kasir stays out until a scoped
+  // design exists. The deny-fallback (/transactions/cash-register) remains
+  // open to every role — a denied route must never trap the gate.
+  if (pathname === "/assistant" || pathname.startsWith("/assistant/")) {
+    return role === "owner" || role === "manager";
+  }
   return true;
 }
 

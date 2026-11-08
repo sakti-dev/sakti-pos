@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { AuthContext } from "../../auth";
 import type { ChatEvent, SynthesisPort } from "../pipeline";
 import { runChatPipeline } from "../pipeline";
@@ -62,8 +62,17 @@ describe("runChatPipeline (GLM-driven, D3 v2)", () => {
       })
     );
     expect(phases).toEqual(["guarding"]);
-    expect(events.map((e) => e.type)).toEqual(["delta", "done"]);
+    // Guard refusal streams its phase event + canned delta + done.
+    expect(events.map((e) => e.type)).toEqual([
+      "phase",
+      "delta",
+      "done",
+    ]);
     expect(events[0]).toEqual({
+      type: "phase",
+      phase: "guarding",
+    });
+    expect(events[1]).toEqual({
       type: "delta",
       text: "Maaf, permintaan ini tidak bisa diproses.",
     });
@@ -92,6 +101,11 @@ describe("runChatPipeline (GLM-driven, D3 v2)", () => {
     );
     expect(phases).toEqual(["guarding", "answering"]);
     expect(phases).not.toContain("routing");
+    // Phase events now stream on the wire too.
+    expect(events.filter((e) => e.type === "phase").map((e) => e.phase)).toEqual([
+      "guarding",
+      "answering",
+    ]);
     expect(events[events.length - 1]?.type).toBe("done");
   });
 
@@ -140,9 +154,13 @@ describe("runChatPipeline (GLM-driven, D3 v2)", () => {
       { tool: "request_data", status: "running" },
       { tool: "request_data", status: "done" },
     ]);
-    const wireTypes = events.map((e) => e.type);
-    expect(wireTypes).not.toContain("tool");
-    expect(wireTypes).toContain("delta");
+    // Tool events stream on the wire (collapsed rows in the UI).
+    const wireTools = events.filter((e) => e.type === "tool");
+    expect(wireTools.map((e) => (e as { tool: string }).tool)).toEqual([
+      "request_data",
+      "request_data",
+    ]);
+    expect(events.map((e) => e.type)).toContain("delta");
   });
 
   test("synthesis failure → terminal error, no done", async () => {

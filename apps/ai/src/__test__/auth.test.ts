@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, test, vi } from "bun:test";
+import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
 
 // The handshake unit under test — fetch is mocked at the global boundary.
 const mockFetch = vi.fn();
@@ -46,6 +46,7 @@ describe("authorize handshake", () => {
         outletId: "o-1",
         role: "supervisor",
         staffId: "s-1",
+        principalId: "s-1",
       })
     );
 
@@ -57,6 +58,7 @@ describe("authorize handshake", () => {
       outletId: "o-1",
       role: "supervisor",
       staffId: "s-1",
+      principalId: "s-1",
     });
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.example.com/api/ai/authorize");
@@ -72,6 +74,7 @@ describe("authorize handshake", () => {
         outletId: null,
         role: "owner",
         staffId: null,
+        principalId: "u-1",
       })
     );
 
@@ -137,6 +140,7 @@ describe("role gate", () => {
   function makeAuth(role: string) {
     return {
       merchantId: "m-1",
+      principalId: "u-owner",
       outletId: null,
       role,
       staffId: null,

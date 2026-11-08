@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 const HASH64 = /^[0-9a-f]{64}$/;
 const PIN_HASH = /^[0-9a-f]{32}:[0-9a-f]{64}$/;

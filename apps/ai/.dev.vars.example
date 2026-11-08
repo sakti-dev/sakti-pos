@@ -20,3 +20,8 @@ AI_TURSO_DATABASE_URL=http://127.0.0.1:8082
 # Locally: same URL as apps/api uses (http://127.0.0.1:8080); the token
 # must be a READ-ONLY token in production.
 BUSINESS_TURSO_DATABASE_URL=http://127.0.0.1:8080
+
+# FTS dialect of the business DB: "fts5" = local sqld (turso dev) — default,
+# can be omitted. "turso" = Turso Cloud native USING fts — set in wrangler
+# vars for the deployed worker, NOT in this local file.
+FTS_MODE=fts5

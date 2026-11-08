@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { createClient } from "@libsql/client";
 import { type ChatEnv, createChatMemory } from "../store";
 
@@ -36,7 +36,7 @@ describe("chat store (5.1)", () => {
     expect(memory).toBeDefined();
   });
 
-  test("live roundtrip against local turso dev when available", async () => {
+  test("live roundtrip against local turso dev when available", { timeout: 30_000 }, async () => {
     const client = createClient({ url: env.AI_TURSO_DATABASE_URL });
     let live = false;
     try {

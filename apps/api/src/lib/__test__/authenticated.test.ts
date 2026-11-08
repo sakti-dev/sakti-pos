@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
 import { Elysia } from "elysia";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 const mockValidateSession = vi.fn();
 

@@ -40,9 +40,9 @@ export interface RequestDataInput {
   /** Explicit range start (ISO date) — GLM supplies this for custom
    * ranges ("tanggal 1–15 Oktober"); overrides snap's period. */
   from?: string;
-  /** Product name when the request is product-specific — narrows the
-   * product_sales tool to this product. */
-  productName?: string;
+  /** Keyword filter — narrows name-matched tools (product_sales,
+   * recipes) to rows whose name contains every token. */
+  filter?: string;
   /** Distilled, self-contained data request in Indonesian. */
   request: string;
   /** Explicit range end (ISO date, inclusive). */
@@ -73,7 +73,7 @@ export async function runRequestData(
     deps.now,
     undefined,
     fixedPeriod,
-    input.productName
+    input.filter
   );
 
   if (outcome.kind === "fallback-low-confidence") {
@@ -134,6 +134,9 @@ export function formatStateAsBlocks(
       p: period,
       data: state.cashExpenses,
     });
+  }
+  if (state.recipes !== undefined) {
+    entries.push({ tool: "recipes", p: "all_time", data: state.recipes });
   }
   if (entries.length === 0) {
     return "Tidak ada data yang tersedia untuk permintaan ini. Katakan terus terang bahwa datanya tidak tersedia — jangan mengarang.";

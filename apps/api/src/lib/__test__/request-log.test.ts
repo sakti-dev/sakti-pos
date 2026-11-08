@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test, vi } from "bun:test";
 import { Elysia } from "elysia";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { requestLog } from "../request-log";
 
 const lines: string[] = [];

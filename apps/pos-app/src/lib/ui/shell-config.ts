@@ -15,6 +15,7 @@ const AUTH_ROUTES: RegExp[] = [/^\/auth\//];
 // ── Flow routes (full-screen, SubPageShell, no sidebar/notch) ──
 
 const FLOW_ROUTES: RegExp[] = [
+  /^\/assistant/,
   /^\/catalog$/,
   /^\/catalog\/(product|variant|category)\//,
   /^\/inventory\/(stocktake|goods-receipt|history|ingredient)(?:\/.*)?$/,
