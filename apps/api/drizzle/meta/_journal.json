@@ -5,29 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1790963051502,
-      "tag": "0000_baseline",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1791054281450,
-      "tag": "0001_ingredient_categories",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1791071880735,
-      "tag": "0002_unusual_spectrum",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1791156803409,
-      "tag": "0003_yummy_red_hulk",
+      "when": 1794115322791,
+      "tag": "0000_yellow_proudstar",
       "breakpoints": true
     }
   ]

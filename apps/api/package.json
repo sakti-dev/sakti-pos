@@ -16,7 +16,8 @@
     "sync:simulate-product": "bun src/scripts/sync-simulate-product.ts",
     "gen:manifest": "node --import ./scripts/cf-workers-shim.mjs scripts/gen-manifest.mjs",
     "build:worker": "node --import ./scripts/cf-workers-shim.mjs scripts/build-worker.mjs",
-    "preview": "wrangler dev -c wrangler.standalone.jsonc"
+    "preview": "wrangler dev -c wrangler.standalone.jsonc",
+    "db:provision": "bun --env-file=.env.prod scripts/db-migrate.ts"
   },
   "dependencies": {
     "@elysia/cors": "2.0.0-beta.1",

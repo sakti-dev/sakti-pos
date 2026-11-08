@@ -200,6 +200,7 @@ describe("POST /api/ai/authorize", () => {
       role: string;
       outletId: string | null;
       staffId: string | null;
+      principalId: string;
     };
     expect(body.merchantId).toBe("m-1");
     expect(body.role).toBe("owner");

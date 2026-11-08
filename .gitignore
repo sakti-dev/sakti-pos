@@ -12,6 +12,8 @@ node_modules
 
 # Wrangler local secrets (apps/ai, apps/api)
 .dev.vars
+.env.prod
+!.env.prod.example
 
 # Testing
 coverage

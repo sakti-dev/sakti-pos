@@ -35,6 +35,25 @@ CREATE TABLE `categories` (
 --> statement-breakpoint
 CREATE INDEX `categories_scope_sync_idx` ON `categories` (`merchant_id`,`sync_updated_at`);--> statement-breakpoint
 CREATE INDEX `categories_merchant_sort_idx` ON `categories` (`merchant_id`,`sort_order`);--> statement-breakpoint
+CREATE TABLE `devices` (
+	`id` text PRIMARY KEY NOT NULL,
+	`merchant_id` text NOT NULL,
+	`outlet_id` text,
+	`register_id` text,
+	`staff_id` text,
+	`token_hash` text NOT NULL,
+	`created_at` text NOT NULL,
+	`last_seen_at` text,
+	`revoked_at` text,
+	FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`outlet_id`) REFERENCES `outlets`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`register_id`) REFERENCES `registers`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`staff_id`) REFERENCES `staff`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `devices_token_hash_unique` ON `devices` (`token_hash`);--> statement-breakpoint
+CREATE INDEX `devices_merchant_idx` ON `devices` (`merchant_id`);--> statement-breakpoint
+CREATE INDEX `devices_staff_idx` ON `devices` (`staff_id`);--> statement-breakpoint
 CREATE TABLE `merchants` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
@@ -81,6 +100,9 @@ CREATE TABLE `orders` (
 	`tax_percentage` integer DEFAULT 0 NOT NULL,
 	`service_charge_percentage` integer DEFAULT 0 NOT NULL,
 	`status` text NOT NULL,
+	`wallet_id` text,
+	`cancelled_by_staff_id` text,
+	`approved_by_staff_id` text,
 	`deleted_at` text,
 	`sync_updated_at` integer NOT NULL,
 	`created_at` text NOT NULL,
@@ -171,8 +193,6 @@ CREATE TABLE `registers` (
 	`outlet_id` text NOT NULL,
 	`name` text NOT NULL,
 	`short_id` text NOT NULL,
-	`pairing_code` text,
-	`pairing_expires_at` text,
 	`is_active` integer DEFAULT true NOT NULL,
 	`last_seen_at` text,
 	`deleted_at` text,
@@ -183,7 +203,6 @@ CREATE TABLE `registers` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `registers_short_id_unique` ON `registers` (`short_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `registers_pairing_code_unique` ON `registers` (`pairing_code`);--> statement-breakpoint
 CREATE INDEX `registers_scope_sync_idx` ON `registers` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
 CREATE TABLE `staff` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -192,6 +211,8 @@ CREATE TABLE `staff` (
 	`outlet_id` text,
 	`name` text NOT NULL,
 	`pin` text,
+	`staff_invite_code` text,
+	`staff_invite_expires_at` text,
 	`role` text NOT NULL,
 	`is_active` integer DEFAULT true NOT NULL,
 	`deleted_at` text,
@@ -216,14 +237,6 @@ CREATE TABLE `sync_batch_requests` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `sync_batch_requests_client_idemp_idx` ON `sync_batch_requests` (`client_id`,`idempotency_key`);--> statement-breakpoint
-CREATE TABLE `temp_oauth_codes` (
-	`id` text PRIMARY KEY NOT NULL,
-	`user_id` text NOT NULL,
-	`payload` text NOT NULL,
-	`created_at` integer NOT NULL,
-	`expires_at` integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE `user_merchants` (
 	`id` text PRIMARY KEY NOT NULL,
 	`user_id` text NOT NULL,
@@ -279,6 +292,19 @@ CREATE TABLE `cash_shifts` (
 --> statement-breakpoint
 CREATE INDEX `cash_shifts_scope_sync_idx` ON `cash_shifts` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
 CREATE INDEX `cash_shifts_outlet_status_idx` ON `cash_shifts` (`outlet_id`,`status`);--> statement-breakpoint
+CREATE TABLE `cooking_recipes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`merchant_id` text NOT NULL,
+	`name` text NOT NULL,
+	`payload` text NOT NULL,
+	`deleted_at` text,
+	`sync_updated_at` integer NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `cooking_recipes_scope_sync_idx` ON `cooking_recipes` (`merchant_id`,`sync_updated_at`);--> statement-breakpoint
 CREATE TABLE `goods_receipt_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`goods_receipt_id` text NOT NULL,
@@ -314,6 +340,21 @@ CREATE TABLE `goods_receipts` (
 --> statement-breakpoint
 CREATE INDEX `goods_receipts_scope_sync_idx` ON `goods_receipts` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
 CREATE INDEX `goods_receipts_outlet_received_idx` ON `goods_receipts` (`outlet_id`,`received_at`);--> statement-breakpoint
+CREATE TABLE `ingredient_categories` (
+	`id` text PRIMARY KEY NOT NULL,
+	`merchant_id` text NOT NULL,
+	`name` text NOT NULL,
+	`sort_order` integer DEFAULT 0 NOT NULL,
+	`deleted_at` text,
+	`sync_updated_at` integer NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`merchant_id`) REFERENCES `merchants`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `ingredient_categories_scope_sync_idx` ON `ingredient_categories` (`merchant_id`,`sync_updated_at`);--> statement-breakpoint
+CREATE INDEX `ingredient_categories_merchant_sort_idx` ON `ingredient_categories` (`merchant_id`,`sort_order`);--> statement-breakpoint
+CREATE UNIQUE INDEX `ingredient_categories_merchant_name_unique` ON `ingredient_categories` (`merchant_id`,`name`);--> statement-breakpoint
 CREATE TABLE `ingredients` (
 	`id` text PRIMARY KEY NOT NULL,
 	`merchant_id` text NOT NULL,
@@ -337,7 +378,7 @@ CREATE TABLE `inventory_stocks` (
 	`target_type` text NOT NULL,
 	`target_id` text NOT NULL,
 	`on_hand_qty` real DEFAULT 0 NOT NULL,
-	`low_stock_threshold` real,
+	`low_stock_threshold` real DEFAULT 0 NOT NULL,
 	`deleted_at` text,
 	`sync_updated_at` integer NOT NULL,
 	`created_at` text NOT NULL,
@@ -489,4 +530,42 @@ CREATE TABLE `stocktakes` (
 );
 --> statement-breakpoint
 CREATE INDEX `stocktakes_scope_sync_idx` ON `stocktakes` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
-CREATE INDEX `stocktakes_outlet_counted_idx` ON `stocktakes` (`outlet_id`,`counted_at`);
+CREATE INDEX `stocktakes_outlet_counted_idx` ON `stocktakes` (`outlet_id`,`counted_at`);--> statement-breakpoint
+CREATE TABLE `wallet_transactions` (
+	`id` text PRIMARY KEY NOT NULL,
+	`outlet_id` text NOT NULL,
+	`wallet_id` text NOT NULL,
+	`type` text NOT NULL,
+	`amount_minor_units` integer NOT NULL,
+	`category` text,
+	`reference_id` text,
+	`notes` text,
+	`created_by_staff_id` text NOT NULL,
+	`deleted_at` text,
+	`sync_updated_at` integer NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`outlet_id`) REFERENCES `outlets`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`wallet_id`) REFERENCES `wallets`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`created_by_staff_id`) REFERENCES `staff`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `wallet_transactions_scope_sync_idx` ON `wallet_transactions` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
+CREATE INDEX `wallet_transactions_wallet_created_idx` ON `wallet_transactions` (`wallet_id`,`created_at`);--> statement-breakpoint
+CREATE TABLE `wallets` (
+	`id` text PRIMARY KEY NOT NULL,
+	`outlet_id` text NOT NULL,
+	`name` text NOT NULL,
+	`type` text NOT NULL,
+	`account_number` text,
+	`is_default` integer DEFAULT false NOT NULL,
+	`current_balance_minor_units` integer DEFAULT 0 NOT NULL,
+	`deleted_at` text,
+	`sync_updated_at` integer NOT NULL,
+	`created_at` text NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`outlet_id`) REFERENCES `outlets`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `wallets_scope_sync_idx` ON `wallets` (`outlet_id`,`sync_updated_at`);--> statement-breakpoint
+CREATE INDEX `wallets_outlet_type_idx` ON `wallets` (`outlet_id`,`type`);
