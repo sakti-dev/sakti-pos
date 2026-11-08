@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "api",
+  "name": "umkm-smart-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
   "dev": {
