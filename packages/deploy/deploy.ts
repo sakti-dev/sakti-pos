@@ -13,6 +13,8 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { env } from "./env";
 
+const buildApk = process.argv.includes("--apk");
+
 const root = join(import.meta.dir, "..", "..");
 const apiDir = join(root, "apps", "api");
 const aiDir = join(root, "apps", "ai");
@@ -216,8 +218,27 @@ if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
 // ── Done ─────────────────────────────────────────────────────────────
 console.log(`\n[deploy] ✅ done.
   api: ${apiUrl}
-  ai:  ${aiUrl}
+  ai:  ${aiUrl}`);
 
-Device (APK) build — set before building:
+if (buildApk) {
+  log("building release APK against the deployed workers...");
+  const apk = spawnSync("bash", ["scripts/build-apk"], {
+    cwd: join(root, "apps", "pos-app"),
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      API_URL: apiUrl,
+      VITE_API_URL: apiUrl,
+      VITE_AI_URL: `${aiUrl}/v1/chat`,
+    },
+  });
+  if (apk.status !== 0) {
+    die("APK build failed");
+  }
+  log("APK ready (sakti-pos-prod-*.apk)");
+} else {
+  console.log(`\nDevice (APK) build — pass --apk or set before building:
+  VITE_API_URL=${apiUrl}
   VITE_AI_URL=${aiUrl}/v1/chat
 `);
+}
