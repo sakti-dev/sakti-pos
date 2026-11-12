@@ -178,4 +178,7 @@ credentials are knobs (`TUNNEL_*`) applied by the script.
 2. Monitoring: live-only sessions, or also persist periodic snapshots for graphs? (default:
    live-only, DB stays lean).
 3. Multi-AP per tenant (multiple routers per slug) — deferred; one router = one tenant for now.
-4. Voucher expiry/renewal UX (re-claim same tx → 409 today) — separate product decision.
+4. RESOLVED (2026-11-13, shipped in umkm-hotspot bb9a2e8): duplicate tx no longer 409s — the
+   signed payload is the entitlement, so the split route returns the SAME derived accounts with
+   `already_claimed: true`; the portal saves claimed vouchers to localStorage ("Voucher saya")
+   with one-tap re-login. Renewal (extending time) stays a POS-side product decision.
