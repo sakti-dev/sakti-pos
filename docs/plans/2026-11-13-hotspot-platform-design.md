@@ -1,6 +1,52 @@
 # 2026-11-13 — Hotspot Platform: monorepo merge, tenant dashboard, onboarding
 
-Status: DESIGN (pending review) — no implementation started.
+Status: DESIGN — §8 (revision) supersedes the portal-hosting parts of §1/§5.
+
+## 8. Revision (2026-11-13): portal UI moves router-hosted (MikroTik hotspot standard)
+
+The guest-facing portal is served BY THE ROUTER from the hotspot `html-directory`
+(MikroTik hotspot standard), not from Cloudflare:
+
+```
+flash/hotspot/
+  login.html     = SPA build (scan → claim → split → credential sheet
+                   + native login form for printed credentials)
+  alogin.html    = post-login handoff: captures $(username)/$(ip) → redirect
+                   ?connected=1&user=$(username)  (device ↔ account binding)
+  status.html    = NATIVE: uptime, bytes-in/out, session-time-left, logout
+  error.html     = $(error) + retry
+  assets/        = SPA bundle (jsqr + form + status views)
+```
+
+Why: everything the guest needs pre-auth is reachable without any walled-garden
+choreography for the UI itself; the native login form works with printed
+credentials even with zero internet; $(username)/$(bytes)/$(session-time-left)
+make the "which account is this device using" feature NATIVE; the onboarding
+script already uploads files (one step for the whole SPA).
+
+What stays cloud: `/api/v1/split` (claim/split — HMAC-verified, atomic claim in
+Turso), dashboard, template picker (generates + re-pushes portal files per
+tenant), monitoring. The walled garden therefore only needs to keep
+`hotspot.hieka.id` reachable pre-auth — ALREADY live-verified (dynamic FWD list
++ static baseline + public DoH allow-list, working today).
+
+New worker requirement: CORS headers on the public endpoints (the router-hosted
+SPA calls `https://hotspot.hieka.id/api/v1/*` cross-origin from
+`http://192.168.*.1`). Security note: the split endpoint's defense is the HMAC
+signature, not CORS — a permissive `Access-Control-Allow-Origin` here is a
+browser-convenience decision, not an exposure.
+
+Build: second build target of the portal SPA — plain static `index.html` entry
+renamed `login.html`, API base URL baked to `https://hotspot.hieka.id`, no
+prerender. Size budget: must fit hEX lite free flash (~3 MB) — keep the
+router-hosted variant lean (jsQR + forms + status views).
+
+Templates: generated per tenant at onboarding (branding baked into the files),
+re-pushed on template change (FTP/API upload — same channel as portal HTML).
+A live-sessions view per account still comes from the worker REST call; the
+native status.html covers the per-device view.
+
+Onboarding script §6 gains one step: upload the built SPA + portal files.
 
 ## Context
 
