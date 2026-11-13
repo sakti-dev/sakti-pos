@@ -48,6 +48,15 @@ native status.html covers the per-device view.
 
 Onboarding script §6 gains one step: upload the built SPA + portal files.
 
+ALL hotspot pages (login/alogin/status/error) share ONE theme: the onboarding
+generator emits a standalone `css/theme.css` built from the same Hallmark design
+tokens as the SPA, and every native page (`status.html`, `alogin.html`,
+`error.html`) is styled with it while splicing RouterOS `$(...)` variables —
+no default RouterOS look anywhere. Cloud-hosted fonts are pre-auth-unreachable;
+native pages use system-font fallback (or self-hosted font files if the brand
+needs them). These generated pages bypass the Solid build entirely (their
+`$(...)` vars must survive any bundler).
+
 ## Context
 
 The hotspot MVP lives in the separate `umkm-hotspot` repo (Worker: split/tenant/portal-serving,
