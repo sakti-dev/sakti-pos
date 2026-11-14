@@ -13,14 +13,14 @@ export default function NotFound() {
   return (
     <main class="px-4 py-12">
       <Title>Not Found - Solid App</Title>
-      <h1 class="my-4 text-4xl font-bold">Page Not Found</h1>
+      <h1 class="my-4 font-bold text-4xl">Page Not Found</h1>
       <p class="my-4">
         Visit{" "}
         <a
-          class="font-semibold text-sky-700 underline decoration-sky-400 decoration-2 underline-offset-4 transition-colors hover:text-sky-900 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600"
+          class="font-semibold text-sky-700 underline decoration-2 decoration-sky-400 underline-offset-4 transition-colors hover:text-sky-900 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-sky-600 focus-visible:outline-offset-4"
           href="https://docs.solidjs.com"
-          target="_blank"
           rel="noreferrer"
+          target="_blank"
         >
           docs.solidjs.com
         </a>{" "}

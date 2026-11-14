@@ -55,41 +55,41 @@
 
 html {
   overflow-x: clip;
-  background: var(--color-paper);
-  color: var(--color-ink-2);
   font-family: var(--font-body);
   line-height: 1.55;
+  color: var(--color-ink-2);
   caret-color: var(--color-focus);
+  background: var(--color-paper);
 }
 
 body {
-  overflow-x: clip;
-  margin: 0;
   min-height: 100dvh;
+  margin: 0;
+  overflow-x: clip;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
   color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
 }
 
 h1,
 h2,
 h3 {
+  min-width: 0;
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  letter-spacing: var(--tracking-display);
-  color: var(--color-ink);
   font-optical-sizing: auto;
   line-height: 1;
+  color: var(--color-ink);
+  letter-spacing: var(--tracking-display);
   overflow-wrap: break-word;
-  min-width: 0;
 }
 
 .label {
   font-family: var(--font-body);
-  font-weight: 500;
   font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--color-muted);
 }
 
@@ -105,32 +105,32 @@ h3 {
 
 /* crop marks on every printed piece */
 .crop {
-  position: relative;
   --l: 8px;
   --o: 12px;
+  position: relative;
 }
 .crop::before {
-  content: "";
   position: absolute;
   inset: calc(-1 * var(--o));
   pointer-events: none;
+  content: "";
   background:
     linear-gradient(var(--color-mark), var(--color-mark)) 0 var(--o) / var(--l)
-      1px no-repeat,
+    1px no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) var(--o) 0 / 1px
-      var(--l) no-repeat,
+    var(--l) no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) 100% var(--o) /
-      var(--l) 1px no-repeat,
+    var(--l) 1px no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) calc(100% - var(--o))
-      0 / 1px var(--l) no-repeat,
+    0 / 1px var(--l) no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) 0
-      calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    calc(100% - var(--o)) / var(--l) 1px no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) var(--o) 100% / 1px
-      var(--l) no-repeat,
+    var(--l) no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) 100%
-      calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    calc(100% - var(--o)) / var(--l) 1px no-repeat,
     linear-gradient(var(--color-mark), var(--color-mark)) calc(100% - var(--o))
-      100% / 1px var(--l) no-repeat;
+    100% / 1px var(--l) no-repeat;
 }
 
 .sheet {
@@ -142,30 +142,30 @@ h3 {
 .btn {
   position: relative;
   display: inline-flex;
+  gap: var(--space-sm);
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
-  border: var(--rule-hair) solid var(--color-ink);
-  border-radius: 2px;
   min-height: 48px;
   padding: 0 var(--space-lg);
   font-family: var(--font-body);
-  font-weight: 500;
   font-size: 1rem;
+  font-weight: 500;
   color: var(--color-ink);
-  background: var(--color-paper-hi);
   cursor: pointer;
+  background: var(--color-paper-hi);
+  border: var(--rule-hair) solid var(--color-ink);
+  border-radius: 2px;
   transition:
     background-color var(--dur-short) var(--ease-out),
     color var(--dur-short) var(--ease-out);
 }
 .btn::after {
-  content: "";
   position: absolute;
   inset: 2px;
+  pointer-events: none;
+  content: "";
   border: var(--rule-hair) solid var(--color-mark);
   border-radius: 1px;
-  pointer-events: none;
   transition: opacity var(--dur-short) var(--ease-out);
 }
 .btn:hover:not(:disabled) {
@@ -175,12 +175,12 @@ h3 {
   background: var(--color-paper-3);
 }
 .btn:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
+  opacity: 0.55;
 }
 .btn--primary {
-  background: var(--color-accent);
   color: var(--color-accent-ink);
+  background: var(--color-accent);
 }
 .btn--primary:hover:not(:disabled) {
   background: color-mix(in oklab, var(--color-accent) 88%, var(--color-ink));
@@ -190,10 +190,10 @@ h3 {
 }
 
 .field {
+  color: var(--color-ink);
+  background: var(--color-paper-hi);
   border: var(--rule-hair) solid var(--color-muted);
   border-radius: var(--radius-card);
-  background: var(--color-paper-hi);
-  color: var(--color-ink);
 }
 
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {

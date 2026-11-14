@@ -1,13 +1,19 @@
+const LEADING_SLASHES = /^\/+/u;
+const TRAILING_SLASHES = /\/+$/u;
+const HAS_EXTENSION = /\.[a-zA-Z0-9]+$/u;
+
 /** Serve the portals SPA from the R2 `spa/` prefix with SPA-routing rules:
  * extension-less paths fall back to index.html; a missing real asset 404s. */
 export const serveSpa = async (
   bucket: R2Bucket,
   pathname: string
 ): Promise<Response> => {
-  const key = pathname.replace(/^\/+/u, "").replace(/\/+$/u, "");
-  const hasExtension = /\.[a-zA-Z0-9]+$/u.test(key);
+  const key = pathname
+    .replace(LEADING_SLASHES, "")
+    .replace(TRAILING_SLASHES, "");
+  const hasExtension = HAS_EXTENSION.test(key);
 
-  if (!key || !hasExtension) {
+  if (!(key && hasExtension)) {
     const index = await bucket.get("spa/index.html");
     if (!index) {
       return new Response("SPA not deployed", { status: 404 });

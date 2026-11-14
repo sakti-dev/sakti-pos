@@ -1,7 +1,7 @@
-import { Title } from "@solidjs/meta";
-import { useNavigate } from "@solidjs/router";
-import type { RouteProps } from "@solidjs/router";
 import type { ChildAccount } from "@repo/voucher-core";
+import { Title } from "@solidjs/meta";
+import type { RouteProps } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import QRCode from "qrcode";
 import {
   createEffect,
@@ -26,6 +26,7 @@ const CredentialRow = (props: {
   routerHost: string;
   primary: boolean;
 }) => {
+  // biome-ignore lint/suspicious/noUnassignedVariables: assigned via the Solid template ref below
   let canvas: HTMLCanvasElement | undefined;
   const loginUrl = () =>
     `http://${props.routerHost}/login?username=${props.account.username}&password=${props.account.password}`;
@@ -37,11 +38,11 @@ const CredentialRow = (props: {
       if (!canvas) {
         return;
       }
-      void QRCode.toCanvas(canvas, url, {
+      QRCode.toCanvas(canvas, url, {
         color: { dark: "#1f2533", light: "#fdfdfd" },
         margin: 1,
         width: 112,
-      });
+      }).catch(() => {});
     }
   );
 
@@ -58,21 +59,21 @@ const CredentialRow = (props: {
       <div class="mt-3 flex items-start justify-between gap-6">
         <div class="min-w-0">
           <p class="label">Nama akun</p>
-          <p class="cred text-ink mt-1 truncate text-lg">
+          <p class="cred mt-1 truncate text-ink text-lg">
             {props.account.username}
           </p>
           <p class="label mt-3">Kata sandi</p>
-          <p class="cred text-ink mt-1 truncate text-lg">
+          <p class="cred mt-1 truncate text-ink text-lg">
             {props.account.password}
           </p>
         </div>
-        <canvas ref={canvas} class="shrink-0" aria-label="QR login WiFi" />
+        <canvas aria-label="QR login WiFi" class="shrink-0" ref={canvas} />
       </div>
       <button
-        type="button"
         class={["btn mt-5 w-full", { "btn--primary": props.primary }]}
-        onClick={connect}
         disabled={connecting()}
+        onClick={connect}
+        type="button"
       >
         {connecting() ? "Menghubungkan…" : "Sambungkan perangkat ini"}
       </button>
@@ -110,7 +111,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
   // payload's own tid must also match the router slug
   const tenantMismatch = createMemo(() => {
     const parsed = voucher();
-    if (!("payload" in parsed) || !parsed.payload) {
+    if (!("payload" in parsed && parsed.payload)) {
       return false;
     }
     return parsed.payload.tid !== tid();
@@ -118,7 +119,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
 
   const initialStage = (): Stage => {
     const parsed = voucher();
-    if (!("payload" in parsed) || !parsed.payload) {
+    if (!("payload" in parsed && parsed.payload)) {
       return "failed";
     }
     if (parsed.expired) {
@@ -165,10 +166,12 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
   const submit = async () => {
     const parsed = voucher();
     if (
-      !("params" in parsed) ||
-      !parsed.params ||
-      !("payload" in parsed) ||
-      !parsed.payload
+      !(
+        "params" in parsed &&
+        parsed.params &&
+        "payload" in parsed &&
+        parsed.payload
+      )
     ) {
       return;
     }
@@ -231,7 +234,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
           <h2 class="text-2xl">Bagi berapa perangkat?</h2>
           <Show when={payload()}>
             {(p) => (
-              <p class="text-ink-2 mt-3 max-w-prose text-[1rem]">
+              <p class="mt-3 max-w-prose text-[1rem] text-ink-2">
                 Voucher ini berisi {p().dur} menit WiFi, bisa dibagi sampai{" "}
                 {p().max_s} perangkat.
               </p>
@@ -244,41 +247,41 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
             Jumlah perangkat
           </label>
           <div class="mt-2 flex items-baseline gap-4">
-            <span class="font-display text-ink cred text-4xl">
+            <span class="cred font-display text-4xl text-ink">
               {splitCount()}
             </span>
-            <span class="text-muted cred text-[0.95rem]">
+            <span class="cred text-[0.95rem] text-muted">
               {perDevice()} menit per perangkat
             </span>
           </div>
           <input
-            id="split-slider"
             class="mt-4 w-full accent-[var(--color-accent)]"
-            type="range"
-            min="1"
+            disabled={stage() === "submitting"}
+            id="split-slider"
             max={payload()?.max_s ?? 1}
-            value={splitCount()}
+            min="1"
             onInput={(event) =>
               setSplitCount(event.currentTarget.valueAsNumber)
             }
-            disabled={stage() === "submitting"}
+            type="range"
+            value={splitCount()}
           />
         </div>
 
         <div class="mt-8 flex flex-col gap-3">
           <button
-            type="button"
             class="btn btn--primary w-full"
+            disabled={stage() === "submitting"}
             onClick={() => {
               submit();
             }}
-            disabled={stage() === "submitting"}
+            type="button"
           >
             {stage() === "submitting"
               ? "Membuat akun…"
               : `Buat ${splitCount()} akun WiFi`}
           </button>
-          <button type="button" class="btn w-full" onClick={backHome}>
+          <button class="btn w-full" onClick={backHome} type="button">
             Batal
           </button>
         </div>
@@ -289,15 +292,15 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
           <section class="mt-10">
             <h2 class="text-2xl">WiFi siap</h2>
             <Show
-              when={alreadyClaimed()}
               fallback={
-                <p class="text-ink-2 mt-3 max-w-prose text-[1rem]">
+                <p class="mt-3 max-w-prose text-[1rem] text-ink-2">
                   Sambungkan tiap perangkat ke jaringan warung, lalu pakai akun
                   di bawah ini.
                 </p>
               }
+              when={alreadyClaimed()}
             >
-              <p class="text-ink-2 mt-3 max-w-prose text-[1rem]" role="status">
+              <p class="mt-3 max-w-prose text-[1rem] text-ink-2" role="status">
                 Voucher ini sudah pernah dipakai — ini akun kamu, bisa langsung
                 disambungkan lagi.
               </p>
@@ -307,8 +310,8 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
                 {(account, index) => (
                   <CredentialRow
                     account={account}
-                    routerHost={res().routerHost}
                     primary={index() === 0}
+                    routerHost={res().routerHost}
                   />
                 )}
               </For>
@@ -320,7 +323,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
       <Show when={stage() === "failed"}>
         <section class="crop mt-10" style={{ "--o": "16px" }}>
           <h2 class="text-2xl">Voucher tidak bisa dibuka</h2>
-          <p class="text-ink-2 mt-3 max-w-prose text-[1rem]" role="alert">
+          <p class="mt-3 max-w-prose text-[1rem] text-ink-2" role="alert">
             {failReason()}
           </p>
           <p class="label mt-3 break-all">
@@ -330,14 +333,14 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
         <div class="mt-8 flex flex-col gap-3">
           <Show when={retryable()}>
             <button
-              type="button"
               class="btn btn--primary w-full"
               onClick={retry}
+              type="button"
             >
               Coba lagi
             </button>
           </Show>
-          <button type="button" class="btn w-full" onClick={backHome}>
+          <button class="btn w-full" onClick={backHome} type="button">
             Kembali
           </button>
         </div>

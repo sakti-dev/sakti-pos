@@ -2,9 +2,9 @@ const KEY = "umkm-trace";
 const MAX_ENTRIES = 50;
 
 export interface TraceEntry {
+  name: string;
   /** epoch ms */
   t: number;
-  name: string;
   [key: string]: unknown;
 }
 

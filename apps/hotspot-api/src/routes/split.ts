@@ -2,18 +2,18 @@ import { hmacHex, verifyVoucher } from "@repo/voucher-core";
 
 import { claimVoucher, releaseClaim } from "../claim";
 import { createDb } from "../db/client";
-import { createMikroTik } from "../mikrotik/client";
 import type { MikroTikClient } from "../mikrotik/client";
+import { createMikroTik } from "../mikrotik/client";
 
 /** Public config for one tenant (subset of TENANTS_JSON). */
 export interface TenantRuntimeConfig {
-  name: string;
-  /** router login host, handed to the SPA for the Connect redirect */
-  routerHost: string;
-  /** tunnel URL forwarding to the router's www service (REST) */
-  restBaseUrl: string;
   apiUser: string;
   maxSplits: number;
+  name: string;
+  /** tunnel URL forwarding to the router's www service (REST) */
+  restBaseUrl: string;
+  /** router login host, handed to the SPA for the Connect redirect */
+  routerHost: string;
 }
 
 export type ClaimFn = (
@@ -24,13 +24,13 @@ export type ClaimFn = (
 export type ReleaseFn = (tid: string, tx: string) => Promise<void>;
 
 export interface SplitDeps {
-  voucherSecret: string;
-  tenants: Record<string, TenantRuntimeConfig>;
-  mikrotikApiPassword: string;
   claim: ClaimFn;
-  release: ReleaseFn;
+  mikrotikApiPassword: string;
   /** per-tenant factory — each tenant has its own tunnel URL + API user */
   mikrotikFor: (tid: string) => MikroTikClient;
+  release: ReleaseFn;
+  tenants: Record<string, TenantRuntimeConfig>;
+  voucherSecret: string;
 }
 
 export interface SplitBody {
@@ -40,8 +40,8 @@ export interface SplitBody {
 }
 
 export interface SplitOutcome {
-  status: number;
   body: Record<string, unknown>;
+  status: number;
 }
 
 /** Deterministic credentials: same tx + index always derive the same user,

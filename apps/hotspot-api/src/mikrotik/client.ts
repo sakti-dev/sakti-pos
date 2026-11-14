@@ -10,10 +10,10 @@
  */
 
 export interface HotspotUserSpec {
-  name: string;
-  password: string;
   /** e.g. "60m" */
   limitUptime: string;
+  name: string;
+  password: string;
   profile: string;
 }
 
@@ -26,24 +26,24 @@ export interface MikroTikRecord {
 export interface MikroTikRestConfig {
   /** tunnel URL forwarding to the router's `www` service, e.g. http://id-x.tunnel.id:8080 */
   baseUrl: string;
-  user: string;
+  /** injectable for tests; defaults to global fetch */
+  fetchImpl?: typeof fetch;
   password: string;
   /** per-request timeout, default 10 s */
   timeoutMs?: number;
-  /** injectable for tests; defaults to global fetch */
-  fetchImpl?: typeof fetch;
+  user: string;
 }
 
 export interface MikroTikClient {
-  /** Find a hotspot user by exact name; null when absent. */
-  findUser: (name: string) => Promise<MikroTikRecord | null>;
+  close: () => Promise<void>;
   /** Create a hotspot user. Throws MikroTikError (status 400) on duplicate name. */
   createUser: (spec: HotspotUserSpec) => Promise<MikroTikRecord>;
+  /** Find a hotspot user by exact name; null when absent. */
+  findUser: (name: string) => Promise<MikroTikRecord | null>;
   /** Update an existing user by its `.id`. */
   setUser: (id: string, spec: HotspotUserSpec) => Promise<void>;
   /** Idempotent: create the user, or overwrite the existing one. */
   upsertUser: (spec: HotspotUserSpec) => Promise<void>;
-  close: () => Promise<void>;
 }
 
 export class MikroTikError extends Error {
@@ -55,8 +55,10 @@ export class MikroTikError extends Error {
   }
 }
 
+const TRAILING_SLASHES = /\/+$/u;
+
 export const createMikroTik = (config: MikroTikRestConfig): MikroTikClient => {
-  const baseUrl = config.baseUrl.replace(/\/+$/u, "");
+  const baseUrl = config.baseUrl.replace(TRAILING_SLASHES, "");
   const auth = `Basic ${btoa(`${config.user}:${config.password}`)}`;
   const timeoutMs = config.timeoutMs ?? 10_000;
   const fetchImpl = config.fetchImpl ?? fetch;

@@ -9,7 +9,7 @@
     "build": "vite build",
     "serve": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src"
+    "lint": "ultracite check"
   },
   "dependencies": {
     "@solidjs/meta": "^1.0.0-next.2",

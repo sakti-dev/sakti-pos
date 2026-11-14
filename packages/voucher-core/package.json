@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "lint": "ultracite check"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

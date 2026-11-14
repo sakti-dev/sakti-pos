@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MikroTikError, createMikroTik } from "../../src/mikrotik/client";
+import { createMikroTik, MikroTikError } from "../../src/mikrotik/client";
 
 const CFG = {
   baseUrl: "http://id-x.tunnel.id:8080",
@@ -8,6 +8,8 @@ const CFG = {
   timeoutMs: 1000,
   user: "hotspot-api",
 };
+
+const TIMED_OUT = /timed out/u;
 
 const RECORD = {
   ".id": "*1",
@@ -164,7 +166,7 @@ describe(createMikroTik, () => {
 
   it("times out when the router never answers", async () => {
     // respects init.signal so AbortSignal.timeout actually rejects it
-    const fetchImpl = ((url: string, init?: RequestInit) => {
+    const fetchImpl = ((_url: string, init?: RequestInit) => {
       const { promise, reject } = Promise.withResolvers<Response>();
       init?.signal?.addEventListener("abort", () => {
         reject(new DOMException("aborted", "TimeoutError"));
@@ -180,6 +182,6 @@ describe(createMikroTik, () => {
         password: "pw",
         profile: "voucher_user",
       })
-    ).rejects.toThrow(/timed out/u);
+    ).rejects.toThrow(TIMED_OUT);
   });
 });

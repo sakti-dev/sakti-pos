@@ -1,6 +1,6 @@
 import { Title } from "@solidjs/meta";
-import { useLocation } from "@solidjs/router";
 import type { RouteDefinition, RouteProps } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import {
   createEffect,
   createMemo,
@@ -55,7 +55,9 @@ export default function Landing(props: RouteProps<"/:tid">) {
 
   const tenant = createMemo(() => getTenantConfig(fetch, tid()));
 
+  // biome-ignore lint/suspicious/noUnassignedVariables: assigned via the Solid template ref below
   let videoRef: HTMLVideoElement | undefined;
+  // biome-ignore lint/suspicious/noUnassignedVariables: assigned via the Solid template ref below
   let frameCanvas: HTMLCanvasElement | undefined;
   let stopStream: (() => void) | null = null;
   let rafId = 0;
@@ -105,12 +107,12 @@ export default function Landing(props: RouteProps<"/:tid">) {
     setNotice("");
     setStage("camera");
     try {
-      if (!videoRef || !frameCanvas) {
+      if (!(videoRef && frameCanvas)) {
         return;
       }
       stopStream = await openRearCamera(videoRef);
       const loop = () => {
-        if (!videoRef || !frameCanvas) {
+        if (!(videoRef && frameCanvas)) {
           return;
         }
         const found = scanVideoFrame(videoRef, frameCanvas);
@@ -173,9 +175,9 @@ export default function Landing(props: RouteProps<"/:tid">) {
       </header>
 
       <Show when={history.length > 0}>
-        <section class="mt-10" aria-label="Voucher saya">
+        <section aria-label="Voucher saya" class="mt-10">
           <h2 class="text-2xl">Voucher saya</h2>
-          <p class="text-ink-2 mt-3 max-w-prose text-[1rem]">
+          <p class="mt-3 max-w-prose text-[1rem] text-ink-2">
             Voucher yang pernah kamu klaim di perangkat ini.
           </p>
           <div class="mt-6 flex flex-col gap-3">
@@ -194,17 +196,17 @@ export default function Landing(props: RouteProps<"/:tid">) {
                     </p>
                   </div>
                   <Show
-                    when={!isVoucherExpired(entry)}
                     fallback={<span class="label">expired</span>}
+                    when={!isVoucherExpired(entry)}
                   >
                     <button
-                      type="button"
                       class="btn btn--primary"
                       onClick={() => {
                         window.location.replace(
                           `/${tid()}/claim?p=${entry.p}&sig=${entry.sig}`
                         );
                       }}
+                      type="button"
                     >
                       Login lagi
                     </button>
@@ -218,38 +220,38 @@ export default function Landing(props: RouteProps<"/:tid">) {
 
       <section class="crop mt-10" style={{ "--o": "16px" }}>
         <h2 class="text-2xl">Scan struk, buka WiFi</h2>
-        <p class="text-ink-2 mt-3 max-w-prose text-[1rem]">
+        <p class="mt-3 max-w-prose text-[1rem] text-ink-2">
           Arahkan kamera ke QR code di struk belanja kamu.
         </p>
       </section>
 
       <div class="mt-8 flex flex-col gap-3">
         <button
-          type="button"
           class="btn btn--primary w-full"
+          disabled={stage() === "camera"}
           onClick={() => {
             startCamera();
           }}
-          disabled={stage() === "camera"}
+          type="button"
         >
           {stage() === "camera" ? "Membuka kamera…" : "Buka kamera"}
         </button>
         <label class="btn w-full cursor-pointer">
           Pilih dari galeri
           <input
-            class="hidden"
-            type="file"
             accept="image/*"
+            class="hidden"
             onChange={(event) => {
               onGalleryPick(event);
             }}
+            type="file"
           />
         </label>
         <button
-          type="button"
           class="btn w-full"
           hidden={stage() !== "camera"}
           onClick={stopCamera}
+          type="button"
         >
           Berhenti scan
         </button>
@@ -257,13 +259,13 @@ export default function Landing(props: RouteProps<"/:tid">) {
 
       <div class="mt-6" hidden={stage() !== "camera"}>
         <video
-          ref={videoRef}
-          class="crop sheet w-full"
-          playsinline
-          muted
           aria-label="Pratinjau kamera"
+          class="crop sheet w-full"
+          muted
+          playsinline
+          ref={videoRef}
         />
-        <canvas ref={frameCanvas} class="hidden" aria-hidden="true" />
+        <canvas class="hidden" ref={frameCanvas} />
         <p class="label mt-3">Cari QR code di struk…</p>
       </div>
 

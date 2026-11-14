@@ -9,28 +9,29 @@
  */
 
 export interface VoucherPayload {
+  /** total Wi-Fi duration granted, in minutes */
+  dur: number;
+  /** unix seconds — voucher is dead after this */
+  exp: number;
+  /** maximum devices the pass can be split across */
+  max_s: number;
+  /** random nonce for uniqueness */
+  nonce: string;
   /** tenant slug, matches the URL path segment */
   tid: string;
   /** POS transaction ID, unique */
   tx: string;
-  /** total Wi-Fi duration granted, in minutes */
-  dur: number;
-  /** maximum devices the pass can be split across */
-  max_s: number;
-  /** unix seconds — voucher is dead after this */
-  exp: number;
-  /** random nonce for uniqueness */
-  nonce: string;
 }
 
 export interface ChildAccount {
-  username: string;
-  password: string;
   /** minutes per device */
   duration: number;
+  password: string;
+  username: string;
 }
 
+// biome-ignore lint/performance/noBarrelFile: deliberate package entry point
 export { base64UrlToBytes, bytesToBase64Url, bytesToHex } from "./codec";
 export { encodeVoucher, hmacHex } from "./sign";
-export { verifyVoucher } from "./verify";
 export type { VerifyFailure, VerifyResult } from "./verify";
+export { verifyVoucher } from "./verify";

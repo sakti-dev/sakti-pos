@@ -23,10 +23,10 @@ const TraceDebug = () => {
   return (
     <details
       class="mt-12 border-t pt-4"
-      style={{ "border-color": "var(--color-rule)" }}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
+      style={{ "border-color": "var(--color-rule)" }}
     >
       <summary class="label cursor-pointer">debug trace</summary>
       <ol class="mt-3 list-none p-0">
@@ -58,20 +58,20 @@ const TraceDebug = () => {
       </ol>
       <div class="mt-3 flex gap-2">
         <button
-          type="button"
           class="btn"
           onClick={() => {
             copy();
           }}
+          type="button"
         >
           {copied() ? "Tersalin" : "Salin JSON"}
         </button>
         <button
-          type="button"
           class="btn"
           onClick={() => {
             traceClear();
           }}
+          type="button"
         >
           Hapus
         </button>

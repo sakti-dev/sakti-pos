@@ -7,6 +7,9 @@ import {
   verifyVoucher,
 } from "../src/index";
 
+const BASE64URL_FORBIDDEN = /[+/=]/u;
+const HEX_SIG = /^[0-9a-f]{64}$/u;
+
 const SECRET = "test-secret";
 const NOW = 1_700_000_000;
 const VALID_PAYLOAD = {
@@ -23,7 +26,7 @@ describe("base64url codec", () => {
     const bytes = new TextEncoder().encode('{"a":1,"nonce":"-_x"}');
     const encoded = bytesToBase64Url(bytes);
     // no padding, url-safe alphabet
-    expect(encoded).not.toMatch(/[+/=]/u);
+    expect(encoded).not.toMatch(BASE64URL_FORBIDDEN);
     expect([...base64UrlToBytes(encoded)]).toStrictEqual([...bytes]);
   });
 
@@ -37,8 +40,8 @@ describe("base64url codec", () => {
 describe(encodeVoucher, () => {
   it("produces a base64url p and a 64-char hex sig over the exact p string", async () => {
     const { p, sig } = await encodeVoucher(VALID_PAYLOAD, SECRET);
-    expect(p).not.toMatch(/[+/=]/u);
-    expect(sig).toMatch(/^[0-9a-f]{64}$/u);
+    expect(p).not.toMatch(BASE64URL_FORBIDDEN);
+    expect(sig).toMatch(HEX_SIG);
     // sig must be computable from p + secret alone
     const rederived = await encodeVoucher(VALID_PAYLOAD, SECRET);
     expect(rederived.p).toBe(p);

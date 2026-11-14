@@ -1,16 +1,16 @@
 import type { VoucherPayload } from "@repo/voucher-core";
 
 export interface ParsedVoucher {
-  payload: VoucherPayload;
-  params: { p: string; sig: string };
   expired: false;
+  params: { p: string; sig: string };
+  payload: VoucherPayload;
 }
 
 export interface VoucherParseFailure {
-  payload?: VoucherPayload;
-  params?: { p: string; sig: string };
-  expired?: true;
   error: string;
+  expired?: true;
+  params?: { p: string; sig: string };
+  payload?: VoucherPayload;
 }
 
 export type VoucherParseResult = ParsedVoucher | VoucherParseFailure;
@@ -66,4 +66,5 @@ export const voucherFromParams = (
 export const minutesPerDevice = (dur: number, splitCount: number): number =>
   Math.floor(dur / splitCount);
 
+// biome-ignore lint/performance/noBarrelFile: deliberate package entry point
 export { parseClaimParams } from "./claim-params";

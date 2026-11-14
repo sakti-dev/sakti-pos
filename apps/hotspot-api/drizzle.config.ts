@@ -6,7 +6,7 @@ import { defineConfig } from "drizzle-kit";
 const url = process.env.TURSO_DATABASE_URL ?? "";
 const authToken = process.env.TURSO_AUTH_TOKEN ?? "";
 
-if (!url || !authToken) {
+if (!(url && authToken)) {
   console.warn(
     "drizzle.config: TURSO_DATABASE_URL / TURSO_AUTH_TOKEN kosong — `generate` jalan, tapi `migrate`/`push` akan gagal. Isi .dev.vars dulu."
   );

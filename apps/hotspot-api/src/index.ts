@@ -1,7 +1,6 @@
 import { Elysia, t } from "elysia";
-
-import { buildSplitDeps, handleSplit } from "./routes/split";
 import type { SplitBody, TenantRuntimeConfig } from "./routes/split";
+import { buildSplitDeps, handleSplit } from "./routes/split";
 import { getTenantPublicConfig, parseTenantsJson } from "./routes/tenant";
 import { serveSpa } from "./spa";
 

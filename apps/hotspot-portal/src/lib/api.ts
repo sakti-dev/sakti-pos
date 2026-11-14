@@ -6,21 +6,21 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 export type SplitErrorCode = 400 | 401 | 409 | 422 | 502;
 
 export interface SplitSuccess {
-  ok: true;
   accounts: ChildAccount[];
-  routerHost: string;
   /** true when this voucher was claimed before — accounts are re-derived, reusable as-is */
   alreadyClaimed: boolean;
   /** client-perceived duration of the whole request */
   clientMs: number;
+  ok: true;
+  routerHost: string;
 }
 
 export interface SplitFailure {
-  ok: false;
-  status: SplitErrorCode | 500;
-  error: string;
   /** client-perceived duration of the whole request */
   clientMs: number;
+  error: string;
+  ok: false;
+  status: SplitErrorCode | 500;
 }
 
 export type SplitResult = SplitSuccess | SplitFailure;
@@ -57,7 +57,7 @@ export const postSplit = async (
     routerHost?: string;
   };
   const clientMs = Math.round(performance.now() - started);
-  if (!data.success || !data.accounts || !data.routerHost) {
+  if (!(data.success && data.accounts && data.routerHost)) {
     return {
       clientMs,
       error: data.error ?? "terjadi kesalahan",

@@ -1,12 +1,13 @@
+// biome-ignore-all lint/suspicious/noBitwiseOperators: constant-time compare is built on XOR/OR
 import { base64UrlToBytes } from "./codec";
 import type { VoucherPayload } from "./index";
 import { hmacHex } from "./sign";
 
 export interface VerifyFailure {
-  ok: false;
   /** 400 = malformed payload, 401 = bad signature or expired */
   code: 400 | 401;
   error: string;
+  ok: false;
 }
 
 export type VerifyResult =

@@ -7,11 +7,13 @@ import {
 } from "./voucher";
 
 // base64url of the canonical payload JSON (no padding)
+const BASE64_PAD = /[=]+$/u;
+
 const encode = (payload: object) =>
   btoa(JSON.stringify(payload))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
-    .replace(/[=]+$/u, "");
+    .replace(BASE64_PAD, "");
 
 const NOW = 1_800_000_000;
 const payload = {
@@ -25,7 +27,7 @@ const payload = {
 
 describe(parseClaimParams, () => {
   it("extracts p and sig from a query string", () => {
-    const search = `?p=abc&sig=deadbeef`;
+    const search = "?p=abc&sig=deadbeef";
     expect(parseClaimParams(search)).toStrictEqual({
       p: "abc",
       sig: "deadbeef",

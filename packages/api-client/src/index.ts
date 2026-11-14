@@ -15,30 +15,32 @@ export interface HotspotClientOptions {
 export type ClaimErrorCode = 400 | 401 | 409 | 422 | 502;
 
 export interface SplitResult {
-  ok: true;
   accounts: ChildAccount[];
+  ok: true;
   routerHost: string;
 }
 
 export interface SplitError {
+  error: string;
   ok: false;
   status: ClaimErrorCode;
-  error: string;
 }
 
 export interface TenantPublicConfig {
-  name: string;
-  tagline?: string;
   colorAccent?: string;
+  name: string;
   routerHost: string;
+  tagline?: string;
 }
+
+const TRAILING_SLASH = /\/$/u;
 
 export class HotspotClient {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: HotspotClientOptions) {
-    this.baseUrl = options.baseUrl.replace(/\/$/u, "");
+    this.baseUrl = options.baseUrl.replace(TRAILING_SLASH, "");
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 

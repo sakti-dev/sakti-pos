@@ -9,7 +9,8 @@
     "test": "bun build.ts && vitest run",
     "cf-typegen": "wrangler types",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "bun --env-file=.dev.vars drizzle-kit migrate"
+    "db:migrate": "bun --env-file=.dev.vars drizzle-kit migrate",
+    "lint": "ultracite check"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

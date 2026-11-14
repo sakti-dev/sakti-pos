@@ -1,16 +1,16 @@
 import type { ChildAccount } from "@repo/voucher-core";
 
 export interface VoucherHistoryEntry {
-  tx: string;
-  tid: string;
-  /** canonical payload + sig — enough to re-open the claim page */
-  p: string;
-  sig: string;
   accounts: ChildAccount[];
-  routerHost: string;
   /** ms epoch when the voucher stops being valid */
   expiresAt: number;
+  /** canonical payload + sig — enough to re-open the claim page */
+  p: string;
+  routerHost: string;
   savedAt: number;
+  sig: string;
+  tid: string;
+  tx: string;
 }
 
 const KEY = "umkm-voucher-history";

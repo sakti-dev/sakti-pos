@@ -1,14 +1,15 @@
 {
   "name": "@repo/api-client",
   "version": "0.1.0",
-  "description": "Typed client for the umkm-hotspot /api/v1 endpoints — used by portals and available for custom third-party portals",
+  "description": "Typed client for the umkm-hotspot /api/v1 endpoints \u2014 used by portals and available for custom third-party portals",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "test": "vitest run",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "lint": "ultracite check"
   },
   "dependencies": {
     "@repo/voucher-core": "workspace:*"

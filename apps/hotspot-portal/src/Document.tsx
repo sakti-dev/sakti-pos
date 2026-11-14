@@ -11,18 +11,18 @@ export default function Document(props: ParentProps) {
     <html lang="id">
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta content="width=device-width, initial-scale=1" name="viewport" />
         <meta
-          name="description"
           content="Buka voucher WiFi dari struk belanja kamu."
+          name="description"
         />
-        <link rel="icon" href="/favicon.ico" />
+        <link href="/favicon.ico" rel="icon" />
         <title>Hotspot WiFi</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link href="https://fonts.googleapis.com" rel="preconnect" />
         <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
           crossorigin="anonymous"
+          href="https://fonts.gstatic.com"
+          rel="preconnect"
         />
         <link
           href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Geist:wght@400;500&display=swap"

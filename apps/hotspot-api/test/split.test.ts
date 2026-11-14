@@ -1,8 +1,7 @@
 import { encodeVoucher } from "@repo/voucher-core";
 import { describe, expect, it } from "vitest";
-
-import { deriveCredentials, handleSplit } from "../src/routes/split";
 import type { SplitDeps } from "../src/routes/split";
+import { deriveCredentials, handleSplit } from "../src/routes/split";
 
 const SECRET = "test-secret";
 const NOW = Math.floor(Date.now() / 1000);

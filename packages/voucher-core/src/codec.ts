@@ -1,5 +1,10 @@
+// biome-ignore-all lint/suspicious/noBitwiseOperators: base64url bit-packing is the codec's core math
 const BASE64URL =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+const BASE64_PAD = /[=]+$/u;
+const BASE64URL_FORBIDDEN = /[+/]/u;
+const BASE64URL_ALPHABET = /[^A-Za-z0-9\-_=]/u;
 
 /** Base64url (RFC 4648 §5) without padding — safe in URLs and QR codes. */
 export const bytesToBase64Url = (bytes: Uint8Array): string => {
@@ -33,8 +38,8 @@ export const base64UrlToBytes = (input: string): Uint8Array => {
   if (input.length === 0) {
     return new Uint8Array();
   }
-  const clean = input.replace(/[=]+$/u, "");
-  if (/[+/]/u.test(clean) || /[^A-Za-z0-9\-_=]/u.test(input)) {
+  const clean = input.replace(BASE64_PAD, "");
+  if (BASE64URL_FORBIDDEN.test(clean) || BASE64URL_ALPHABET.test(input)) {
     throw new Error("invalid base64url character");
   }
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
