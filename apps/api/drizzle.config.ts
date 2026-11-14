@@ -12,6 +12,7 @@ export default defineConfig({
       __dirname,
       "../../packages/sync-contract/src/api-synced-schema.ts"
     ),
+    path.resolve(__dirname, "../../packages/hotspot-db/src/index.ts"),
   ],
   out: "./drizzle",
   dbCredentials: {
