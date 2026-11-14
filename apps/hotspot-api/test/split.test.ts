@@ -2,6 +2,8 @@ import { encodeVoucher } from "@repo/voucher-core";
 import { describe, expect, it } from "vitest";
 import type { SplitDeps } from "../src/routes/split";
 import { deriveCredentials, handleSplit } from "../src/routes/split";
+import { getTenantRuntimeConfig } from "../src/routes/tenant";
+import { createTenantDb, WARMINDO_SEED } from "./db-fixture";
 
 const SECRET = "test-secret";
 const NOW = Math.floor(Date.now() / 1000);
@@ -25,6 +27,9 @@ const makeDeps = (overrides?: {
       events.push("upsert");
       return Promise.resolve();
     });
+  // tenant lookup goes through the real drizzle chain over the DB fixture —
+  // seeded slug resolves, unknown slug returns null (→ 404 in handleSplit)
+  const tenantDb = createTenantDb([WARMINDO_SEED]);
   const base: SplitDeps = {
     claim:
       overrides?.claim ??
@@ -32,6 +37,7 @@ const makeDeps = (overrides?: {
         events.push("claim");
         return Promise.resolve({ ok: true });
       }),
+    getTenant: (tid) => getTenantRuntimeConfig(tenantDb, tid),
     mikrotikApiPassword: "router-pass",
     mikrotikFor: () => ({
       close: () => Promise.resolve(),
@@ -48,15 +54,6 @@ const makeDeps = (overrides?: {
         events.push("release");
         return Promise.resolve();
       }),
-    tenants: {
-      "warmindo-titik-temu": {
-        apiUser: "hotspot-api",
-        maxSplits: 3,
-        name: "Warmindo Titik Temu",
-        restBaseUrl: "http://id-x.tunnel.id:8080",
-        routerHost: "192.168.1.1",
-      },
-    },
     voucherSecret: SECRET,
   };
   return { deps: base, events };

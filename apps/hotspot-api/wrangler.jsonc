@@ -17,11 +17,11 @@
   "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
   "vars": {
     // real DB host (hostname only — the auth token is a secret below)
-    "TURSO_DATABASE_URL": "libsql://umkm-hotspot-ardizzy.aws-ap-southeast-1.turso.io",
-    // pilot tenant registry; phase 2 moves this to Turso via platform dashboard.
-    // restBaseUrl = Tunnel.id VPN Remote (SSTP sin18) forwarding port 3252 →
-    // router www:80 (REST). www is available-from the tunnel subnet only.
-    "TENANTS_JSON": "{\"warmindo-titik-temu\":{\"name\":\"Warmindo Titik Temu\",\"routerHost\":\"192.168.1.1\",\"restBaseUrl\":\"http://sin18.tunnel.id:3252\",\"apiUser\":\"hotspot-api\",\"maxSplits\":3}}"
+    "TURSO_DATABASE_URL": "libsql://umkm-hotspot-ardizzy.aws-ap-southeast-1.turso.io"
+    // tenant config (name, router_host, router_rest_url, api_user, secret) now
+    // lives in the hotspot_tenants table — seed via scripts/seed-tenant.ts
+    // (TENANTS_JSON removed, plan Task 6). restBaseUrl = Tunnel.id VPN Remote
+    // (SSTP sin18) forwarding port 3252 → router www:80 (REST).
   },
   // secrets (wrangler secret put, Task 9): VOUCHER_SECRET, TURSO_AUTH_TOKEN, TUNNEL_API_PASS
 
@@ -31,8 +31,7 @@
       "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
       "vars": {
         "TURSO_DATABASE_URL": "libsql://umkm-hotspot-test.local",
-        "VOUCHER_SECRET": "test-only-voucher-secret-do-not-use-in-production",
-        "TENANTS_JSON": "{\"warmindo-titik-temu\":{\"name\":\"Warmindo Titik Temu\",\"routerHost\":\"192.168.1.1\",\"restBaseUrl\":\"http://sin18.tunnel.id:3252\",\"apiUser\":\"hotspot-api\",\"maxSplits\":3}}"
+        "VOUCHER_SECRET": "test-only-voucher-secret-do-not-use-in-production"
       }
     }
   },

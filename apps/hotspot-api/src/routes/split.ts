@@ -4,17 +4,8 @@ import { claimVoucher, releaseClaim } from "../claim";
 import { createDb } from "../db/client";
 import type { MikroTikClient } from "../mikrotik/client";
 import { createMikroTik } from "../mikrotik/client";
-
-/** Public config for one tenant (subset of TENANTS_JSON). */
-export interface TenantRuntimeConfig {
-  apiUser: string;
-  maxSplits: number;
-  name: string;
-  /** tunnel URL forwarding to the router's www service (REST) */
-  restBaseUrl: string;
-  /** router login host, handed to the SPA for the Connect redirect */
-  routerHost: string;
-}
+import type { TenantRuntimeConfig } from "./tenant";
+import { getTenantRuntimeConfig } from "./tenant";
 
 export type ClaimFn = (
   tid: string,
@@ -25,11 +16,12 @@ export type ReleaseFn = (tid: string, tx: string) => Promise<void>;
 
 export interface SplitDeps {
   claim: ClaimFn;
+  /** per-slug lookup in hotspot_tenants — null when the tenant is unknown */
+  getTenant: (tid: string) => Promise<TenantRuntimeConfig | null>;
   mikrotikApiPassword: string;
   /** per-tenant factory — each tenant has its own tunnel URL + API user */
-  mikrotikFor: (tid: string) => MikroTikClient;
+  mikrotikFor: (tenant: TenantRuntimeConfig) => MikroTikClient;
   release: ReleaseFn;
-  tenants: Record<string, TenantRuntimeConfig>;
   voucherSecret: string;
 }
 
@@ -73,8 +65,8 @@ export const handleSplit = async (
   }
   const { payload } = verified;
 
-  // 2. tenant must exist
-  const tenant = deps.tenants[payload.tid];
+  // 2. tenant must exist (hotspot_tenants row by slug)
+  const tenant = await deps.getTenant(payload.tid);
   if (!tenant) {
     return {
       body: { error: "tenant tidak dikenal", success: false },
@@ -135,7 +127,7 @@ export const handleSplit = async (
   }
 
   // 5. create users on the router; on failure release the claim (retryable)
-  const mikrotik = deps.mikrotikFor(payload.tid);
+  const mikrotik = deps.mikrotikFor(tenant);
   try {
     const limitUptime = `${perChild}m`;
     const accounts = await Promise.all(
@@ -180,32 +172,32 @@ export const handleSplit = async (
   }
 };
 
-/** Env interface is the generated Cloudflare.Env — structural subset here. */
+/** Env interface is the generated Cloudflare.Env — structural subset here.
+ * Secrets are optional in the generated types (wrangler secret put) but are
+ * required at runtime — fail fast instead of silently mis-signing vouchers. */
 export const buildSplitDeps = (env: {
-  VOUCHER_SECRET: string;
-  TENANTS_JSON: string;
+  VOUCHER_SECRET?: string;
   TUNNEL_API_PASS?: string;
   TURSO_DATABASE_URL?: string;
   TURSO_AUTH_TOKEN?: string;
 }): SplitDeps => {
-  const tenants = JSON.parse(env.TENANTS_JSON) as Record<
-    string,
-    TenantRuntimeConfig
-  >;
+  if (!env.VOUCHER_SECRET) {
+    throw new Error(
+      "VOUCHER_SECRET kosong — set via `wrangler secret put VOUCHER_SECRET` atau .dev.vars."
+    );
+  }
   const db = createDb(env);
   return {
     claim: (tid, tx, exp) => claimVoucher(db, tid, tx, exp),
+    getTenant: (tid) => getTenantRuntimeConfig(db, tid),
     mikrotikApiPassword: env.TUNNEL_API_PASS ?? "",
-    mikrotikFor: (tid) => {
-      const tenant = tenants[tid];
-      return createMikroTik({
+    mikrotikFor: (tenant) =>
+      createMikroTik({
         baseUrl: tenant.restBaseUrl,
         password: env.TUNNEL_API_PASS ?? "",
         user: tenant.apiUser,
-      });
-    },
+      }),
     release: (tid, tx) => releaseClaim(db, tid, tx),
-    tenants,
     voucherSecret: env.VOUCHER_SECRET,
   };
 };

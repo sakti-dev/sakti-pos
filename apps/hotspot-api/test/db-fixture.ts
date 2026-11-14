@@ -1,0 +1,90 @@
+import { drizzle } from "drizzle-orm/libsql";
+
+import type { Db } from "../src/db/client";
+
+/**
+ * hotspot_tenants columns in schema-definition order — the fixture returns
+ * positional rows (drizzle's libsql session maps results by index, exactly
+ * like the real client does).
+ */
+const TENANT_COLUMNS = [
+  "id",
+  "merchant_id",
+  "slug",
+  "name",
+  "secret",
+  "router_host",
+  "router_rest_url",
+  "api_user",
+  "api_password",
+  "template_id",
+  "branding",
+  "status",
+  "created_at",
+  "updated_at",
+] as const;
+
+export interface SeedTenant {
+  apiUser: string;
+  name: string;
+  routerHost: string;
+  routerRestUrl: string;
+  secret?: string;
+  slug: string;
+}
+
+export const WARMINDO_SEED: SeedTenant = {
+  apiUser: "hotspot-api",
+  name: "Warmindo Titik Temu",
+  routerHost: "192.168.1.1",
+  routerRestUrl: "http://tunnel.test:3252",
+  slug: "warmindo-titik-temu",
+};
+
+/**
+ * In-process DB fixture: a real drizzle client over a fake @libsql/client that
+ * evaluates what the tenant lookup issues — `select … from hotspot_tenants
+ * where slug = ?` — from the positional SQL args. The vitest pool runs the
+ * worker inside workerd, where the web build of @libsql/client rejects
+ * `:memory:`/`file:` URLs, so the fixture fakes the transport (SQL + args in,
+ * positional rows out) instead of the drizzle chain itself.
+ */
+export const createTenantDb = (tenants: SeedTenant[]): Db => {
+  const client = createFakeTenantClient(tenants);
+  return drizzle(client as never) as unknown as Db;
+};
+
+/** The raw fake transport, exposed so tests can pin its guard behavior. */
+export const createFakeTenantClient = (tenants: SeedTenant[]) => ({
+  execute: (stmt: { args: unknown[]; sql: string }) => {
+    if (!stmt.sql.includes("hotspot_tenants")) {
+      return Promise.reject(
+        new Error(`fixture db: unexpected statement: ${stmt.sql}`)
+      );
+    }
+    const slug = stmt.args[0];
+    const matched = tenants.filter((t) => t.slug === slug);
+    const result = {
+      columns: [...TENANT_COLUMNS],
+      lastInsertRowid: undefined,
+      rows: matched.map((t) => [
+        "", // id
+        "pilot", // merchant_id
+        t.slug,
+        t.name,
+        t.secret ?? "", // secret
+        t.routerHost,
+        t.routerRestUrl,
+        t.apiUser,
+        "", // api_password
+        "default", // template_id
+        null, // branding
+        "active", // status
+        "", // created_at
+        "", // updated_at
+      ]),
+      rowsAffected: 0,
+    };
+    return Promise.resolve(result);
+  },
+});

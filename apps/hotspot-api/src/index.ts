@@ -1,7 +1,8 @@
 import { Elysia, t } from "elysia";
-import type { SplitBody, TenantRuntimeConfig } from "./routes/split";
+import { createDb } from "./db/client";
+import type { SplitBody } from "./routes/split";
 import { buildSplitDeps, handleSplit } from "./routes/split";
-import { getTenantPublicConfig, parseTenantsJson } from "./routes/tenant";
+import { tenantConfigOutcome } from "./routes/tenant";
 import { serveSpa } from "./spa";
 
 /**
@@ -35,16 +36,10 @@ export const app = new Elysia()
   )
   .get("/api/v1/tenant/:tid/config", async ({ params, set }) => {
     const { env } = await import("cloudflare:workers");
-    const tenants = parseTenantsJson(env.TENANTS_JSON);
-    const config = getTenantPublicConfig(
-      tenants as Record<string, TenantRuntimeConfig>,
-      params.tid
-    );
-    if (!config) {
-      set.status = 404;
-      return { error: "tenant tidak dikenal" };
-    }
-    return config;
+    // tenant config lives in the hotspot_tenants table (per plan Task 6)
+    const outcome = await tenantConfigOutcome(createDb(env), params.tid);
+    set.status = outcome.status;
+    return outcome.body;
   });
 
 /**

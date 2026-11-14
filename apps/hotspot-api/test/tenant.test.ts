@@ -1,39 +1,67 @@
-import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 import {
-  getTenantPublicConfig,
+  DEFAULT_MAX_SPLITS,
+  getTenantRuntimeConfig,
   publicTenantFields,
+  tenantConfigOutcome,
+  toPublicConfig,
 } from "../src/routes/tenant";
+import {
+  createFakeTenantClient,
+  createTenantDb,
+  WARMINDO_SEED,
+} from "./db-fixture";
 
-describe("getTenantPublicConfig (pure)", () => {
-  const tenants = {
-    warmindo: {
+const UNEXPECTED_STATEMENT = /fixture db: unexpected statement/u;
+
+describe("getTenantRuntimeConfig (DB-backed fixture)", () => {
+  it("maps the hotspot_tenants row to the runtime config", async () => {
+    const db = createTenantDb([WARMINDO_SEED]);
+
+    const config = await getTenantRuntimeConfig(db, WARMINDO_SEED.slug);
+
+    expect(config).toStrictEqual({
       apiUser: "hotspot-api",
-      maxSplits: 5,
+      maxSplits: DEFAULT_MAX_SPLITS,
       name: "Warmindo Titik Temu",
-      restBaseUrl: "http://id-x.tunnel.id:8080",
+      restBaseUrl: WARMINDO_SEED.routerRestUrl,
       routerHost: "192.168.1.1",
-    },
+    });
+  });
+
+  it("returns null for an unknown slug", async () => {
+    const db = createTenantDb([WARMINDO_SEED]);
+
+    await expect(getTenantRuntimeConfig(db, "warung-lain")).resolves.toBeNull();
+  });
+
+  it("rejects statements outside hotspot_tenants (fixture guard)", async () => {
+    const client = createFakeTenantClient([]);
+    await expect(
+      client.execute({ args: [], sql: "delete from claims" })
+    ).rejects.toThrow(UNEXPECTED_STATEMENT);
+  });
+});
+
+describe("toPublicConfig (pure)", () => {
+  const runtimeConfig = {
+    apiUser: "hotspot-api",
+    maxSplits: 3,
+    name: "Warmindo Titik Temu",
+    restBaseUrl: "http://tunnel.test:3252",
+    routerHost: "192.168.1.1",
   };
 
   it("returns public fields only", () => {
-    const config = getTenantPublicConfig(tenants, "warmindo");
-    expect(config).toStrictEqual({
+    expect(toPublicConfig(runtimeConfig)).toStrictEqual({
       name: "Warmindo Titik Temu",
       routerHost: "192.168.1.1",
     });
   });
 
-  it("returns null for unknown tid", () => {
-    expect(getTenantPublicConfig(tenants, "warung-lain")).toBeNull();
-  });
-
   it("never leaks tunnel credentials", () => {
-    const config = getTenantPublicConfig(tenants, "warmindo") as Record<
-      string,
-      unknown
-    >;
+    const config = toPublicConfig(runtimeConfig) as Record<string, unknown>;
     expect(config).not.toHaveProperty("restBaseUrl");
     expect(config).not.toHaveProperty("apiUser");
     expect(config).not.toHaveProperty("maxSplits");
@@ -46,22 +74,25 @@ describe("publicTenantFields (key list)", () => {
   });
 });
 
-describe("GET /api/v1/tenant/:tid/config (integration via SELF)", () => {
-  it("serves the pilot tenant's public config", async () => {
-    const response = await SELF.fetch(
-      "https://example.com/api/v1/tenant/warmindo-titik-temu/config"
-    );
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as Record<string, unknown>;
-    // exact public shape — never tunnelHost/tunnelPort/apiUser/maxSplits
-    expect(Object.keys(body).toSorted()).toStrictEqual(["name", "routerHost"]);
-    expect([body.name, body.routerHost].every(Boolean)).toBeTruthy();
+describe("tenantConfigOutcome (route core, DB-backed fixture)", () => {
+  it("serves the seeded tenant's public config", async () => {
+    const db = createTenantDb([WARMINDO_SEED]);
+
+    const outcome = await tenantConfigOutcome(db, WARMINDO_SEED.slug);
+
+    expect(outcome.status).toBe(200);
+    expect(outcome.body).toStrictEqual({
+      name: "Warmindo Titik Temu",
+      routerHost: "192.168.1.1",
+    });
   });
 
-  it("404 for unknown tenant", async () => {
-    const response = await SELF.fetch(
-      "https://example.com/api/v1/tenant/warung-lain/config"
-    );
-    expect(response.status).toBe(404);
+  it("404 for unknown slug", async () => {
+    const db = createTenantDb([WARMINDO_SEED]);
+
+    const outcome = await tenantConfigOutcome(db, "warung-lain");
+
+    expect(outcome.status).toBe(404);
+    expect(outcome.body).toStrictEqual({ error: "tenant tidak dikenal" });
   });
 });
