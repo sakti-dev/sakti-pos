@@ -32,6 +32,15 @@ export const env = createEnv({
     AI_TURSO_DATABASE_URL: z.url(),
     AI_TURSO_AUTH_TOKEN: z.string().min(10),
     FTS_MODE: z.enum(["turso", "fts5"]).default("turso"),
+
+    // ── Hotspot worker (umkm-hotspot-api @ hotspot.hieka.id) ──
+    // DB = the business Turso above (BUSINESS_TURSO_* reused). Key names
+    // mirror apps/hotspot-api/.dev.vars (seed-tenant.ts / gen-voucher.ts).
+    HOTSPOT_VOUCHER_SECRET: z.string().min(10),
+    HOTSPOT_TUNNEL_API_PASS: z.string().min(5),
+    // Tunnel.id forwarding URL for the router REST API — not secret.
+    // Optional: seed defaults restBaseUrl to "" when absent.
+    HOTSPOT_REST_BASE_URL: z.url().optional(),
   },
   runtimeEnv: process.env,
 });

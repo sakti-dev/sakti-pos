@@ -3,7 +3,8 @@
  *
  *   bun run deploy            (from the repo root; env from packages/deploy/.env)
  *
- * Steps: preflight → business DB migrations → FTS bootstrap → secrets →
+ * Steps: preflight → business DB migrations → hotspot worker (seed +
+ * secrets + deploy + smoke) → FTS bootstrap → secrets →
  * deploy api worker → deploy ai worker (API_URL wired to the api URL) →
  * smoke check. Non-worker bindings come from packages/deploy/env.ts
  * (t3-oss/env-core validated).
@@ -18,6 +19,8 @@ const buildApk = process.argv.includes("--apk");
 const root = join(import.meta.dir, "..", "..");
 const apiDir = join(root, "apps", "api");
 const aiDir = join(root, "apps", "ai");
+const hotspotDir = join(root, "apps", "hotspot-api");
+const hotspotUrl = "https://hotspot.hieka.id";
 
 const log = (msg: string) => console.log(`[deploy] ${msg}`);
 
@@ -93,6 +96,73 @@ process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
 );
 if (run(["bun", "apps/api/scripts/db-migrate.ts"]) !== 0) {
   die("business DB migration failed");
+}
+
+// ── 2b. Hotspot worker (umkm-hotspot-api @ hotspot.hieka.id) ────────
+// Same business Turso (migration above created hotspot_* + claims).
+// Seed first (idempotent upsert), then secrets, deploy, smoke.
+
+// Tenant seed — key names mirror apps/hotspot-api/.dev.vars
+// (scripts/seed-tenant.ts). api_password = the Tunnel/router REST pass.
+log("hotspot tenant seed (hotspot_tenants)");
+process.env.TURSO_DATABASE_URL = libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL);
+process.env.TURSO_AUTH_TOKEN = env.BUSINESS_TURSO_AUTH_TOKEN;
+process.env.HOTSPOT_VOUCHER_SECRET = env.HOTSPOT_VOUCHER_SECRET;
+process.env.HOTSPOT_API_PASSWORD = env.HOTSPOT_TUNNEL_API_PASS;
+if (env.HOTSPOT_REST_BASE_URL) {
+  process.env.REST_BASE_URL = env.HOTSPOT_REST_BASE_URL;
+}
+if (
+  run(["bun", join(hotspotDir, "scripts", "seed-tenant.ts")], {
+    cwd: hotspotDir,
+  }) !== 0
+) {
+  die("hotspot tenant seed failed");
+}
+
+// Secrets (idempotent — overwritten on every deploy). TURSO_DATABASE_URL
+// itself stays a var, passed on deploy below — the wrangler.jsonc var is
+// a stale legacy hostname and must not win.
+log("hotspot worker secrets");
+const hotspotSecrets: [string, string][] = [
+  ["VOUCHER_SECRET", env.HOTSPOT_VOUCHER_SECRET],
+  ["TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
+  ["TUNNEL_API_PASS", env.HOTSPOT_TUNNEL_API_PASS],
+];
+for (const [name, value] of hotspotSecrets) {
+  putSecret(hotspotDir, name, value);
+}
+
+log("deploying hotspot worker");
+const hotspotDeploy = spawnSync(
+  "bunx",
+  [
+    "wrangler",
+    "deploy",
+    "--var",
+    `TURSO_DATABASE_URL:${libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)}`,
+  ],
+  {
+    cwd: hotspotDir,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "inherit"],
+    env: process.env,
+  }
+);
+if (hotspotDeploy.status !== 0) {
+  die("hotspot worker deploy failed");
+}
+log(`hotspot worker live at ${hotspotUrl}`);
+
+log("hotspot smoke check");
+const hotspotSmoke = await fetch(
+  `${hotspotUrl}/api/v1/tenant/warmindo-titik-temu/config`
+);
+log(
+  `hotspot /api/v1/tenant/warmindo-titik-temu/config -> ${hotspotSmoke.status} (expect 200)`
+);
+if (hotspotSmoke.status !== 200) {
+  die("hotspot smoke check failed — tenant config endpoint not healthy");
 }
 
 // ── 3. FTS bootstrap on the business DB ─────────────────────────────
@@ -231,9 +301,10 @@ if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
 
 // ── Done ─────────────────────────────────────────────────────────────
 console.log(`\n[deploy] ✅ done.
-  site: https://umkm-smart.hieka.id
-  api:  ${apiUrl}
-  ai:   ${aiUrl}/v1/chat`);
+  site:    https://umkm-smart.hieka.id
+  api:     ${apiUrl}
+  ai:      ${aiUrl}/v1/chat
+  hotspot: ${hotspotUrl}`);
 
 if (buildApk) {
   log("building release APK against the deployed workers...");
