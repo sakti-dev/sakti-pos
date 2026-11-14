@@ -1,0 +1,18 @@
+{
+  "name": "@repo/voucher-core",
+  "version": "0.1.0",
+  "description": "Isomorphic voucher payload codec + HMAC signing/verification for umkm-hotspot (Worker, portals, Sakti POS)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "build": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^5.5.2",
+    "vitest": "^5.1.0"
+  }
+}

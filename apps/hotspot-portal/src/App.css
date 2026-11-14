@@ -1,0 +1,217 @@
+/* Hallmark · theme: Studio (by request) · job: claim a WiFi voucher from a printed receipt */
+/* pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: S, a voucher page could be any util page — kept by treating the receipt as a proof sheet with crop marks and orange construction */
+/* answered F16 · ::selection + caret-color declared below */
+@import "tailwindcss";
+
+:root {
+  --color-paper: oklch(97.2% 0.006 215);
+  --color-paper-2: oklch(94% 0.009 215);
+  --color-paper-3: oklch(90.5% 0.011 215);
+  --color-paper-hi: oklch(99% 0.004 215);
+  --color-ink: oklch(16% 0.032 250);
+  --color-ink-2: oklch(34% 0.022 245);
+  --color-muted: oklch(49% 0.018 240);
+  --color-rule: oklch(84% 0.01 225);
+  --color-accent: oklch(68% 0.172 50);
+  --color-accent-ink: oklch(16% 0.032 250);
+  --color-focus: oklch(52% 0.15 48);
+  --color-dot: color-mix(in oklab, var(--color-ink) 20%, transparent);
+  --color-mark: color-mix(in oklab, var(--color-ink) 72%, transparent);
+  --font-display: "Hedvig Letters Serif", ui-serif, Georgia, serif;
+  --font-body: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 3px;
+  --radius-pill: 3px;
+  --rule-hair: 1px;
+  --shadow-sheet:
+    1px 2px 0 color-mix(in oklab, var(--color-ink) 7%, transparent),
+    10px 18px 36px -14px color-mix(in oklab, var(--color-ink) 32%, transparent);
+  --tracking-display: -0.022em;
+  --display-weight: 400;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --dur-short: 140ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-paper-2: var(--color-paper-2);
+  --color-paper-3: var(--color-paper-3);
+  --color-ink: var(--color-ink);
+  --color-ink-2: var(--color-ink-2);
+  --color-muted: var(--color-muted);
+  --color-rule: var(--color-rule);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --radius-card: var(--radius-card);
+}
+
+html {
+  overflow-x: clip;
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+  font-family: var(--font-body);
+  line-height: 1.55;
+  caret-color: var(--color-focus);
+}
+
+body {
+  overflow-x: clip;
+  margin: 0;
+  min-height: 100dvh;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  font-optical-sizing: auto;
+  line-height: 1;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.label {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+/* the generated proof ground: dot grid + grain, hero/header only */
+.proof {
+  background-image:
+    var(--grain),
+    radial-gradient(circle at 1px 1px, var(--color-dot) 1px, transparent 1.4px);
+  background-size:
+    160px 160px,
+    24px 24px;
+}
+
+/* crop marks on every printed piece */
+.crop {
+  position: relative;
+  --l: 8px;
+  --o: 12px;
+}
+.crop::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--o));
+  pointer-events: none;
+  background:
+    linear-gradient(var(--color-mark), var(--color-mark)) 0 var(--o) / var(--l)
+      1px no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) var(--o) 0 / 1px
+      var(--l) no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) 100% var(--o) /
+      var(--l) 1px no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) calc(100% - var(--o))
+      0 / 1px var(--l) no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) 0
+      calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) var(--o) 100% / 1px
+      var(--l) no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) 100%
+      calc(100% - var(--o)) / var(--l) 1px no-repeat,
+    linear-gradient(var(--color-mark), var(--color-mark)) calc(100% - var(--o))
+      100% / 1px var(--l) no-repeat;
+}
+
+.sheet {
+  background: var(--color-paper-hi);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sheet);
+}
+
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  border: var(--rule-hair) solid var(--color-ink);
+  border-radius: 2px;
+  min-height: 48px;
+  padding: 0 var(--space-lg);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 1rem;
+  color: var(--color-ink);
+  background: var(--color-paper-hi);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-short) var(--ease-out),
+    color var(--dur-short) var(--ease-out);
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: var(--rule-hair) solid var(--color-mark);
+  border-radius: 1px;
+  pointer-events: none;
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+.btn:hover:not(:disabled) {
+  background: var(--color-paper-2);
+}
+.btn:active:not(:disabled) {
+  background: var(--color-paper-3);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn--primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.btn--primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 88%, var(--color-ink));
+}
+.btn--primary:active:not(:disabled) {
+  background: color-mix(in oklab, var(--color-accent) 76%, var(--color-ink));
+}
+
+.field {
+  border: var(--rule-hair) solid var(--color-muted);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-hi);
+  color: var(--color-ink);
+}
+
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.cred {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

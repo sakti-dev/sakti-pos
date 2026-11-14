@@ -1,0 +1,44 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "umkm-hotspot-api",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-11-09",
+  // required for Elysia v2 on Workers (docs: next.elysiajs.com → Integrations → Cloudflare Worker)
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "bun build.ts",
+  },
+  "routes": [{ "pattern": "hotspot.hieka.id", "custom_domain": true }],
+  // serves the portals SPA (uploaded under `spa/` — see plan Task 9)
+  "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
+  "vars": {
+    // real DB host (hostname only — the auth token is a secret below)
+    "TURSO_DATABASE_URL": "libsql://umkm-hotspot-ardizzy.aws-ap-southeast-1.turso.io",
+    // pilot tenant registry; phase 2 moves this to Turso via platform dashboard.
+    // restBaseUrl = Tunnel.id VPN Remote (SSTP sin18) forwarding port 3252 →
+    // router www:80 (REST). www is available-from the tunnel subnet only.
+    "TENANTS_JSON": "{\"warmindo-titik-temu\":{\"name\":\"Warmindo Titik Temu\",\"routerHost\":\"192.168.1.1\",\"restBaseUrl\":\"http://sin18.tunnel.id:3252\",\"apiUser\":\"hotspot-api\",\"maxSplits\":3}}",
+  },
+  // secrets (wrangler secret put, Task 9): VOUCHER_SECRET, TURSO_AUTH_TOKEN, TUNNEL_API_PASS
+
+  "env": {
+    // used by vitest (vitest.config.mts → wrangler.environment) — fixture values only
+    "test": {
+      "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
+      "vars": {
+        "TURSO_DATABASE_URL": "libsql://umkm-hotspot-test.local",
+        "VOUCHER_SECRET": "test-only-voucher-secret-do-not-use-in-production",
+        "TENANTS_JSON": "{\"warmindo-titik-temu\":{\"name\":\"Warmindo Titik Temu\",\"routerHost\":\"192.168.1.1\",\"restBaseUrl\":\"http://sin18.tunnel.id:3252\",\"apiUser\":\"hotspot-api\",\"maxSplits\":3}}",
+      },
+    },
+  },
+
+  "observability": {
+    "enabled": true,
+  },
+  "upload_source_maps": true,
+}

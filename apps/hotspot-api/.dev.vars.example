@@ -1,0 +1,16 @@
+# Copy to .dev.vars and fill in real local values. NEVER commit .dev.vars.
+# Production equivalents go to `wrangler secret put <NAME>` instead.
+
+# HMAC key for voucher payload signing/verification (32-byte hex).
+# Generate: openssl rand -hex 32
+# MUST match the key embedded in sakti-pos for the environment you target.
+VOUCHER_SECRET=<openssl rand -hex 32>
+
+# Turso — kosong sampai DB dibuat (Task 9):
+#   turso db create umkm-hotspot            → isi TURSO_DATABASE_URL
+#   turso db tokens create umkm-hotspot     → isi TURSO_AUTH_TOKEN
+TURSO_DATABASE_URL=
+TURSO_AUTH_TOKEN=
+
+# MikroTik API user password exposed via Tunnel.id remote port
+TUNNEL_API_PASS=<password>

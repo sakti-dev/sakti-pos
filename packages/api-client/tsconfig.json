@@ -1,0 +1,7 @@
+{
+  "extends": "../voucher-core/tsconfig.json",
+  "include": ["src"],
+  "compilerOptions": {
+    "types": []
+  }
+}
