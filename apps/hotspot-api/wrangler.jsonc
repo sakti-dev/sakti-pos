@@ -16,8 +16,9 @@
   // serves the portals SPA (uploaded under `spa/` — see plan Task 9)
   "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
   "vars": {
-    // real DB host (hostname only — the auth token is a secret below)
-    "TURSO_DATABASE_URL": "libsql://umkm-hotspot-ardizzy.aws-ap-southeast-1.turso.io"
+    // TURSO_DATABASE_URL is supplied by the deploy pipeline
+    // (`packages/deploy/deploy.ts` passes --var with the business DB libsql://
+    // URL; hostname intentionally NOT committed). Local dev: .dev.vars.
     // tenant config (name, router_host, router_rest_url, api_user, secret) now
     // lives in the hotspot_tenants table — seed via scripts/seed-tenant.ts
     // (TENANTS_JSON removed, plan Task 6). restBaseUrl = Tunnel.id VPN Remote
