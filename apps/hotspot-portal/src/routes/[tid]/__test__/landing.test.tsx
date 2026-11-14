@@ -1,5 +1,5 @@
 import { render } from "@solidjs/testing-library";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@solidjs/router"), async (importOriginal) => {
   const actual = await importOriginal<object>();
@@ -25,24 +25,32 @@ const historyEntry = {
 };
 
 /** resolves a minimal tenant config so the landing mounts immediately */
-vi.stubGlobal(
-  "fetch",
-  vi.fn(() => {
-    const response: Partial<Response> = {
-      json: () =>
-        Promise.resolve({
-          name: "Warmindo Titik Temu",
-          routerHost: "192.168.1.1",
-        }),
-      ok: true,
-    };
-    return Promise.resolve(response as Response);
-  })
-);
+const stubFetch = () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => {
+      const response: Partial<Response> = {
+        json: () =>
+          Promise.resolve({
+            name: "Warmindo Titik Temu",
+            routerHost: "192.168.1.1",
+          }),
+        ok: true,
+      };
+      return Promise.resolve(response as Response);
+    })
+  );
+};
 
 describe("landing", () => {
   beforeEach(() => {
+    stubFetch();
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    // suite runs with isolate:false — an unstubbed fetch would leak into later files
+    vi.unstubAllGlobals();
   });
 
   it("renders the scan section when no vouchers were claimed", async () => {
