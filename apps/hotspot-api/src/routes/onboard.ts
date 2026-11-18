@@ -164,7 +164,7 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   }
   if (knobs.dnsMode === "doh") {
     cmd(
-      '/ip dns set use-doh-server="https://cloudflare-dns.com/dns-query" verify-doh-cert=no'
+      '/ip dns set use-doh-server="https://cloudflare-dns.com/dns-query" verify-doh-cert=yes'
     );
   }
   cmd("");

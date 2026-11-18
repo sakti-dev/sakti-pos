@@ -121,10 +121,10 @@ describe("knob: dnsMode", () => {
     expect(rsc).toContain("/ip dns set");
     expect(rsc).not.toContain("use-doh-server");
   });
-  it("doh → use-doh-server cloudflare + verify-doh-cert=no", () => {
+  it("doh → use-doh-server cloudflare + verify-doh-cert=yes", () => {
     const rsc = render({ knobs: { ...KNOBS, dnsMode: "doh" } });
     expect(rsc).toContain("use-doh-server");
-    expect(rsc).toContain("verify-doh-cert=no");
+    expect(rsc).toContain("verify-doh-cert=yes");
   });
 });
 
