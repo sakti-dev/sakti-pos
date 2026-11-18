@@ -37,6 +37,7 @@ export const env = createEnv({
     // DB = the business Turso above (BUSINESS_TURSO_* reused). Key names
     // mirror apps/hotspot-api/.dev.vars (seed-tenant.ts / gen-voucher.ts).
     HOTSPOT_VOUCHER_SECRET: z.string().min(10),
+  HOTSPOT_INTERNAL_KEY: z.string().min(20),
     HOTSPOT_TUNNEL_API_PASS: z.string().min(5),
     // Tunnel.id forwarding URL for the router REST API — not secret.
     // Optional: seed defaults restBaseUrl to "" when absent.

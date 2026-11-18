@@ -128,6 +128,7 @@ const hotspotSecrets: [string, string][] = [
   ["VOUCHER_SECRET", env.HOTSPOT_VOUCHER_SECRET],
   ["TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
   ["TUNNEL_API_PASS", env.HOTSPOT_TUNNEL_API_PASS],
+  ["HOTSPOT_INTERNAL_KEY", env.HOTSPOT_INTERNAL_KEY],
 ];
 for (const [name, value] of hotspotSecrets) {
   putSecret(hotspotDir, name, value);
