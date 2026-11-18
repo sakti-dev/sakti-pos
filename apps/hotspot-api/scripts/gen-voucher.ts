@@ -5,9 +5,9 @@
  * collides with a previously claimed voucher.
  *
  * Usage: bun run hotspot:voucher    (from repo root)
- *        bun apps/api/scripts/gen-voucher.ts [--dur 180] [--max-s 3] [--host 192.168.1.1] [--out <file>]
+ *        bun apps/api/scripts/gen-voucher.ts [--dur 180] [--max-s 3] [--host 192.168.1.1]
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { encodeVoucher } from "@repo/voucher-core";
@@ -54,9 +54,11 @@ const { p, sig } = await encodeVoucher(payload, secret);
 const routerHost = flag("host", "192.168.1.1");
 const url = `http://${routerHost}/login?p=${p}&sig=${sig}`;
 
-const outPath = flag("out", `voucher-${tx}.png`);
-await QRCode.toFile(outPath, url, { margin: 2, width: 512 });
-writeFileSync(outPath.replace(/\.png$/u, ".url.txt"), url);
+const qrTerminal = await QRCode.toString(url, {
+  margin: 1,
+  small: true,
+  type: "terminal",
+});
 
 const expires = new Date(payload.exp * 1000).toLocaleString("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -65,5 +67,5 @@ console.log(`tx       : ${payload.tx}`);
 console.log(`durasi   : ${payload.dur} menit per device`);
 console.log(`max split: ${payload.max_s} device`);
 console.log(`expired  : ${expires} WIB`);
-console.log(`QR       : ${path.resolve(outPath)}`);
-console.log(`URL      : ${outPath.replace(/\.png$/u, ".url.txt")}`);
+console.log(`URL      : ${url}`);
+console.log(qrTerminal);
