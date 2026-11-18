@@ -102,6 +102,8 @@ const brandingOf = (tenant: {
 
 export const DEFAULT_KNOBS: OnboardingKnobs = {
   dnsMode: "isp",
+  dnsServers: "1.1.1.1,8.8.8.8",
+  dohServer: "https://cloudflare-dns.com/dns-query",
   extraDomains: [],
   lanSubnet: "192.168.1.0/24",
   portalBaseline: [],

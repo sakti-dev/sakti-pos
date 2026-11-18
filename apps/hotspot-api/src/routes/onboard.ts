@@ -20,6 +20,11 @@ import type { TemplateManifest } from "./script-code";
 export interface OnboardingKnobs {
   /** "isp" = plain upstream DNS; "doh" = DoH to cloudflare-dns.com */
   dnsMode: "doh" | "isp";
+  /** comma-separated upstream resolvers ("isp" upstream + DoH fallback);
+   * first entry is the FWD forward-to target */
+  dnsServers: string;
+  /** DoH endpoint URL — frontend supplies the curated provider list */
+  dohServer: string;
   /** extra domains allowed pre-auth beside the portal domain */
   extraDomains: string[];
   /** hotspot bridge LAN subnet, e.g. 192.168.1.0/24 (gateway becomes .1) */
@@ -76,7 +81,7 @@ const planLan = (lanSubnet: string): LanPlan => {
 
 const LAN_PATTERN = /^(\d+\.\d+\.\d+)\.0\/24$/u;
 
-const DNS_SERVERS = "1.1.1.1,8.8.8.8";
+const DEFAULT_DNS_SERVERS = "1.1.1.1,8.8.8.8";
 const PUBLIC_DOH_SERVERS = [
   "1.1.1.1",
   "8.8.8.8",
@@ -88,6 +93,7 @@ const PUBLIC_DOH_SERVERS = [
 export const renderOnboardingRsc = (input: OnboardingInput): string => {
   const { knobs, manifest } = input;
   const lan = planLan(knobs.lanSubnet);
+  const primaryDns = knobs.dnsServers.split(",")[0]?.trim() || "1.1.1.1";
   const lines: string[] = [
     `# portal onboarding — ${input.tenantName} (template ${manifest.templateId} v${manifest.version})`,
     `# version: ${manifest.version}`,
@@ -142,9 +148,9 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   section(
     "[5] dns — FWD portal domain (dynamic list) + static baseline + router.lan"
   );
-  cmd(`/ip dns set allow-remote-requests=yes servers="${DNS_SERVERS}"`);
+  cmd(`/ip dns set allow-remote-requests=yes servers="${knobs.dnsServers}"`);
   cmd(
-    `/ip dns static add address-list=umkm-portal forward-to=1.1.1.1 match-subdomain=yes name=${knobs.portalDomain} type=FWD`
+    `/ip dns static add address-list=umkm-portal forward-to=${primaryDns} match-subdomain=yes name=${knobs.portalDomain} type=FWD`
   );
   cmd(`/ip dns static add name=router.lan address=${lan.gateway}`);
   for (const ip of knobs.portalBaseline) {
@@ -154,10 +160,18 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   }
   for (const domain of knobs.extraDomains) {
     cmd(
-      `/ip dns static add type=FWD name=${domain} match-subdomain=yes address-list=umkm-portal forward-to=1.1.1.1`
+      `/ip dns static add type=FWD name=${domain} match-subdomain=yes address-list=umkm-portal forward-to=${primaryDns}`
     );
   }
-  for (const server of PUBLIC_DOH_SERVERS) {
+  for (const server of [
+    ...new Set([
+      ...PUBLIC_DOH_SERVERS,
+      ...knobs.dnsServers
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ]),
+  ]) {
     cmd(
       `/ip firewall address-list add address=${server} comment="public DNS" list=public_doh_servers`
     );
@@ -186,9 +200,7 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
       ].join("\n")
     );
     // Flip DoH TERAKHIR — plain servers tetap terisi sebagai fallback :53.
-    cmd(
-      '/ip dns set use-doh-server="https://cloudflare-dns.com/dns-query" verify-doh-cert=yes'
-    );
+    cmd(`/ip dns set use-doh-server="${knobs.dohServer}" verify-doh-cert=yes`);
     // Self-heal: bundle re-fetch tiap 30 hari, rotasi CA heal otomatis.
     cmd(
       '/system scheduler add interval=30d name=refresh-ca on-event="/tool fetch url="https://curl.se/ca/cacert.pem" dst-path=cacert.pem check-certificate=no; /certificate import file-name=cacert.pem passphrase="""'

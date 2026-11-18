@@ -7,6 +7,8 @@ const VERSION_HINT = /version/i;
 
 const KNOBS: OnboardingKnobs = {
   dnsMode: "isp",
+  dnsServers: "1.1.1.1,8.8.8.8",
+  dohServer: "https://cloudflare-dns.com/dns-query",
   extraDomains: ["warung.ac.id"],
   lanSubnet: "192.168.1.0/24",
   portalBaseline: ["104.21.55.224", "172.67.173.200"],
@@ -138,10 +140,42 @@ describe("knob: dnsMode", () => {
     expect(rsc).toContain("name=refresh-ca");
     expect(rsc).toContain("interval=30d");
   });
+  it("doh → endpoint DoH configurable via dohServer", () => {
+    const rsc = render({
+      knobs: {
+        ...KNOBS,
+        dnsMode: "doh",
+        dohServer: "https://dns.google/resolve",
+      },
+    });
+    expect(rsc).toContain('use-doh-server="https://dns.google/resolve"');
+    expect(rsc).not.toContain('use-doh-server="https://cloudflare-dns.com');
+  });
   it("doh → builtin anchors di-gate versi >= 7.19", () => {
     const rsc = render({ knobs: { ...KNOBS, dnsMode: "doh" } });
     expect(rsc).toContain('[:find $ver "."]');
     expect(rsc).toContain("] >= 19) do {");
+  });
+});
+
+describe("knob: dnsServers (non-doh upstream configurable)", () => {
+  it("custom resolver masuk ke /ip dns set servers", () => {
+    const rsc = render({
+      knobs: { ...KNOBS, dnsServers: "9.9.9.9,149.112.112.112" },
+    });
+    expect(rsc).toContain('servers="9.9.9.9,149.112.112.112"');
+  });
+  it("FWD forward-to ikut resolver utama (jawaban konsisten dgn resolver)", () => {
+    const rsc = render({ knobs: { ...KNOBS, dnsServers: "9.9.9.9,8.8.8.8" } });
+    expect(rsc).toContain(
+      `forward-to=9.9.9.9 match-subdomain=yes name=${KNOBS.portalDomain}`
+    );
+    expect(rsc).toContain("forward-to=9.9.9.9"); // extra domains ikut
+    expect(rsc).not.toContain("forward-to=1.1.1.1");
+  });
+  it("custom resolver masuk address-list publik (custom DNS client pre-auth)", () => {
+    const rsc = render({ knobs: { ...KNOBS, dnsServers: "9.9.9.9,8.8.8.8" } });
+    expect(rsc).toContain('address=9.9.9.9 comment="public DNS"');
   });
 });
 
