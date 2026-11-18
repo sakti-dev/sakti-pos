@@ -1,0 +1,1 @@
+ALTER TABLE `hotspot_tenants` ADD `config` text;

@@ -43,6 +43,7 @@ describe("hotspot-db schema (structural, design §3)", () => {
       "template_id",
       "branding",
       "script_code",
+      "config",
       "status",
       "created_at",
       "updated_at",
