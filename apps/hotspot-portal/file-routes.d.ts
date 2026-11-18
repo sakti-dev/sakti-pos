@@ -43,7 +43,7 @@ declare module "virtual:file-routes" {
     {
       path: "/:tid/claim";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[tid]/claim"), Extract<"default", keyof typeof import("./src/routes/[tid]/claim")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[tid]/claim"), Extract<"ClaimView" | "default", keyof typeof import("./src/routes/[tid]/claim")>>>;
       $$route?: undefined;
     },
     {
@@ -51,6 +51,12 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[tid]/index"), Extract<"default", keyof typeof import("./src/routes/[tid]/index")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[tid]/index"), Extract<"route", keyof typeof import("./src/routes/[tid]/index")>>>;
+    },
+    {
+      path: "/login";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/login"), Extract<"default", keyof typeof import("./src/routes/login")>>>;
+      $$route?: undefined;
     }
   ];
   export default routes;
@@ -74,10 +80,18 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
+      path: "/login";
+      id: "/login";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/login"), Extract<"default", keyof typeof import("./src/routes/login")>>>;
+      $$route?: undefined;
+      children?: undefined;
+    },
+    {
       path: "/:tid/claim";
       id: "/:tid/claim";
       page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[tid]/claim"), Extract<"default", keyof typeof import("./src/routes/[tid]/claim")>>>;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[tid]/claim"), Extract<"ClaimView" | "default", keyof typeof import("./src/routes/[tid]/claim")>>>;
       $$route?: undefined;
       children?: undefined;
     }

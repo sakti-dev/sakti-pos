@@ -4,8 +4,8 @@
  * apps/api/.dev.vars. Every run produces a unique `tx`, so re-running never
  * collides with a previously claimed voucher.
  *
- * Usage: bun run voucher            (from repo root)
- *        bun apps/api/scripts/gen-voucher.ts [--dur 180] [--max-s 3] [--out <file>]
+ * Usage: bun run hotspot:voucher    (from repo root)
+ *        bun apps/api/scripts/gen-voucher.ts [--dur 180] [--max-s 3] [--host 192.168.1.1] [--out <file>]
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -48,7 +48,11 @@ const payload = {
 };
 
 const { p, sig } = await encodeVoucher(payload, secret);
-const url = `https://hotspot.hieka.id/${tid}/claim?p=${p}&sig=${sig}`;
+// §8: the QR points at the ROUTER, not the CF SPA — captive intercept
+// serves login.html, which captures p/sig from $(link-orig) (the original
+// URL the guest requested) and hands them into the claim flow.
+const routerHost = flag("host", "192.168.1.1");
+const url = `http://${routerHost}/login?p=${p}&sig=${sig}`;
 
 const outPath = flag("out", `voucher-${tx}.png`);
 await QRCode.toFile(outPath, url, { margin: 2, width: 512 });

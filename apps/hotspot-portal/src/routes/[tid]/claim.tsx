@@ -83,29 +83,25 @@ const CredentialRow = (props: {
 
 type Stage = "ready" | "submitting" | "result" | "failed";
 
-export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
+export interface ClaimViewProps {
+  /** already-validated claim params (p + sig) — null means nothing to claim */
+  params: { p: string; sig: string } | null;
+  /** tenant slug the voucher must belong to */
+  tid: string;
+}
+
+/**
+ * The whole claim flow, decoupled from WHERE the params came from: the
+ * CF-hosted claim page parses them out of its own URL (ClaimPage below);
+ * the router-hosted /login entry gets them out of window.HOTSPOT.linkOrig.
+ */
+export function ClaimView(props: ClaimViewProps) {
   const navigate = useNavigate();
-  const tid = () => props.params.tid;
+  const tid = props.tid;
 
-  // The claim URL must be this origin, this tenant, and carry p + sig.
-  const scanned = createMemo(() => {
-    const scannedResult = claimFromScannedText(
-      window.location.href,
-      tid(),
-      window.location.origin
-    );
-    return "p" in scannedResult
-      ? { p: scannedResult.p, sig: scannedResult.sig }
-      : null;
-  });
-
-  const voucher = createMemo(() => {
-    const params = scanned();
-    return voucherFromParams(
-      params ? { p: params.p, sig: params.sig } : null,
-      Math.floor(Date.now() / 1000)
-    );
-  });
+  const voucher = createMemo(() =>
+    voucherFromParams(props.params, Math.floor(Date.now() / 1000))
+  );
 
   // tenant mismatch: scanned() already rejects a different slug, but the
   // payload's own tid must also match the router slug
@@ -114,7 +110,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
     if (!("payload" in parsed && parsed.payload)) {
       return false;
     }
-    return parsed.payload.tid !== tid();
+    return parsed.payload.tid !== tid;
   });
 
   const initialStage = (): Stage => {
@@ -125,7 +121,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
     if (parsed.expired) {
       return "failed";
     }
-    if (parsed.payload.tid !== tid()) {
+    if (parsed.payload.tid !== tid) {
       return "failed";
     }
     return "ready";
@@ -196,7 +192,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
         routerHost: outcome.routerHost,
         savedAt: Date.now(),
         sig: params.sig,
-        tid: tid(),
+        tid,
         tx: claimed.tx,
       });
       setResult({ accounts: outcome.accounts, routerHost: outcome.routerHost });
@@ -214,7 +210,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
     setStage(payload() ? "ready" : "failed");
   };
 
-  const backHome = () => navigate(`/${tid()}`);
+  const backHome = () => navigate(`/${tid}`);
 
   const failReason = createMemo(() => failureText() || failureCopy());
 
@@ -226,7 +222,7 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
         style={{ "border-color": "var(--color-rule)" }}
       >
         <p class="label">Klaim voucher WiFi</p>
-        <h1 class="mt-2 text-3xl">{tid().replaceAll("-", " ")}</h1>
+        <h1 class="mt-2 text-3xl">{tid.replaceAll("-", " ")}</h1>
       </header>
 
       <Show when={stage() === "ready" || stage() === "submitting"}>
@@ -348,4 +344,19 @@ export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
       <TraceDebug />
     </div>
   );
+}
+
+/**
+ * CF-hosted route: /:tid/claim. The scanned/voucher URL must be this origin,
+ * this tenant, and carry p + sig — validated here, then handed to ClaimView.
+ */
+export default function ClaimPage(props: RouteProps<"/:tid/claim">) {
+  const tid = props.params.tid;
+  const scanned = claimFromScannedText(
+    window.location.href,
+    tid,
+    window.location.origin
+  );
+  const params = "p" in scanned ? { p: scanned.p, sig: scanned.sig } : null;
+  return <ClaimView params={params} tid={tid} />;
 }

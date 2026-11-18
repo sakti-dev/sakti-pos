@@ -6,6 +6,12 @@ import type { ParentProps } from "solid-js";
 // client JS. <HydrationScript /> is stripped from the prerendered shell in
 // client mode and activates under `ssr: true`. Delete this file to fall
 // back to the plugin's built-in shell.
+// The router-hosted build is served BEFORE the guest can reach the
+// internet — the Google Fonts hosts are unreachable there, so the font
+// links are stripped in --mode router (system-font fallbacks still apply
+// via the --font-* token chains in App.css).
+const routerMode = import.meta.env.MODE === "router";
+
 export default function Document(props: ParentProps) {
   return (
     <html lang="id">
@@ -18,16 +24,20 @@ export default function Document(props: ParentProps) {
         />
         <link href="/favicon.ico" rel="icon" />
         <title>Hotspot WiFi</title>
-        <link href="https://fonts.googleapis.com" rel="preconnect" />
-        <link
-          crossorigin="anonymous"
-          href="https://fonts.gstatic.com"
-          rel="preconnect"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Geist:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
+        {routerMode ? null : (
+          <>
+            <link href="https://fonts.googleapis.com" rel="preconnect" />
+            <link
+              crossorigin="anonymous"
+              href="https://fonts.gstatic.com"
+              rel="preconnect"
+            />
+            <link
+              href="https://fonts.googleapis.com/css2?family=Hedvig+Letters+Serif:opsz@12..24&family=Geist:wght@400;500&display=swap"
+              rel="stylesheet"
+            />
+          </>
+        )}
         <HydrationScript />
       </head>
       <body>{props.children}</body>

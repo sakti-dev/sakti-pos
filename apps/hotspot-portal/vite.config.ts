@@ -7,21 +7,18 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
     target: "esnext",
+    // both variants build to dist/client; the router layout (login.html at
+    // the root, hotspot-flash ready) is assembled by scripts/build-router.mts
+    // into dist/router — the turnkey client environment pins its own outDir
   },
-  // Turnkey client mode: no index.html and no mount file — the plugin generates
-  // the entries around src/App.tsx (wrapped in src/Document.tsx) and `vite build`
-  // prerenders the shell into a purely static dist/client.
   plugins: [
-    // `extensions` makes @solidjs/vite-plugin also compile the `?pick=` route
-    // modules the fileRoutes plugin emits (their ids end in a query string).
-    // add `ssr: true` for streaming SSR
     solid({ diagnostics: true, extensions: [".jsx", ".tsx"], start: true }),
     fileRoutes({ types: true }),
     tailwindcss(),
   ],
   server: {
     port: 3000,
-    // dev only: the API Worker runs separately (`bun run dev` in apps/api);
+    // dev only: the API Worker runs separately (bun run dev in hotspot-api);
     // in production the same Worker serves both /api and this SPA
     proxy: {
       "/api": "http://localhost:8787",

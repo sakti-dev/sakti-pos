@@ -1,5 +1,13 @@
 import type { ChildAccount } from "@repo/voucher-core";
 
+/**
+ * API origin. Same-origin (CF-hosted Worker) when unset; the router-hosted
+ * build bakes the worker URL via .env.router (VITE_API_BASE) and calls it
+ * cross-origin (CORS is permissive by design §8 — defense is HMAC).
+ * Read lazily so vi.stubEnv can vary it in tests.
+ */
+const apiBase = (): string => (import.meta.env.VITE_API_BASE ?? "") as string;
+
 /** Same-origin API: the Worker serves both this SPA and /api/v1/*. */
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -32,7 +40,7 @@ export const postSplit = async (
   const started = performance.now();
   let response: Response;
   try {
-    response = await fetchImpl("/api/v1/split", {
+    response = await fetchImpl(`${apiBase()}/api/v1/split`, {
       body: JSON.stringify({
         p: body.p,
         sig: body.sig,
@@ -84,7 +92,7 @@ export const getTenantConfig = async (
   tid: string
 ): Promise<TenantConfig> => {
   const response = await fetchImpl(
-    `/api/v1/tenant/${encodeURIComponent(tid)}/config`
+    `${apiBase()}/api/v1/tenant/${encodeURIComponent(tid)}/config`
   );
   if (!response.ok) {
     throw new Error(`tenant config failed: ${response.status}`);
