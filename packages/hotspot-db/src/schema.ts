@@ -34,6 +34,9 @@ export const hotspotTenants = sqliteTable("hotspot_tenants", {
   /** Bearer capability untuk GET /script/:code — kode onboarding .rsc per tenant
    * (uuid v7 tanpa strip; null = belum di-generate oleh seed/onboarding). */
   scriptCode: text("script_code"),
+  /** onboarding knobs (lanSubnet, dnsMode, rateLimit, extraDomains, …) —
+   * defaults resolved in the .rsc generator; NULL = all defaults */
+  config: text("config", { mode: "json" }),
   /** Provisioning state */
   status: text("status").notNull(),
   createdAt: text("created_at").notNull(),

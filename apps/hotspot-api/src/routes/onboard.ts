@@ -1,3 +1,5 @@
+import type { TemplateManifest } from "./script-code";
+
 /**
  * Onboarding .rsc generator (design §6) — pure renderer, no I/O. One labelled,
  * auditable section per mandatory-core step, knobs drive the variable bits.
@@ -5,15 +7,17 @@
  * already has internet and a sane RouterOS version, and a backup always runs
  * first. Phase E layers extra knobs around this same function.
  *
+ * ONE script does everything: sections [0]–[11] stand up the infra + hotspot
+ * + captive stack, section [12] fetches the portal bundle itself (login.html,
+ * assets, native pages — immutable files from the shared template, size-
+ * verified) plus the per-tenant config.json/branding.css, then /imports it.
+ * No second .rsc, no manual commands after import.
+ *
  * Secrets: apiPassword is only ever embedded in section [10] (the /user add
  * line) — never in comments or anywhere else.
  */
 
 export interface OnboardingKnobs {
-  /** REST user allowed to reach /rest from the tunnel subnet */
-  apiPassword: string;
-  /** REST user name (design: hotspot-api) */
-  apiUser: string;
   /** "isp" = plain upstream DNS; "doh" = DoH to cloudflare-dns.com */
   dnsMode: "doh" | "isp";
   /** extra domains allowed pre-auth beside the portal domain */
@@ -24,16 +28,29 @@ export interface OnboardingKnobs {
   portalBaseline: string[];
   /** portal domain (login + API host) — DNS FWD + address-list + walled */
   portalDomain: string;
-  /** absolute /script/:code URL — section [12] fetch+imports the portal bundle */
-  portalScriptUrl: string;
   /** voucher_user burst scheme; "off" = no rate limit at all */
   rateLimit: string;
   /** enable RoMON (needed for remote management through the hAP path) */
   romon: boolean;
-  /** identity + wordmark */
-  tenantName: string;
   /** tunnel subnet allowed to hit the www service (Tunnel.id SSTP) */
   tunnelSubnet: string;
+}
+
+export interface OnboardingInput {
+  /** REST user password — embedded ONLY in section [10] */
+  apiPassword: string;
+  /** REST user name (design: hotspot-api) */
+  apiUser: string;
+  /** public base URL (portal-file + portal-data URLs hang off it) */
+  baseUrl: string;
+  /** bearer capability code — also used by /portal-data/:code/* URLs */
+  code: string;
+  /** onboarding knobs — defaults merged by the caller */
+  knobs: OnboardingKnobs;
+  /** the tenant's template manifest — drives section [12] file fetches */
+  manifest: TemplateManifest;
+  /** identity + wordmark */
+  tenantName: string;
 }
 
 interface LanPlan {
@@ -68,9 +85,13 @@ const PUBLIC_DOH_SERVERS = [
   "149.112.112.112",
 ];
 
-export const renderOnboardingRsc = (knobs: OnboardingKnobs): string => {
+export const renderOnboardingRsc = (input: OnboardingInput): string => {
+  const { knobs, manifest } = input;
   const lan = planLan(knobs.lanSubnet);
-  const lines: string[] = [];
+  const lines: string[] = [
+    `# portal onboarding — ${input.tenantName} (template ${manifest.templateId} v${manifest.version})`,
+    `# version: ${manifest.version}`,
+  ];
 
   const section = (label: string) => {
     lines.push(`\n# ${label}`);
@@ -104,7 +125,7 @@ export const renderOnboardingRsc = (knobs: OnboardingKnobs): string => {
   cmd("");
 
   section("[3] identity — matches portal URL tenant");
-  cmd(`/system identity set name="${knobs.tenantName}"`);
+  cmd(`/system identity set name="${input.tenantName}"`);
   cmd("");
 
   section("[4] lan — bridge .1, dhcp pool .6–.254 (.2–.5 reserved AP)");
@@ -210,7 +231,7 @@ export const renderOnboardingRsc = (knobs: OnboardingKnobs): string => {
     `/user group add name=apiw policy="read,write,api,rest-api,!local,!telnet,!ssh,!ftp,!reboot,!policy,!test,!winbox,!password,!web,!sniff,!sensitive,!romon"`
   );
   cmd(
-    `/user add group=apiw name="${knobs.apiUser}" password="${knobs.apiPassword}"`
+    `/user add group=apiw name="${input.apiUser}" password="${input.apiPassword}"`
   );
   cmd(`/ip service set www address=${knobs.tunnelSubnet}`);
   cmd("");
@@ -221,12 +242,38 @@ export const renderOnboardingRsc = (knobs: OnboardingKnobs): string => {
     cmd("");
   }
 
-  section("[12] portal — fetch + import bundle via /script/:code");
-  cmd(
-    `:do {/tool fetch url="${knobs.portalScriptUrl}" dst-path="portal-update.rsc" mode=https} on-error={:error "onboarding: portal-update.rsc gagal diambil — jalankan ulang"}`
+  // section [12] — the portal bundle itself: immutable template files from
+  // /portal-file/* (size-verified after each fetch — the version path is
+  // content-hashed, so the sizes are exact) + the two per-tenant branding
+  // files from /portal-data/:code/* (existence-checked only — their size
+  // legitimately varies). After this section the hotspot is fully dressed.
+  section(
+    `[12] portal — fetch bundle template ${manifest.templateId} v${manifest.version} + branding`
   );
-  cmd("/import file-name=portal-update.rsc");
-  cmd(":delay 2s");
+  const filePrefix = `portal-file/${manifest.templateId}/${manifest.version}`;
+  for (const file of manifest.files) {
+    const url = `${input.baseUrl}/${filePrefix}/${file.path}`;
+    const dst = `flash/hotspot/${file.path}`;
+    cmd(
+      `:do {/tool fetch url="${url}" dst-path="${dst}" mode=https} on-error={:log error "onboarding: fetch gagal ${file.path}"}`
+    );
+    cmd(
+      `:if ([:len [/file find name="${dst}"]] = 0) do {:log error "onboarding: file hilang ${file.path}"}`
+    );
+    cmd(
+      `:if ([/file get [find name="${dst}"] size] != ${file.size}) do {:log error "onboarding: ukuran salah ${file.path}"}`
+    );
+  }
+  for (const dynamic of ["config.json", "branding.css"]) {
+    const url = `${input.baseUrl}/portal-data/${input.code}/${dynamic}`;
+    const dst = `flash/hotspot/${dynamic}`;
+    cmd(
+      `:do {/tool fetch url="${url}" dst-path="${dst}" mode=https} on-error={:log error "onboarding: fetch gagal ${dynamic}"}`
+    );
+    cmd(
+      `:if ([:len [/file find name="${dst}"]] = 0) do {:log error "onboarding: file hilang ${dynamic}"}`
+    );
+  }
   cmd("");
 
   return `${lines.join("\n")}\n`;

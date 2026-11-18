@@ -4,7 +4,6 @@ import type { Db } from "../src/db/client";
 import {
   newScriptCode,
   type PortalScriptDeps,
-  renderPortalUpdateRsc,
   SCRIPT_CODE_LENGTH,
   scriptDownloadOutcome,
   type TemplateManifest,
@@ -93,7 +92,7 @@ describe("scriptDownloadOutcome (GET /script/:code)", () => {
     expect(outcome.status).toBe(200);
     expect(outcome.headers["content-type"]).toContain("text/plain");
     expect(outcome.headers["content-disposition"]).toContain(
-      `portal-${WARMINDO_SEED.slug}-v${VERSION}.rsc`
+      `onboarding-${WARMINDO_SEED.slug}-v${VERSION}.rsc`
     );
 
     // statis: URL immutable tenant-agnostic (cache berbagi lintas warung),
@@ -116,6 +115,12 @@ describe("scriptDownloadOutcome (GET /script/:code)", () => {
     // var RouterOS hotspot tidak boleh bocor ke .rsc (ini update script,
     // bukan template portal yang di-substitute router)
     expect(outcome.body).not.toMatch(HOTSPOT_VAR_PATTERN);
+    // satu script: onboarding sections ada di body yang sama
+    expect(outcome.body).toContain("# [0] pre-flight");
+    expect(outcome.body).toContain("# [12] portal");
+    expect(outcome.body).toContain(
+      `/system identity set name="${WARMINDO_SEED.name}"`
+    );
   });
 
   it("404 saat pointer current template hilang tapi manifest ada", async () => {
@@ -128,18 +133,19 @@ describe("scriptDownloadOutcome (GET /script/:code)", () => {
   });
 });
 
-describe("renderPortalUpdateRsc (pure renderer — phase E layering point)", () => {
-  it("deterministik dan berlabel audit yang jelas", () => {
-    const render = () =>
-      renderPortalUpdateRsc({
-        baseUrl: BASE_URL,
-        code: CODE,
-        manifest: MANIFEST,
-        tenantName: WARMINDO_SEED.name,
-      });
-    expect(render()).toBe(render());
-    expect(render()).toContain(`# portal update — ${WARMINDO_SEED.name}`);
-    expect(render()).toContain(`# version: ${VERSION}`);
+describe("scriptDownloadOutcome (determinisme — audit trail)", () => {
+  it("render ulang konten sama → byte-identik", async () => {
+    const bucket = mkBucket({
+      [`portal-templates/${TEMPLATE}/current`]: VERSION,
+      [`portal-templates/${TEMPLATE}/v${VERSION}/manifest.json`]:
+        JSON.stringify(MANIFEST),
+    });
+    const a = await scriptDownloadOutcome(mkDeps({ bucket }), CODE);
+    const b = await scriptDownloadOutcome(mkDeps({ bucket }), CODE);
+    expect(a.status).toBe(200);
+    expect(a.body).toBe(b.body);
+    expect(a.body).toContain(`# portal onboarding — ${WARMINDO_SEED.name}`);
+    expect(a.body).toContain(`# version: ${VERSION}`);
   });
 });
 

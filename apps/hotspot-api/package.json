@@ -9,8 +9,6 @@
     "test": "bun build.ts && vitest run",
     "build:portal-fixture": "bun scripts/build-portal-fixture.ts",
     "cf-typegen": "wrangler types",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "bun --env-file=.dev.vars drizzle-kit migrate",
     "lint": "ultracite check"
   },
   "dependencies": {
@@ -28,7 +26,6 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.4.3",
     "@types/node": "^26.6.6",
-    "drizzle-kit": "^0.31.10",
     "esbuild": "^0.28.2",
     "typescript": "^5.5.2",
     "vitest": "~5.0.3",

@@ -93,6 +93,7 @@ export const createFakeTenantClient = (tenants: SeedTenant[]) => ({
         t.branding == null ? null : JSON.stringify(t.branding), // branding
         // (kolom json drizzle mem-parse string — libsql asli mengembalikan teks)
         t.scriptCode ?? null, // script_code (bearer capability)
+        t.config == null ? null : JSON.stringify(t.config), // config
         "active", // status
         "", // created_at
         "", // updated_at
