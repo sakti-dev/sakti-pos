@@ -19,6 +19,7 @@ const TENANT_COLUMNS = [
   "api_password",
   "template_id",
   "branding",
+  "script_code",
   "status",
   "created_at",
   "updated_at",
@@ -26,6 +27,8 @@ const TENANT_COLUMNS = [
 
 export interface SeedTenant {
   apiUser: string;
+  /** bearer capability untuk GET /script/:code (null = belum di-generate) */
+  scriptCode?: string;
   name: string;
   routerHost: string;
   routerRestUrl: string;
@@ -79,6 +82,7 @@ export const createFakeTenantClient = (tenants: SeedTenant[]) => ({
         "", // api_password
         "default", // template_id
         null, // branding
+        t.scriptCode ?? null, // script_code (bearer capability)
         "active", // status
         "", // created_at
         "", // updated_at

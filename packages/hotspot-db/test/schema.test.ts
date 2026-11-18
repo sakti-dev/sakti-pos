@@ -42,6 +42,7 @@ describe("hotspot-db schema (structural, design §3)", () => {
       "api_password",
       "template_id",
       "branding",
+      "script_code",
       "status",
       "created_at",
       "updated_at",

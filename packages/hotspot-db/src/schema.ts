@@ -31,6 +31,9 @@ export const hotspotTenants = sqliteTable("hotspot_tenants", {
   templateId: text("template_id").notNull(),
   /** Per-tenant overrides (colors, logo, ssid, …) */
   branding: text("branding", { mode: "json" }),
+  /** Bearer capability untuk GET /script/:code — kode onboarding .rsc per tenant
+   * (uuid v7 tanpa strip; null = belum di-generate oleh seed/onboarding). */
+  scriptCode: text("script_code"),
   /** Provisioning state */
   status: text("status").notNull(),
   createdAt: text("created_at").notNull(),

@@ -1,0 +1,1 @@
+ALTER TABLE `hotspot_tenants` ADD `script_code` text;

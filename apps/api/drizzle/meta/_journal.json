@@ -15,6 +15,13 @@
       "when": 1794667829194,
       "tag": "0001_equal_dreaming_celestial",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795030989679,
+      "tag": "0002_tenant-script-code",
+      "breakpoints": true
     }
   ]
 }

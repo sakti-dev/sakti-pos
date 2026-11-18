@@ -14,6 +14,8 @@ import { hotspotTenants } from "@repo/hotspot-db";
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 
+import { newScriptCode } from "../src/routes/script-code";
+
 const PILOT_SLUG = "warmindo-titik-temu";
 const PILOT_NAME = "Warmindo Titik Temu";
 const PILOT_ROUTER_HOST = "192.168.1.1";
@@ -45,6 +47,7 @@ const row = {
   routerHost: PILOT_ROUTER_HOST,
   routerRestUrl: process.env.REST_BASE_URL ?? "",
   secret: requiredEnv("HOTSPOT_VOUCHER_SECRET"),
+  scriptCode: newScriptCode(),
   slug: PILOT_SLUG,
   status: "active",
   templateId: "default",
@@ -56,7 +59,13 @@ await db
   .onConflictDoUpdate({
     // bare column name — drizzle's default emits a table-qualified target,
     // which SQLite rejects against the hotspot_tenants_slug_unique index
-    set: { ...row, updatedAt: now },
+    set: {
+      ...row,
+      updatedAt: now,
+      // capability code NEVER rotates on re-seed — an already-issued
+      // /script/<code> URL must keep working (SQL-side coalesce)
+      scriptCode: sql`coalesce(${hotspotTenants.scriptCode}, excluded.script_code)`,
+    },
     target: sql`slug`,
   });
 
