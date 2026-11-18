@@ -121,10 +121,27 @@ describe("knob: dnsMode", () => {
     expect(rsc).toContain("/ip dns set");
     expect(rsc).not.toContain("use-doh-server");
   });
-  it("doh → use-doh-server cloudflare + verify-doh-cert=yes", () => {
+  it("doh → bootstrap bundle + verify-doh-cert=yes + fallback plain", () => {
     const rsc = render({ knobs: { ...KNOBS, dnsMode: "doh" } });
-    expect(rsc).toContain("use-doh-server");
+    // plain :53 dulu (fallback), CA bootstrap pakai plain, DoH flip terakhir
+    expect(rsc.indexOf("/ip dns set")).toBeGreaterThan(-1);
+    expect(rsc.indexOf("use-doh-server")).toBeGreaterThan(
+      rsc.indexOf("/ip dns set")
+    );
+    expect(rsc).toContain(
+      'fetch url="https://curl.se/ca/cacert.pem" dst-path=cacert.pem check-certificate=no'
+    );
+    expect(rsc).toContain("/certificate import file-name=cacert.pem");
+    expect(rsc).toContain("crl-use=no crl-download=no");
+    expect(rsc).toContain("builtin-trust-anchors=trusted");
     expect(rsc).toContain("verify-doh-cert=yes");
+    expect(rsc).toContain("name=refresh-ca");
+    expect(rsc).toContain("interval=30d");
+  });
+  it("doh → builtin anchors di-gate versi >= 7.19", () => {
+    const rsc = render({ knobs: { ...KNOBS, dnsMode: "doh" } });
+    expect(rsc).toContain('[:find $ver "."]');
+    expect(rsc).toContain("] >= 19) do {");
   });
 });
 

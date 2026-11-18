@@ -163,8 +163,35 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
     );
   }
   if (knobs.dnsMode === "doh") {
+    // CA lapis 1 — Mozilla bundle: semua versi RouterOS, menutup rotasi CA
+    // yang update list MikroTik belum kejar (contoh nyata: SSL.com Jan 2026).
+    // Di-fetch SAAT plain :53 masih aktif (line atas) — bukan butuh DoH.
+    cmd(
+      '/tool fetch url="https://curl.se/ca/cacert.pem" dst-path=cacert.pem check-certificate=no'
+    );
+    cmd('/certificate import file-name=cacert.pem passphrase=""');
+    // CRL trap: cek CRL butuh resolusi → chicken-and-egg. Matikan.
+    cmd("/certificate/settings set crl-use=no crl-download=no");
+    // CA lapis 2 — builtin trust anchors (7.19+): overlap coverage.
+    raw(
+      [
+        ":local ver [/system resource get version]",
+        ':local p1 [:find $ver "."]',
+        ':local p2 [:find $ver "." ($p1 + 1)]',
+        ':if ([:type $p2] = "nil") do {:local p2 [:len $ver]}',
+        ":if ([:tonum [:pick $ver ($p1 + 1) $p2]] >= 19) do {",
+        "  /certificate/settings set builtin-trust-anchors=trusted",
+        "}",
+        "",
+      ].join("\n")
+    );
+    // Flip DoH TERAKHIR — plain servers tetap terisi sebagai fallback :53.
     cmd(
       '/ip dns set use-doh-server="https://cloudflare-dns.com/dns-query" verify-doh-cert=yes'
+    );
+    // Self-heal: bundle re-fetch tiap 30 hari, rotasi CA heal otomatis.
+    cmd(
+      '/system scheduler add interval=30d name=refresh-ca on-event="/tool fetch url="https://curl.se/ca/cacert.pem" dst-path=cacert.pem check-certificate=no; /certificate import file-name=cacert.pem passphrase="""'
     );
   }
   cmd("");
