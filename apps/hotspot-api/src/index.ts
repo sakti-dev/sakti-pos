@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { cors } from "./cors";
 import { createDb } from "./db/client";
 import type { SplitBody } from "./routes/split";
 import { buildSplitDeps, handleSplit } from "./routes/split";
@@ -11,6 +12,8 @@ import { serveSpa } from "./spa";
  * Docs: https://next.elysiajs.com/integrations/cloudflare-worker/
  */
 export const app = new Elysia()
+  // public API CORS (permissive origin — defense is HMAC, design §8)
+  .use(cors)
   .get("/", () => "umkm-hotspot api")
   .get("/api/v1/health", () => ({ ok: true }))
   .post(
