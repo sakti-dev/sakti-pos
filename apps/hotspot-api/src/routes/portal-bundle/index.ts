@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { hotspotTenants } from "@repo/hotspot-db";
-import { eq } from "drizzle-orm";
+
+import { unzipSync } from "fflate";
+
 import {
   type PortalBranding,
   renderAlogin,
@@ -10,14 +11,19 @@ import {
   renderStatus,
 } from "../../../scripts/generate-portal/pages";
 import { renderThemeCss } from "../../../scripts/generate-portal/theme";
-import type { Db } from "../../db/client";
-import { ROUTER_FILES } from "./router-files.generated";
 
 /**
- * Portal bundle publish (plan Task 14-revised): assemble the router-hosted
- * portal (fixture login.html + generated native pages) into a versioned,
- * immutable R2 bundle the router fetches itself (design §8 — R2 is STORAGE,
- * never the serving tier).
+ * Template publish (design §9): the uploaded zip (router SPA build —
+ * login.html + assets) is merged with the worker-generated themed native
+ * pages into a versioned, immutable R2 bundle SHARED by every tenant on this
+ * template. R2 is STORAGE; the worker serves the files (/portal-file/*) and
+ * the router fetches them itself via /script/:code.
+ *
+ * Zip contract (hard gate, before any R2 write):
+ *   - login.html at the root — required
+ *   - assets/* + root-level files — allowed
+ *   - absolute paths, "..", empty segments — rejected
+ *   - total ≤ 2 MB
  */
 
 export interface BundleFile {
@@ -28,7 +34,6 @@ export interface BundleFile {
 
 /** Structural R2 subset the route core uses (keeps tests honest + light). */
 interface BundleBucket {
-  get(key: string): Promise<{ text(): Promise<string> } | null>;
   put(
     key: string,
     value: string,
@@ -36,19 +41,17 @@ interface BundleBucket {
   ): Promise<unknown>;
 }
 
-export interface PortalBundleDeps {
+export interface TemplatePublishDeps {
   bucket: BundleBucket;
-  db: Db;
   internalKey: string;
-  publicBaseUrl: string;
 }
 
-export interface PortalBundleOutcome {
+export interface TemplatePublishOutcome {
   body: unknown;
   status: number;
 }
 
-const MANIFEST_KEY = "manifest.json";
+const MAX_TOTAL_BYTES = 2_000_000;
 const NATIVE_PAGES: [string, (branding: PortalBranding) => string][] = [
   ["alogin.html", renderAlogin],
   ["status.html", renderStatus],
@@ -76,25 +79,46 @@ export const contentTypeFor = (path: string): string => {
   return "application/octet-stream";
 };
 
+const safePath = (path: string): boolean =>
+  !(path.startsWith("/") || path.split("/").includes("..")) &&
+  path.split("/").every((part) => part.length > 0) &&
+  (path.startsWith("assets/") || !path.includes("/") || path === "robots.txt");
+
 /**
- * Router fixture (login.html + assets, byte-exact from the SPA build) plus
- * native pages rendered with the tenant branding. Deterministic order →
- * deterministic bundle version.
+ * Zip entries (router SPA build) merged with the themed native pages.
+ * Deterministic order (sorted by path) → deterministic bundle version.
+ * Branding is NOT baked here — shared files stay tenant-agnostic; each
+ * tenant's name/accent is served per-request by /portal-data/:code/*.
  */
-export const collectBundleFiles = (over: {
-  accent?: string;
-  name?: string;
+export const collectBundleFiles = (input: {
+  zip: Uint8Array;
 }): BundleFile[] => {
-  const branding: PortalBranding = {
-    accent: over.accent,
-    name: over.name ?? "",
-  };
+  const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-  const fromRouter = Object.entries(ROUTER_FILES).map(([path, content]) => ({
-    content,
-    path,
-    size: encoder.encode(content).byteLength,
-  }));
+  const entries = unzipSync(input.zip);
+  const fromZip: BundleFile[] = [];
+  let total = 0;
+  for (const [path, bytes] of Object.entries(entries)) {
+    if (path.endsWith("/")) {
+      continue; // directory entry
+    }
+    if (!safePath(path)) {
+      throw new Error(`zip: path tidak diizinkan: ${path}`);
+    }
+    total += bytes.byteLength;
+    const content = decoder.decode(bytes);
+    fromZip.push({ content, path, size: encoder.encode(content).byteLength });
+  }
+  if (!fromZip.some((file) => file.path === "login.html")) {
+    throw new Error("zip: login.html wajib ada di root");
+  }
+  if (total > MAX_TOTAL_BYTES) {
+    throw new Error(
+      `zip: total ${total} byte melebihi batas ${MAX_TOTAL_BYTES}`
+    );
+  }
+
+  const branding: PortalBranding = { name: "" };
   const native = [
     ...NATIVE_PAGES.map(([path, render]) => {
       const content = render(branding);
@@ -109,7 +133,7 @@ export const collectBundleFiles = (over: {
       };
     })(),
   ];
-  return [...fromRouter, ...native];
+  return [...fromZip, ...native].sort((a, b) => a.path.localeCompare(b.path));
 };
 
 /** Short content hash — identical content ⇒ identical version (immutable). */
@@ -124,40 +148,34 @@ export const bundleVersion = (files: BundleFile[]): string => {
   return digest.digest("hex").slice(0, 12);
 };
 
-export const portalBundleOutcome = async (
-  deps: PortalBundleDeps,
-  slug: string,
+/**
+ * POST /api/v1/portal-template/:template/publish — assemble + write the
+ * shared template bundle. Tenant-agnostic: branding lives in each tenant's
+ * branding.css/config.json (served per-request by /portal-data/:code/*), NOT
+ * baked into the shared files.
+ */
+export const templatePublishOutcome = async (
+  deps: TemplatePublishDeps,
+  templateId: string,
   request: Request
-): Promise<PortalBundleOutcome> => {
+): Promise<TemplatePublishOutcome> => {
   if (
     !deps.internalKey ||
     request.headers.get("x-internal-key") !== deps.internalKey
   ) {
-    return { status: 401, body: { error: "internal key required" } };
+    return { body: { error: "internal key required" }, status: 401 };
   }
 
-  const [tenant] = await deps.db
-    .select()
-    .from(hotspotTenants)
-    .where(eq(hotspotTenants.slug, slug))
-    .limit(1);
-  if (!tenant) {
-    return { status: 404, body: { error: `tenant tidak dikenal: ${slug}` } };
+  let files: BundleFile[];
+  try {
+    files = collectBundleFiles({
+      zip: new Uint8Array(await request.arrayBuffer()),
+    });
+  } catch (error) {
+    return { body: { error: String(error) }, status: 400 };
   }
-  if (!tenant.scriptCode) {
-    return {
-      status: 400,
-      body: { error: "tenant belum punya script_code — jalankan seed-tenant" },
-    };
-  }
-
-  const branding = tenant.branding as { accent?: string } | null;
-  const files = collectBundleFiles({
-    accent: branding?.accent,
-    name: tenant.name,
-  });
-  const version = await bundleVersion(files);
-  const prefix = `portal/${slug}/v${version}`;
+  const version = bundleVersion(files);
+  const prefix = `portal-templates/${templateId}/v${version}`;
 
   for (const file of files) {
     await deps.bucket.put(`${prefix}/${file.path}`, file.content, {
@@ -170,18 +188,14 @@ export const portalBundleOutcome = async (
       path: file.path,
       size: file.size,
     })),
-    slug,
+    templateId,
     version,
   };
-  await deps.bucket.put(`${prefix}/${MANIFEST_KEY}`, JSON.stringify(manifest), {
+  await deps.bucket.put(`${prefix}/manifest.json`, JSON.stringify(manifest), {
     httpMetadata: { contentType: "application/json" },
   });
-  // "current" pointer — the only mutable key; /script/:code reads it
-  await deps.bucket.put(`portal/${slug}/current`, version);
+  // the only mutable key — /script/:code reads it for the tenant's template
+  await deps.bucket.put(`portal-templates/${templateId}/current`, version);
 
-  const scriptUrl = `${new URL(request.url).origin}/script/${tenant.scriptCode}`;
-  return {
-    status: 200,
-    body: { files: files.map((file) => file.path), scriptUrl, version },
-  };
+  return { body: { files: files.map((f) => f.path), version }, status: 200 };
 };

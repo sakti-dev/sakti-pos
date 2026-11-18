@@ -238,15 +238,35 @@ credentials are knobs (`TUNNEL_*`) applied by the script.
    `already_claimed: true`; the portal saves claimed vouchers to localStorage ("Voucher saya")
    with one-tap re-login. Renewal (extending time) stays a POS-side product decision.
 
-## 9. Portal bundle distribution (Task 14-revised, 2026-11-19)
+## 9. Portal distribution (final scheme, 2026-11-19)
 
-R2 is the portal bundle STORAGE (never the serving tier). The worker publishes
-per-tenant bundles — `POST /api/v1/tenant/:slug/portal-bundle` (internal key
-gated) writes `portal/<slug>/v<version>/*` + `manifest.json` (versioned
-immutable paths; version = 12-hex content hash) + a mutable `current` pointer.
-The owner-facing URL is `GET /script/<code>` — a bearer capability code stored
-on `hotspot_tenants.script_code` — serving the ready-to-paste portal-update
-`.rsc` (fetch per file + on-error logging + size verification against the
-manifest). Router flow: `/tool fetch url=.../script/<code> dst-path=update.rsc`
-then `/import file=update.rsc`. Phase E layers the full onboarding knobs (§6)
-around the same renderer.
+R2 stores ONLY the shared template bundle — immutable, versioned at the
+TEMPLATE level, never per tenant:
+
+```
+R2 (static, immutable):
+  portal-templates/<templateId>/v<hash>/*    ← login.html + assets + native pages
+  portal-templates/<templateId>/v<hash>/manifest.json
+  portal-templates/<templateId>/current      ← the only mutable key (version pointer)
+
+API (dynamic, thin):
+  POST /api/v1/portal-template/:id/publish   ← zip upload (internal key) → extract → R2
+  GET  /portal-file/:template/:version/:path ← R2 proxy, Cache-Control immutable
+  GET  /script/:code                         ← .rsc generator (bearer capability)
+  GET  /portal-data/:code/config.json        ← {name, slug} from hotspot_tenants
+  GET  /portal-data/:code/branding.css       ← accent overrides (renderThemeCss)
+```
+
+Why per-tenant versioning was dropped: branding (name/accent) is NEVER baked
+into the shared files — login.html fetches config.json + branding.css at
+runtime (link tag + client-side wordmark), so the built template is identical
+for every tenant and gets versioned/published once per TEMPLATE. Tenants only
+hold data rows (template_id, branding, script_code). Update the template →
+publish a new version → every warung's next .rsc import picks it up; rollback
+= repoint `current`.
+
+Router flow (unchanged mechanics): `/tool fetch url=.../script/<code>` then
+`/import` — the .rsc fetches immutable template files (size-verified against
+the manifest, edge-cached) + the two per-tenant dynamic files (existence-
+checked only). Worker build carries NO portal code — templates live in R2
+only (the old inline fixture + per-tenant publish route were removed).

@@ -27,6 +27,8 @@ const TENANT_COLUMNS = [
 
 export interface SeedTenant {
   apiUser: string;
+  /** per-tenant branding overrides (accent) — served via /portal-data */
+  branding?: { accent?: string };
   name: string;
   routerHost: string;
   routerRestUrl: string;
@@ -34,6 +36,8 @@ export interface SeedTenant {
   scriptCode?: string;
   secret?: string;
   slug: string;
+  /** portal template selector (default "studio") */
+  templateId?: string;
 }
 
 export const WARMINDO_SEED: SeedTenant = {
@@ -85,8 +89,9 @@ export const createFakeTenantClient = (tenants: SeedTenant[]) => ({
         t.routerRestUrl,
         t.apiUser,
         "", // api_password
-        "default", // template_id
-        null, // branding
+        t.templateId ?? "studio", // template_id
+        t.branding == null ? null : JSON.stringify(t.branding), // branding
+        // (kolom json drizzle mem-parse string — libsql asli mengembalikan teks)
         t.scriptCode ?? null, // script_code (bearer capability)
         "active", // status
         "", // created_at

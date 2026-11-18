@@ -1,8 +1,12 @@
 import { Elysia, t } from "elysia";
 import { cors } from "./cors";
 import { createDb } from "./db/client";
-import { portalBundleOutcome } from "./routes/portal-bundle";
-import { scriptDownloadOutcome } from "./routes/script-code";
+import { templatePublishOutcome } from "./routes/portal-bundle";
+import {
+  tenantConfigOutcome as portalDataConfigOutcome,
+  scriptDownloadOutcome,
+  tenantBrandingOutcome,
+} from "./routes/script-code";
 import type { SplitBody } from "./routes/split";
 import { buildSplitDeps, handleSplit } from "./routes/split";
 import { tenantConfigOutcome } from "./routes/tenant";
@@ -49,29 +53,22 @@ export const app = new Elysia()
     return outcome.body;
   })
   .post(
-    "/api/v1/tenant/:tid/portal-bundle",
+    "/api/v1/portal-template/:template/publish",
     async ({ params, request, set }) => {
       const { env } = await import("cloudflare:workers");
-      // publish = generate portal files + write versioned bundle to R2
-      // (design §8 revision: R2 is storage; the router fetches itself)
-      try {
-        const outcome = await portalBundleOutcome(
-          {
-            bucket: env.SPA,
-            db: createDb(env),
-            internalKey: env.HOTSPOT_INTERNAL_KEY ?? "",
-            publicBaseUrl: env.R2_PUBLIC_BASE_URL ?? "",
-          },
-          params.tid,
-          request
-        );
-        set.status = outcome.status;
-        return outcome.body;
-      } catch (error) {
-        console.error("portal-bundle publish failed:", error);
-        set.status = 500;
-        return { error: String(error) };
-      }
+      // publish = write the SHARED template bundle to R2 (immutable versioned
+      // files + current pointer). Tenant-agnostic: branding is per-tenant
+      // data served live by /portal-data/:code/* — never baked into files.
+      const outcome = await templatePublishOutcome(
+        {
+          bucket: env.SPA,
+          internalKey: env.HOTSPOT_INTERNAL_KEY ?? "",
+        },
+        params.template,
+        request
+      );
+      set.status = outcome.status;
+      return outcome.body;
     }
   );
 
@@ -105,6 +102,49 @@ export default {
         },
         code
       );
+      return new Response(outcome.body, {
+        headers: outcome.headers,
+        status: outcome.status,
+      });
+    }
+    if (url.pathname.startsWith("/portal-file/")) {
+      // immutable shared template files — served straight from R2 with
+      // permanent edge caching (the version path is content-hashed)
+      const rest = url.pathname
+        .slice("/portal-file/".length)
+        .replace(TRAILING_SLASHES, "");
+      const [template, version, ...pathParts] = rest.split("/");
+      if (!(template && version) || pathParts.length === 0) {
+        return new Response("not found\n", { status: 404 });
+      }
+      const key = `portal-templates/${template}/v${version}/${pathParts.join("/")}`;
+      const object = await env.SPA.get(key);
+      if (!object) {
+        return new Response("not found\n", { status: 404 });
+      }
+      return new Response(object.body, {
+        headers: {
+          "cache-control": "public, max-age=31536000, immutable",
+          "content-type":
+            object.httpMetadata?.contentType ?? "application/octet-stream",
+        },
+      });
+    }
+    if (url.pathname.startsWith("/portal-data/")) {
+      // tiny per-tenant branding files — generated live from hotspot_tenants
+      const rest = url.pathname
+        .slice("/portal-data/".length)
+        .replace(TRAILING_SLASHES, "");
+      const [code, file] = rest.split("/");
+      const dataDeps = {
+        bucket: env.SPA,
+        db: createDb(env),
+        publicBaseUrl: "",
+      };
+      const outcome =
+        file === "branding.css"
+          ? await tenantBrandingOutcome(dataDeps, code ?? "")
+          : await portalDataConfigOutcome(dataDeps, code ?? "");
       return new Response(outcome.body, {
         headers: outcome.headers,
         status: outcome.status,

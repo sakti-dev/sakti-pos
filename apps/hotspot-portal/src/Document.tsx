@@ -24,7 +24,11 @@ export default function Document(props: ParentProps) {
         />
         <link href="/favicon.ico" rel="icon" />
         <title>Hotspot WiFi</title>
-        {routerMode ? null : (
+        {routerMode ? (
+          // branding per-tenant (accent) — worker-generated kecil, fetched
+          // dari router itu sendiri (sama-origin, nggak kena walled garden)
+          <link href="branding.css" rel="stylesheet" />
+        ) : (
           <>
             <link href="https://fonts.googleapis.com" rel="preconnect" />
             <link

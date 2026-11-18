@@ -1,5 +1,6 @@
 import { Title } from "@solidjs/meta";
-import { Show } from "solid-js";
+import { Show, createSignal, onSettled } from "solid-js";
+import { fetchTenantConfig } from "../lib/tenant-config";
 import { hotspotClaimParams, hotspotEnv } from "../lib/hotspot-env";
 import { decodePayload } from "../lib/voucher";
 
@@ -21,6 +22,20 @@ export default function RouterLogin() {
   const params = hotspotClaimParams(window.location.search);
   const payload = params ? decodePayload(params.p) : null;
   const view = params && payload ? { params, payload } : null;
+  // wordmark = nama tenant dari config.json (worker-generated, di router);
+  // CF-mode / file hilang → null → fallback ke tid dari voucher payload.
+  // Fetch di onSettled (bukan compute scope) — Solid 2 melarang write async
+  // di body komponen.
+  const [wordmark, setWordmark] = createSignal<string | null>(null);
+  if (hotspotEnv()) {
+    onSettled(() => {
+      void fetchTenantConfig().then((config) => {
+        if (config) {
+          setWordmark(config.name);
+        }
+      });
+    });
+  }
 
   return (
     <div>
@@ -31,7 +46,8 @@ export default function RouterLogin() {
       >
         <p class="label">Voucher WiFi</p>
         <h1 class="mt-2 text-3xl">
-          {(payload?.tid ?? "warung").replaceAll("-", " ")}
+          {wordmark() ??
+            (payload?.tid ?? "warung").replaceAll("-", " ")}
         </h1>
       </header>
 
