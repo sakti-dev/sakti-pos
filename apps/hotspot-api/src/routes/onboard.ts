@@ -1,0 +1,233 @@
+/**
+ * Onboarding .rsc generator (design §6) — pure renderer, no I/O. One labelled,
+ * auditable section per mandatory-core step, knobs drive the variable bits.
+ * The pre-flight guard is the hard gate: nothing changes unless the router
+ * already has internet and a sane RouterOS version, and a backup always runs
+ * first. Phase E layers extra knobs around this same function.
+ *
+ * Secrets: apiPassword is only ever embedded in section [10] (the /user add
+ * line) — never in comments or anywhere else.
+ */
+
+export interface OnboardingKnobs {
+  /** REST user allowed to reach /rest from the tunnel subnet */
+  apiPassword: string;
+  /** REST user name (design: hotspot-api) */
+  apiUser: string;
+  /** "isp" = plain upstream DNS; "doh" = DoH to cloudflare-dns.com */
+  dnsMode: "doh" | "isp";
+  /** extra domains allowed pre-auth beside the portal domain */
+  extraDomains: string[];
+  /** hotspot bridge LAN subnet, e.g. 192.168.1.0/24 (gateway becomes .1) */
+  lanSubnet: string;
+  /** portal domain (login + API host) — DNS FWD + address-list + walled */
+  portalBaseline: string[];
+  /** portal domain (login + API host) — DNS FWD + address-list + walled */
+  portalDomain: string;
+  /** absolute /script/:code URL — section [12] fetch+imports the portal bundle */
+  portalScriptUrl: string;
+  /** voucher_user burst scheme; "off" = no rate limit at all */
+  rateLimit: string;
+  /** enable RoMON (needed for remote management through the hAP path) */
+  romon: boolean;
+  /** identity + wordmark */
+  tenantName: string;
+  /** tunnel subnet allowed to hit the www service (Tunnel.id SSTP) */
+  tunnelSubnet: string;
+}
+
+interface LanPlan {
+  cidr: string; // 192.168.1.1/24
+  gateway: string; // 192.168.1.1
+  pool: string; // 192.168.1.6-192.168.1.254
+  subnet: string; // 192.168.1.0/24
+}
+
+const planLan = (lanSubnet: string): LanPlan => {
+  const match = LAN_PATTERN.exec(lanSubnet);
+  if (!match) {
+    throw new Error(`lanSubnet harus 192.168.x.0/24, dapat: ${lanSubnet}`);
+  }
+  const base = match[1];
+  return {
+    cidr: `${base}.1/24`,
+    gateway: `${base}.1`,
+    pool: `${base}.6-${base}.254`,
+    subnet: `${base}.0/24`,
+  };
+};
+
+const LAN_PATTERN = /^(\d+\.\d+\.\d+)\.0\/24$/u;
+
+const DNS_SERVERS = "1.1.1.1,8.8.8.8";
+const PUBLIC_DOH_SERVERS = [
+  "1.1.1.1",
+  "8.8.8.8",
+  "8.8.4.4",
+  "9.9.9.9",
+  "149.112.112.112",
+];
+
+export const renderOnboardingRsc = (knobs: OnboardingKnobs): string => {
+  const lan = planLan(knobs.lanSubnet);
+  const lines: string[] = [];
+
+  const section = (label: string) => {
+    lines.push(`\n# ${label}`);
+  };
+  const cmd = (line: string) => {
+    lines.push(line);
+  };
+  const raw = (block: string) => {
+    lines.push(block);
+  };
+
+  section("[0] pre-flight — abort tanpa internet / RouterOS < 7");
+  raw(
+    [
+      ':do {:ping 1.1.1.1 count=3 interval=1s} on-error={:error "preflight: tidak ada internet — ABORT, tidak ada yang diubah"}',
+      ':if ([:pick [/system resource get version] 0 1] != "7") do {:error "preflight: RouterOS < 7 — ABORT"}',
+      "",
+    ].join("\n")
+  );
+
+  section("[1] backup — sebelum perubahan apa pun");
+  cmd("/system backup save name=onboarding-backup");
+  cmd("/export file=onboarding-backup");
+  cmd(":delay 2s");
+  cmd("");
+
+  section("[2] ntp — jam akurat wajib untuk log + TLS");
+  cmd(
+    '/system ntp client set enabled=yes servers="id.pool.ntp.org,time.cloudflare.com"'
+  );
+  cmd("");
+
+  section("[3] identity — matches portal URL tenant");
+  cmd(`/system identity set name="${knobs.tenantName}"`);
+  cmd("");
+
+  section("[4] lan — bridge .1, dhcp pool .6–.254 (.2–.5 reserved AP)");
+  cmd(`/ip address add address=${lan.cidr} interface=bridge`);
+  cmd(`/ip pool add name=dhcp-pool ranges=${lan.pool}`);
+  cmd(
+    "/ip dhcp-server add address-pool=dhcp-pool disabled=no interface=bridge name=dhcp-hotspot"
+  );
+  cmd(
+    `/ip dhcp-server network add address=${lan.subnet} dns-server=${lan.gateway} gateway=${lan.gateway}`
+  );
+  cmd("");
+
+  section(
+    "[5] dns — FWD portal domain (dynamic list) + static baseline + router.lan"
+  );
+  cmd(`/ip dns set allow-remote-requests=yes servers="${DNS_SERVERS}"`);
+  cmd(
+    `/ip dns static add address-list=umkm-portal forward-to=1.1.1.1 match-subdomain=yes name=${knobs.portalDomain} type=FWD`
+  );
+  cmd(`/ip dns static add name=router.lan address=${lan.gateway}`);
+  for (const ip of knobs.portalBaseline) {
+    cmd(
+      `/ip firewall address-list add address=${ip} comment="portal baseline static" list=umkm-portal`
+    );
+  }
+  for (const domain of knobs.extraDomains) {
+    cmd(
+      `/ip dns static add type=FWD name=${domain} match-subdomain=yes address-list=umkm-portal forward-to=1.1.1.1`
+    );
+  }
+  for (const server of PUBLIC_DOH_SERVERS) {
+    cmd(
+      `/ip firewall address-list add address=${server} comment="public DNS" list=public_doh_servers`
+    );
+  }
+  if (knobs.dnsMode === "doh") {
+    cmd(
+      '/ip dns set use-doh-server="https://cloudflare-dns.com/dns-query" verify-doh-cert=no'
+    );
+  }
+  cmd("");
+
+  section("[6] walled-garden — portal + extra domains + resolver publik");
+  cmd(`/ip hotspot walled-garden add dst-host=${knobs.portalDomain}`);
+  cmd("/ip hotspot walled-garden add dst-host=*.hieka.id");
+  for (const domain of knobs.extraDomains) {
+    cmd(`/ip hotspot walled-garden add dst-host=${domain}`);
+  }
+  cmd(
+    `/ip hotspot walled-garden ip add action=accept comment="portal umkm" disabled=no dst-address-list=umkm-portal`
+  );
+  cmd(
+    `/ip hotspot walled-garden ip add action=accept comment=gateway disabled=no dst-address=${lan.gateway}`
+  );
+  cmd(
+    `/ip hotspot walled-garden ip add action=accept comment="resolver publik utk custom DNS" disabled=no dst-address-list=public_doh_servers`
+  );
+  cmd("");
+
+  section("[7] nat force-dns — client DNS diarahkan ke router");
+  cmd(
+    `/ip firewall nat add chain=dstnat comment="force dns udp" dst-port=53 in-interface=bridge protocol=udp action=redirect to-ports=53`
+  );
+  cmd(
+    `/ip firewall nat add chain=dstnat comment="force dns tcp" dst-port=53 in-interface=bridge protocol=tcp action=redirect to-ports=53`
+  );
+  cmd("");
+
+  section("[8] firewall — captive hardening (subnet AKTIF, bukan legacy)");
+  cmd(
+    `/ip firewall filter set [find comment="defconf: fasttrack"] src-address=!${lan.subnet} dst-address=!${lan.subnet}`
+  );
+  cmd(
+    `/ip firewall filter add chain=forward action=accept comment="captive: allow portal pre-auth" place-before=[find comment="defconf: accept in ipsec policy"] src-address=${lan.subnet} dst-address-list=umkm-portal`
+  );
+  cmd(
+    `/ip firewall filter add chain=forward action=accept comment="captive: allow public resolvers pre-auth" place-before=[find comment="defconf: accept in ipsec policy"] src-address=${lan.subnet} dst-address-list=public_doh_servers`
+  );
+  cmd(
+    `/ip firewall filter add chain=forward action=drop comment="captive: default-deny unauth" place-before=[find comment="defconf: accept in ipsec policy"] src-address=${lan.subnet} hotspot=!auth`
+  );
+  cmd("");
+
+  section("[9] hotspot — server + profile + voucher_user");
+  cmd(
+    `/ip hotspot profile add dns-name="" html-directory=flash/hotspot login-by=cookie,http-chap,http-pap name=hsprof`
+  );
+  cmd(
+    "/ip hotspot add disabled=no interface=bridge name=hotspot1 profile=hsprof"
+  );
+  if (knobs.rateLimit === "off") {
+    cmd("/ip hotspot user profile add name=voucher_user");
+  } else {
+    cmd(
+      `/ip hotspot user profile add name=voucher_user rate-limit="${knobs.rateLimit}"`
+    );
+  }
+  cmd("");
+
+  section("[10] api user — REST via tunnel (kredensial dari env, bukan repo)");
+  cmd(
+    `/user group add name=apiw policy="read,write,api,rest-api,!local,!telnet,!ssh,!ftp,!reboot,!policy,!test,!winbox,!password,!web,!sniff,!sensitive,!romon"`
+  );
+  cmd(
+    `/user add group=apiw name="${knobs.apiUser}" password="${knobs.apiPassword}"`
+  );
+  cmd(`/ip service set www address=${knobs.tunnelSubnet}`);
+  cmd("");
+
+  if (knobs.romon) {
+    section("[11] romon — remote management via hAP path");
+    cmd("/tool romon set enabled=yes");
+    cmd("");
+  }
+
+  section("[12] portal — fetch + import bundle via /script/:code");
+  cmd(
+    `:do {/tool fetch url="${knobs.portalScriptUrl}" dst-path="portal-update.rsc" mode=https} on-error={:error "onboarding: portal-update.rsc gagal diambil — jalankan ulang"}`
+  );
+  cmd("/import file-name=portal-update.rsc");
+  cmd(":delay 2s");
+  cmd("");
+
+  return `${lines.join("\n")}\n`;
+};
