@@ -1,7 +1,7 @@
 {
   "name": "@repo/hotspot-db",
   "version": "0.1.0",
-  "description": "Hotspot platform schema (tenants, vouchers, accounts, claims) for the sakti business Turso DB — plain server-side tables, NOT device-synced",
+  "description": "Hotspot platform schema (tenants, vouchers, accounts, claims) for the sakti business Turso DB \u2014 plain server-side tables, NOT device-synced",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "drizzle-orm": "^0.45.2",
-    "uuid": "^14.0.0"
+    "uuid": "^14.0.0",
+    "@libsql/client": "^0.18.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -237,3 +237,16 @@ credentials are knobs (`TUNNEL_*`) applied by the script.
    signed payload is the entitlement, so the split route returns the SAME derived accounts with
    `already_claimed: true`; the portal saves claimed vouchers to localStorage ("Voucher saya")
    with one-tap re-login. Renewal (extending time) stays a POS-side product decision.
+
+## 9. Portal bundle distribution (Task 14-revised, 2026-11-19)
+
+R2 is the portal bundle STORAGE (never the serving tier). The worker publishes
+per-tenant bundles — `POST /api/v1/tenant/:slug/portal-bundle` (internal key
+gated) writes `portal/<slug>/v<version>/*` + `manifest.json` (versioned
+immutable paths; version = 12-hex content hash) + a mutable `current` pointer.
+The owner-facing URL is `GET /script/<code>` — a bearer capability code stored
+on `hotspot_tenants.script_code` — serving the ready-to-paste portal-update
+`.rsc` (fetch per file + on-error logging + size verification against the
+manifest). Router flow: `/tool fetch url=.../script/<code> dst-path=update.rsc`
+then `/import file=update.rsc`. Phase E layers the full onboarding knobs (§6)
+around the same renderer.

@@ -27,11 +27,11 @@ const TENANT_COLUMNS = [
 
 export interface SeedTenant {
   apiUser: string;
-  /** bearer capability untuk GET /script/:code (null = belum di-generate) */
-  scriptCode?: string;
   name: string;
   routerHost: string;
   routerRestUrl: string;
+  /** bearer capability untuk GET /script/:code (null = belum di-generate) */
+  scriptCode?: string;
   secret?: string;
   slug: string;
 }
@@ -65,8 +65,13 @@ export const createFakeTenantClient = (tenants: SeedTenant[]) => ({
         new Error(`fixture db: unexpected statement: ${stmt.sql}`)
       );
     }
-    const slug = stmt.args[0];
-    const matched = tenants.filter((t) => t.slug === slug);
+    // two lookup shapes the routes issue: by slug (config/claim) and by
+    // script_code (GET /script/:code bearer capability)
+    const byScriptCode = stmt.sql.includes('script_code" =');
+    const wanted = stmt.args[0];
+    const matched = tenants.filter((t) =>
+      byScriptCode ? t.scriptCode === wanted : t.slug === wanted
+    );
     const result = {
       columns: [...TENANT_COLUMNS],
       lastInsertRowid: undefined,

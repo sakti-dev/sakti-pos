@@ -1,8 +1,12 @@
 {
-  "extends": ["ultracite/biome/core", "ultracite/biome/solid"],
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/solid"
+  ],
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "files": {
     "includes": [
+      "!!apps/hotspot-api/test/fixtures/**",
       "apps/pos-app/src/**",
       "apps/pos-app/vite.config.ts",
       "apps/pos-app/drizzle.config.ts",
@@ -27,7 +31,9 @@
     ]
   },
   "javascript": {
-    "globals": ["vi"]
+    "globals": [
+      "vi"
+    ]
   },
   "linter": {
     "rules": {
@@ -50,7 +56,9 @@
   },
   "overrides": [
     {
-      "includes": ["apps/pos-app/src/components/layout/app-shell/sidebar.tsx"],
+      "includes": [
+        "apps/pos-app/src/components/layout/app-shell/sidebar.tsx"
+      ],
       "linter": {
         "rules": {
           "a11y": {

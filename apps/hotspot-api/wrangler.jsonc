@@ -25,6 +25,9 @@
     // (SSTP sin18) forwarding port 3252 → router www:80 (REST).
   },
   // secrets (wrangler secret put, Task 9): VOUCHER_SECRET, TURSO_AUTH_TOKEN, TUNNEL_API_PASS
+  // Task 14 (revised): HOTSPOT_INTERNAL_KEY (secret — gates POST
+  // /api/v1/tenant/:slug/portal-bundle) + R2_PUBLIC_BASE_URL (var — public
+  // base of the SPA bucket, router fetches bundle files from it).
 
   "env": {
     // used by vitest (vitest.config.mts → wrangler.environment) — fixture values only
@@ -32,7 +35,9 @@
       "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
       "vars": {
         "TURSO_DATABASE_URL": "libsql://umkm-hotspot-test.local",
-        "VOUCHER_SECRET": "test-only-voucher-secret-do-not-use-in-production"
+        "VOUCHER_SECRET": "test-only-voucher-secret-do-not-use-in-production",
+        "HOTSPOT_INTERNAL_KEY": "test-only-internal-key-do-not-use-in-production",
+        "R2_PUBLIC_BASE_URL": "https://test-bundle.example.com"
       }
     }
   },
