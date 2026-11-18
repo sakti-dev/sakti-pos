@@ -67,6 +67,34 @@ const dirSize = (dir: string): number => {
   return total;
 };
 
+/** Relative file list (sorted) with sizes — the machine-readable output the
+ * worker's portal-bundle fixture build consumes (dist/router-manifest.json,
+ * sibling of router/ so it never rides the router upload itself). */
+const listFiles = (
+  dir: string,
+  prefix = ""
+): { path: string; size: number }[] => {
+  const files: { path: string; size: number }[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      files.push(...listFiles(path.join(dir, entry.name), rel));
+    } else {
+      files.push({
+        path: rel,
+        size: statSync(path.join(dir, entry.name)).size,
+      });
+    }
+  }
+  return files.sort((a, b) => a.path.localeCompare(b.path));
+};
+
+const files = listFiles(outDir);
+writeFileSync(
+  path.join(appDir, "dist", "router-manifest.json"),
+  `${JSON.stringify({ files, totalSize: dirSize(outDir) }, null, 2)}\n`
+);
+
 const total = dirSize(outDir);
 const LIMIT = 1.5 * 1024 * 1024;
 const mb = (total / (1024 * 1024)).toFixed(2);
