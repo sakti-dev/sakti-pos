@@ -14,7 +14,11 @@
   },
   "routes": [{ "pattern": "hotspot.hieka.id", "custom_domain": true }],
   // serves the portals SPA (uploaded under `spa/` — see plan Task 9)
-  "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
+    "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
+  // admin auth proxy + bearer delegation: worker-to-worker via service
+  // binding (plain cross-worker fetch is blocked for subrequests in prod —
+  // the same lesson apps/ai learned)
+  "services": [{ "binding": "SAKTI_API", "service": "umkm-smart-api" }],
   // admin platform UI (MVP) — static assets under /admin/*; the worker runs
   // FIRST only for the admin API paths (static files serve directly)
   "assets": {

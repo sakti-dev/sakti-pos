@@ -38,9 +38,11 @@ interface AdminEnv {
  * same-domain). The Env cast is the ONE place secrets/vars are decoded.
  */
 const adminDeps = (env: unknown, request: Request) => {
-  const e = env as AdminEnv;
+  const e = env as AdminEnv & { SAKTI_API?: { fetch: typeof fetch } };
+  const bound = e.SAKTI_API;
   return {
     db: createDb(env as never),
+    fetchImpl: bound ? bound.fetch.bind(bound) : undefined,
     internalKey: e.INTERNAL_KEY ?? "",
     publicBaseUrl: new URL(request.url).origin,
     saktiBaseUrl: (e.API_URL ?? "").replace(TRAILING_SLASHES, ""),
