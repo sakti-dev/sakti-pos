@@ -140,8 +140,16 @@ const hotspotDeploy = spawnSync(
   [
     "wrangler",
     "deploy",
+    "--env",
+    "",
     "--var",
     `TURSO_DATABASE_URL:${libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)}`,
+    // admin platform UI: auth proxy + bearer delegation target (the API
+    // worker's own canonical domain, same constant as step 5's log) + GIS
+    "--var",
+    "API_URL:https://umkm-smart.hieka.id",
+    "--var",
+    `GOOGLE_CLIENT_ID:${env.GOOGLE_CLIENT_ID}`,
   ],
   {
     cwd: hotspotDir,

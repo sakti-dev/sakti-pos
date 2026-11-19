@@ -15,7 +15,21 @@
   "routes": [{ "pattern": "hotspot.hieka.id", "custom_domain": true }],
   // serves the portals SPA (uploaded under `spa/` — see plan Task 9)
   "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
+  // admin platform UI (MVP) — static assets under /admin/*; the worker runs
+  // FIRST only for the admin API paths (static files serve directly)
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "../hotspot-admin/dist/client",
+    "run_worker_first": ["/admin/api/*"]
+  },
   "vars": {
+    // sakti API worker base (auth proxy + bearer delegation) — deploy
+    // pipeline passes it as --var; local dev: .dev.vars
+    "API_URL": "https://umkm-smart.hieka.id",
+    // Google OIDC client id for the admin "Sign in with Google" (GIS);
+    // value from deploy env / .dev.vars. Authorized JS origin
+    // https://hotspot.hieka.id must be added in the Google Cloud console.
+    "GOOGLE_CLIENT_ID": "",
     // TURSO_DATABASE_URL is supplied by the deploy pipeline
     // (`packages/deploy/deploy.ts` passes --var with the business DB libsql://
     // URL; hostname intentionally NOT committed). Local dev: .dev.vars.

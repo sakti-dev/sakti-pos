@@ -1,6 +1,15 @@
 import { Elysia, t } from "elysia";
 import { cors } from "./cors";
 import { createDb } from "./db/client";
+import {
+  createTenantOutcome,
+  getTenantOutcome,
+  listTenantsOutcome,
+  meOutcome,
+  proxyAuthOutcome,
+  publicConfigOutcome,
+  updateTenantOutcome,
+} from "./routes/admin-tenants";
 import { templatePublishOutcome } from "./routes/portal-bundle";
 import {
   tenantConfigOutcome as portalDataConfigOutcome,
@@ -18,6 +27,25 @@ import { serveSpa } from "./spa";
  * Docs: https://next.elysiajs.com/integrations/cloudflare-worker/
  */
 const TRAILING_SLASHES = /\/+$/u;
+
+interface AdminEnv {
+  API_URL?: string;
+  INTERNAL_KEY?: string;
+}
+
+/**
+ * Admin deps built per-request: origin = THIS worker (script URLs are
+ * same-domain). The Env cast is the ONE place secrets/vars are decoded.
+ */
+const adminDeps = (env: unknown, request: Request) => {
+  const e = env as AdminEnv;
+  return {
+    db: createDb(env as never),
+    internalKey: e.INTERNAL_KEY ?? "",
+    publicBaseUrl: new URL(request.url).origin,
+    saktiBaseUrl: (e.API_URL ?? "").replace(TRAILING_SLASHES, ""),
+  };
+};
 
 export const app = new Elysia()
   // public API CORS (permissive origin — defense is HMAC, design §8)
@@ -49,6 +77,62 @@ export const app = new Elysia()
     const { env } = await import("cloudflare:workers");
     // tenant config lives in the hotspot_tenants table (per plan Task 6)
     const outcome = await tenantConfigOutcome(createDb(env), params.tid);
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  // ── admin platform UI (MVP) — identity delegated to the sakti API worker:
+  // auth calls proxy verbatim, every tenants call re-validates the bearer via
+  // /api/v1/ai/authorize + INTERNAL_KEY (the same handshake as the AI worker).
+  .post("/admin/api/auth/:action", async ({ params, request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await proxyAuthOutcome(
+      adminDeps(env, request),
+      params.action,
+      request
+    );
+    set.status = outcome.status;
+    for (const [key, value] of Object.entries(outcome.headers ?? {})) {
+      set.headers[key] = value;
+    }
+    return outcome.body;
+  })
+  .get("/admin/api/me", async ({ request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await meOutcome(adminDeps(env, request), request);
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  .get("/admin/api/public-config", async ({ set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = publicConfigOutcome(env.GOOGLE_CLIENT_ID ?? "");
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  .get("/admin/api/tenants/:slug", async ({ params, request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await getTenantOutcome(adminDeps(env, request), request, params.slug);
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  .get("/admin/api/tenants", async ({ request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await listTenantsOutcome(adminDeps(env, request), request);
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  .post("/admin/api/tenants", async ({ request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await createTenantOutcome(adminDeps(env, request), request);
+    set.status = outcome.status;
+    return outcome.body;
+  })
+  .patch("/admin/api/tenants/:slug", async ({ params, request, set }) => {
+    const { env } = await import("cloudflare:workers");
+    const outcome = await updateTenantOutcome(
+      adminDeps(env, request),
+      request,
+      params.slug
+    );
     set.status = outcome.status;
     return outcome.body;
   })
@@ -85,8 +169,16 @@ export const app = new Elysia()
 export default {
   fetch: async (request: Request, env: Env): Promise<Response> => {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) {
+    if (
+      url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/admin/api/")
+    ) {
       return app.handle(request);
+    }
+    if (url.pathname.startsWith("/admin/")) {
+      // admin SPA static assets (wrangler assets binding); hash routing so
+      // only the /admin/ entry file is ever requested
+      return env.ASSETS.fetch(request);
     }
     if (url.pathname.startsWith("/script/")) {
       // bearer capability URL — the router fetches its portal-update .rsc
