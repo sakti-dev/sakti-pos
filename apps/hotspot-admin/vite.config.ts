@@ -1,4 +1,5 @@
 import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 // Served by the hotspot worker's ASSETS binding under /admin/* — base must
@@ -6,7 +7,10 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "/admin/",
   build: { outDir: "dist", target: "esnext" },
-  plugins: [solid({ diagnostics: true, extensions: [".jsx", ".tsx"], start: true })],
+  plugins: [
+    solid({ diagnostics: true, extensions: [".jsx", ".tsx"], start: true }),
+    tailwindcss(),
+  ],
   server: {
     port: 3001,
     proxy: {

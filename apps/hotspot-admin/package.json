@@ -9,9 +9,11 @@
     "lint": "ultracite check"
   },
   "dependencies": {
+    "@solidjs/web": "^2.0.0-rc.21",
+    "@tailwindcss/vite": "^4.3.5",
     "qrcode": "^1.5.4",
     "solid-js": "^2.0.0-rc.21",
-    "@solidjs/web": "^2.0.0-rc.21"
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.0-next.57",

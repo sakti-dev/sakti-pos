@@ -1,6 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 
 import { api, clearSession, getUser } from "./api";
+import "./App.css";
 import { Login } from "./pages/Login";
 import { Tenants } from "./pages/Tenants";
 import { Wizard } from "./pages/Wizard";

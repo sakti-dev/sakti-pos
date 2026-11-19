@@ -1,7 +1,9 @@
-/* Admin dashboard — Studio tokens (same oklch palette as the guest portal,
-   system-font fallback). Flat, input-first, radius 3px. */
+@import "tailwindcss";
+
+/* Admin dashboard — Studio tokens (same oklch palette as the guest portal). */
 :root {
   --color-paper: oklch(97.2% 0.006 215);
+  --color-paper-2: oklch(94% 0.009 215);
   --color-paper-hi: oklch(99% 0.004 215);
   --color-ink: oklch(16% 0.032 250);
   --color-ink-2: oklch(34% 0.022 245);
