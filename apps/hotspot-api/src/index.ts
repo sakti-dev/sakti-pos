@@ -19,7 +19,6 @@ import {
 import type { SplitBody } from "./routes/split";
 import { buildSplitDeps, handleSplit } from "./routes/split";
 import { tenantConfigOutcome } from "./routes/tenant";
-import { serveSpa } from "./spa";
 
 /**
  * Exported (not compiled inline) for build-time AOT: build.ts compiles route
@@ -88,7 +87,7 @@ export const app = new Elysia()
   // ── admin platform UI (MVP) — identity delegated to the sakti API worker:
   // auth calls proxy verbatim, every tenants call re-validates the bearer via
   // /api/v1/ai/authorize + INTERNAL_KEY (the same handshake as the AI worker).
-  .post("/admin/api/auth/:action", async ({ params, request, set }) => {
+  .post("/console/api/auth/:action", async ({ params, request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await proxyAuthOutcome(
       adminDeps(env, request),
@@ -101,37 +100,37 @@ export const app = new Elysia()
     }
     return outcome.body;
   })
-  .get("/admin/api/me", async ({ request, set }) => {
+  .get("/console/api/me", async ({ request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await meOutcome(adminDeps(env, request), request);
     set.status = outcome.status;
     return outcome.body;
   })
-  .get("/admin/api/public-config", async ({ set }) => {
+  .get("/console/api/public-config", async ({ set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = publicConfigOutcome(env.GOOGLE_CLIENT_ID ?? "");
     set.status = outcome.status;
     return outcome.body;
   })
-  .get("/admin/api/tenants/:slug", async ({ params, request, set }) => {
+  .get("/console/api/tenants/:slug", async ({ params, request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await getTenantOutcome(adminDeps(env, request), request, params.slug);
     set.status = outcome.status;
     return outcome.body;
   })
-  .get("/admin/api/tenants", async ({ request, set }) => {
+  .get("/console/api/tenants", async ({ request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await listTenantsOutcome(adminDeps(env, request), request);
     set.status = outcome.status;
     return outcome.body;
   })
-  .post("/admin/api/tenants", async ({ request, set }) => {
+  .post("/console/api/tenants", async ({ request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await createTenantOutcome(adminDeps(env, request), request);
     set.status = outcome.status;
     return outcome.body;
   })
-  .patch("/admin/api/tenants/:slug", async ({ params, request, set }) => {
+  .patch("/console/api/tenants/:slug", async ({ params, request, set }) => {
     const { env } = await import("cloudflare:workers");
     const outcome = await updateTenantOutcome(
       adminDeps(env, request),
@@ -169,21 +168,25 @@ export const app = new Elysia()
  */
 /**
  * Dispatch: /api/* goes to the Elysia app; everything else is the portals SPA
- * from R2 (extension rule in serveSpa). Runs on the hotspot.hieka.id domain.
+ * Landing page + console SPA come from the ASSETS binding (wrangler serves
+ * them before the worker); /script, /portal-file, /portal-data and
+ * /console/api/* are handled here. Runs on hotspot.hieka.id.
  */
 export default {
   fetch: async (request: Request, env: Env): Promise<Response> => {
     const url = new URL(request.url);
     if (
       url.pathname.startsWith("/api/") ||
-      url.pathname.startsWith("/admin/api/")
+      url.pathname.startsWith("/console/api/")
     ) {
       return app.handle(request);
     }
     if (url.pathname.startsWith("/admin/")) {
-      // admin SPA static assets (wrangler assets binding); hash routing so
-      // only the /admin/ entry file is ever requested
-      return env.ASSETS.fetch(request);
+      // the console moved from /admin/* to /console/* — old links follow
+      return new Response(null, {
+        status: 301,
+        headers: { location: url.pathname.replace("/admin/", "/console/") },
+      });
     }
     if (url.pathname.startsWith("/script/")) {
       // bearer capability URL — the router fetches its portal-update .rsc
@@ -247,6 +250,10 @@ export default {
         status: outcome.status,
       });
     }
-    return serveSpa(env.SPA, url.pathname);
+    // landing page, console SPA, and every other static path are served by
+    // the wrangler assets binding BEFORE the worker (only /console/api/* has
+    // run_worker_first) — the old R2 guest-SPA serving is gone: the guest
+    // portal is router-hosted now (design §8)
+    return env.ASSETS.fetch(request);
   },
 };

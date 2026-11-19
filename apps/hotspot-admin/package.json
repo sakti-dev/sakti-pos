@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && mkdir -p dist/client/admin && cp -r dist/client/assets dist/client/admin/ && cp dist/client/index.html dist/client/favicon.svg dist/client/admin/",
+    "build": "vite build && mkdir -p dist/client/console && cp -r dist/client/assets dist/client/console/ && cp dist/client/index.html dist/client/favicon.svg dist/client/console/ && cp landing.html dist/client/index.html",
     "lint": "ultracite check"
   },
   "dependencies": {

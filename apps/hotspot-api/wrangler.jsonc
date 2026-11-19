@@ -24,7 +24,10 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "../hotspot-admin/dist/client",
-    "run_worker_first": ["/admin/api/*"]
+    "run_worker_first": ["/console/api/*", "/admin/*"],
+    // deep links (/admin/login, /admin/wizard) serve the SPA entry — the
+    // router reads the real URL (browser history, no hash)
+    "not_found_handling": "single-page-application"
   },
   "vars": {
     // sakti API worker base (auth proxy + bearer delegation) — deploy

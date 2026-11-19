@@ -34,7 +34,7 @@ const request = async <T>(
   init: RequestInit = {}
 ): Promise<{ status: number; body: T }> => {
   const token = localStorage.getItem(TOKEN_KEY) ?? "";
-  const response = await fetch(`/admin/api${path}`, {
+  const response = await fetch(`/console/api${path}`, {
     ...init,
     headers: {
       "content-type": "application/json",
