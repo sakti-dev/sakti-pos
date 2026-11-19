@@ -61,7 +61,10 @@ const App = () => {
             }
             when={view().page === "tenants"}
           >
-            <Tenants onNew={() => setView({ page: "wizard" })} />
+            <Tenants
+              onNew={() => setView({ page: "wizard" })}
+              onUnauthenticated={() => setAuthed(false)}
+            />
           </Show>
         </div>
       </Show>

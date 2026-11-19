@@ -86,12 +86,16 @@ export const api = {
     }>(`/tenants/${encodeURIComponent(slug)}`);
     return status === 200 ? body : null;
   },
-  async listTenants(): Promise<TenantView[] | null> {
+  async listTenants(): Promise<{
+    error?: string;
+    status: number;
+    tenants?: TenantView[];
+  }> {
     const { body, status } = await request<{
       error?: string;
       tenants: TenantView[];
     }>("/tenants");
-    return status === 200 ? body.tenants : null;
+    return { error: body.error, status, tenants: body.tenants };
   },
   async login(email: string, password: string): Promise<string | null> {
     const { body, status } = await request<{
@@ -113,7 +117,11 @@ export const api = {
       return false;
     }
     const { status } = await request("/me");
-    if (status === 401) {
+    // ONLY a verified 200 counts as authenticated — anything else (401
+    // revoked, 500 misconfigured, network fail) must NOT reveal the
+    // dashboard. Launch bug: the old code returned true on 500, so every
+    // visitor landed straight on the dashboard without logging in.
+    if (status !== 200) {
       clearSession();
       return false;
     }
