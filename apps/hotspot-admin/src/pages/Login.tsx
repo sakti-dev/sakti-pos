@@ -1,6 +1,8 @@
+import { useNavigate } from "@solidjs/router";
 import { createSignal, onSettled, Show } from "solid-js";
 
 import { api } from "../api";
+import { setAuthed } from "../auth";
 
 /** Google Identity Services callback shape (minimal). */
 interface GoogleIdApi {
@@ -15,7 +17,8 @@ interface GoogleIdApi {
   };
 }
 
-export const Login = (props: { onDone: () => void }) => {
+export const Login = () => {
+  const navigate = useNavigate();
   const [mode, setMode] = createSignal<"login" | "register">("login");
   const [email, setEmail] = createSignal("");
   const [name, setName] = createSignal("");
@@ -23,6 +26,11 @@ export const Login = (props: { onDone: () => void }) => {
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   let googleHost: HTMLDivElement | undefined;
+
+  const done = () => {
+    setAuthed(true);
+    navigate("/");
+  };
 
   const submit = async (event: Event) => {
     event.preventDefault();
@@ -37,11 +45,10 @@ export const Login = (props: { onDone: () => void }) => {
       setError(fail);
       return;
     }
-    props.onDone();
+    done();
   };
 
   onSettled(() => {
-    // GIS script may not be in the served HTML — inject if absent
     const ensureGoogle = async (): Promise<GoogleIdApi | null> => {
       if ((window as unknown as { google?: GoogleIdApi }).google) {
         return (window as unknown as { google?: GoogleIdApi }).google ?? null;
@@ -63,14 +70,14 @@ export const Login = (props: { onDone: () => void }) => {
     };
     void api.publicConfig().then(async (clientId) => {
       const google = await ensureGoogle();
-      if (!(clientId && google)) {
+      if (!clientId || !google) {
         return;
       }
       google.accounts.id.initialize({
         callback: async (response) => {
           setError((await api.google(response.credential)) ?? "");
           if (!error()) {
-            props.onDone();
+            done();
           }
         },
         client_id: clientId,
@@ -96,30 +103,28 @@ export const Login = (props: { onDone: () => void }) => {
             <label for="name">Nama</label>
             <input
               id="name"
-              onInput={(e) => setName(e.currentTarget.value)}
               value={name()}
+              onInput={(e) => setName(e.currentTarget.value)}
             />
           </Show>
           <label for="email">Email</label>
           <input
-            autocomplete="email"
             id="email"
-            onInput={(e) => setEmail(e.currentTarget.value)}
-            required
             type="email"
+            autocomplete="email"
+            required
             value={email()}
+            onInput={(e) => setEmail(e.currentTarget.value)}
           />
           <label for="password">Password</label>
           <input
-            autocomplete={
-              mode() === "login" ? "current-password" : "new-password"
-            }
             id="password"
-            minlength={8}
-            onInput={(e) => setPassword(e.currentTarget.value)}
-            required
             type="password"
+            autocomplete={mode() === "login" ? "current-password" : "new-password"}
+            minlength={8}
+            required
             value={password()}
+            onInput={(e) => setPassword(e.currentTarget.value)}
           />
           <Show when={error()}>
             <p class="error">{error()}</p>
@@ -130,8 +135,8 @@ export const Login = (props: { onDone: () => void }) => {
             </button>
             <button
               class="secondary"
-              onClick={() => setMode(mode() === "login" ? "register" : "login")}
               type="button"
+              onClick={() => setMode(mode() === "login" ? "register" : "login")}
             >
               {mode() === "login" ? "Buat akun baru" : "Sudah punya akun"}
             </button>

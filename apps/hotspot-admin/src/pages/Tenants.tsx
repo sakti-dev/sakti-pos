@@ -1,12 +1,11 @@
+import { useNavigate } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { api, clearSession } from "../api";
+import { setAuthed } from "../auth";
 
-export const Tenants = (props: {
-  onNew: () => void;
-  /** session died mid-session (401) — hand control back to the login page */
-  onUnauthenticated: () => void;
-}) => {
+export const Tenants = () => {
+  const navigate = useNavigate();
   const [outcome, setOutcome] = createSignal<Awaited<
     ReturnType<typeof api.listTenants>
   > | null>(null); // null = loading
@@ -15,7 +14,8 @@ export const Tenants = (props: {
     void api.listTenants().then((result) => {
       if (result.status === 401) {
         clearSession();
-        props.onUnauthenticated();
+        setAuthed(false);
+        navigate("/login");
         return;
       }
       setOutcome(result);
@@ -31,7 +31,9 @@ export const Tenants = (props: {
     <div>
       <div class="row" style={{ "justify-content": "space-between" }}>
         <h2 style={{ margin: 0 }}>Warung</h2>
-        <button onClick={props.onNew}>+ Warung baru</button>
+        <a href="/wizard">
+          <button>+ Warung baru</button>
+        </a>
       </div>
       <Show fallback={<p class="hint">Memuat…</p>} when={outcome() !== null}>
         <Show
@@ -43,7 +45,7 @@ export const Tenants = (props: {
                   ? `: ${outcome()?.error}`
                   : "."}
               </p>
-              <button class="secondary" onClick={load} type="button">
+              <button class="secondary" type="button" onClick={load}>
                 Coba lagi
               </button>
             </div>
@@ -53,7 +55,8 @@ export const Tenants = (props: {
           <Show
             fallback={
               <p class="hint">
-                Belum ada warung. Klik "Warung baru" untuk onboarding pertama.
+                Belum ada warung. Klik "+ Warung baru" untuk onboarding
+                pertama.
               </p>
             }
             when={tenants().length > 0}
@@ -67,7 +70,7 @@ export const Tenants = (props: {
                     {tenant.status}
                   </div>
                   <div class="row">
-                    <a href={`#/t/${tenant.slug}`}>
+                    <a href={`/t/${tenant.slug}`}>
                       <button class="secondary">Atur onboarding</button>
                     </a>
                   </div>

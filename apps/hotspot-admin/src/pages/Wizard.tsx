@@ -1,7 +1,8 @@
 import QRCode from "qrcode";
+import { useNavigate, useParams } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import { api, type Knobs, type TenantView } from "../api";
+import { api, type Knobs } from "../api";
 
 const DOH_SERVERS = [
   { label: "Cloudflare", url: "https://cloudflare-dns.com/dns-query" },
@@ -10,42 +11,39 @@ const DOH_SERVERS = [
 ];
 
 const RATE_PRESETS = [
-  {
-    label: "Burst (skema warung)",
-    value: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
-  },
+  { label: "Burst (skema warung)", value: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M" },
   { label: "Tanpa pembatasan", value: "off" },
 ];
 
-export const Wizard = (props: {
-  onDone: () => void;
-  view: { page: "tenants" } | { page: "wizard"; slug?: string };
-}) => {
-  const editSlug = props.view.page === "wizard" ? props.view.slug : undefined;
+export const Wizard = () => {
+  const params = useParams();
+  const navigate = useNavigate();
+  const slug = () => params.slug; // /t/:slug → edit; /wizard → create
   const [name, setName] = createSignal("");
   const [apiPassword, setApiPassword] = createSignal("");
   const [dnsMode, setDnsMode] = createSignal<"doh" | "isp">("isp");
   const [dohServer, setDohServer] = createSignal(DOH_SERVERS[0]?.url ?? "");
   const [dnsServers, setDnsServers] = createSignal("1.1.1.1,8.8.8.8");
   const [lanSubnet, setLanSubnet] = createSignal("192.168.1.0/24");
-  const [rateLimit, setRateLimit] = createSignal(
-    RATE_PRESETS[0]?.value ?? "off"
-  );
+  const [rateLimit, setRateLimit] = createSignal(RATE_PRESETS[0]?.value ?? "off");
   const [extraDomainsRaw, setExtraDomainsRaw] = createSignal("");
   const [romon, setRomon] = createSignal(true);
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [result, setResult] = createSignal<TenantView | null>(null);
+  const [result, setResult] = createSignal<{ scriptUrl: string | null } | null>(null);
   const [qr, setQr] = createSignal("");
+  const [loaded, setLoaded] = createSignal(!slug());
 
   // edit mode: prefill from the stored snapshot
   onSettled(() => {
-    if (!editSlug) {
+    const current = slug();
+    if (!current) {
       return;
     }
-    void api.getTenant(editSlug).then((detail) => {
+    void api.getTenant(current).then((detail) => {
       if (!detail) {
         setError("Warung tidak ditemukan");
+        setLoaded(true);
         return;
       }
       setName(detail.tenant.name);
@@ -71,6 +69,7 @@ export const Wizard = (props: {
       if (typeof knobs.romon === "boolean") {
         setRomon(knobs.romon);
       }
+      setLoaded(true);
     });
   });
 
@@ -91,8 +90,9 @@ export const Wizard = (props: {
     event.preventDefault();
     setError("");
     setBusy(true);
-    const outcome = editSlug
-      ? await api.updateTenant(editSlug, knobsFromForm())
+    const current = slug();
+    const outcome = current
+      ? await api.updateTenant(current, knobsFromForm())
       : await api.createTenant({
           apiPassword: apiPassword(),
           knobs: knobsFromForm(),
@@ -106,58 +106,52 @@ export const Wizard = (props: {
     const tenant = outcome.tenant;
     setResult(tenant);
     if (tenant.scriptUrl) {
-      setQr(
-        await QRCode.toDataURL(tenant.scriptUrl, { margin: 1, width: 180 })
-      );
+      setQr(await QRCode.toDataURL(tenant.scriptUrl, { margin: 1, width: 180 }));
     }
   };
 
   const copyUrl = async () => {
-    const url = result()?.scriptUrl ?? "";
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(result()?.scriptUrl ?? "");
   };
 
   return (
     <div>
       <h2>
-        {editSlug ? `Atur onboarding — ${name() || editSlug}` : "Warung baru"}
+        {slug()
+          ? `Atur onboarding — ${name() || slug()}`
+          : "Warung baru"}
       </h2>
-      <Show fallback={<p class="hint">Memuat…</p>} when={!editSlug || name()}>
+      <Show fallback={<p class="hint">Memuat…</p>} when={loaded()}>
         <form onSubmit={submit}>
           <div class="card">
-            <Show when={!editSlug}>
+            <Show when={!slug()}>
               <label for="w-name">Nama warung</label>
               <input
                 id="w-name"
-                minlength={2}
-                onInput={(e) => setName(e.currentTarget.value)}
-                placeholder="Warung Kopi Senja"
                 required
+                minlength={2}
+                placeholder="Warung Kopi Senja"
                 value={name()}
+                onInput={(e) => setName(e.currentTarget.value)}
               />
-              <label for="w-apipass">
-                Password REST router (user hotspot-api)
-              </label>
+              <label for="w-apipass">Password REST router (user hotspot-api)</label>
               <input
                 id="w-apipass"
-                onInput={(e) => setApiPassword(e.currentTarget.value)}
-                placeholder="untuk section [10] script"
                 type="password"
+                placeholder="untuk section [10] script"
                 value={apiPassword()}
+                onInput={(e) => setApiPassword(e.currentTarget.value)}
               />
               <p class="hint">
-                Dipakai script untuk membuat user REST di router. Bisa diubah
-                nanti.
+                Dipakai script untuk membuat user REST di router. Bisa diubah nanti.
               </p>
             </Show>
 
             <label for="w-dnsmode">Mode DNS</label>
             <select
               id="w-dnsmode"
-              onChange={(e) =>
-                setDnsMode(e.currentTarget.value as "doh" | "isp")
-              }
               value={dnsMode()}
+              onChange={(e) => setDnsMode(e.currentTarget.value as "doh" | "isp")}
             >
               <option value="isp">ISP (plain :53)</option>
               <option value="doh">DoH (terenkripsi, verify sertifikat)</option>
@@ -167,63 +161,59 @@ export const Wizard = (props: {
               <label for="w-doh">Server DoH</label>
               <select
                 id="w-doh"
-                onChange={(e) => setDohServer(e.currentTarget.value)}
                 value={dohServer()}
+                onChange={(e) => setDohServer(e.currentTarget.value)}
               >
                 <For each={DOH_SERVERS}>
-                  {(server) => (
-                    <option value={server.url}>{server.label}</option>
-                  )}
+                  {(server) => <option value={server.url}>{server.label}</option>}
                 </For>
               </select>
             </Show>
 
-            <label for="w-dnsservers">
-              DNS upstream (fallback :53, pisah koma)
-            </label>
+            <label for="w-dnsservers">DNS upstream (fallback :53, pisah koma)</label>
             <input
               id="w-dnsservers"
-              onInput={(e) => setDnsServers(e.currentTarget.value)}
               value={dnsServers()}
+              onInput={(e) => setDnsServers(e.currentTarget.value)}
             />
 
             <label for="w-lan">Subnet LAN hotspot</label>
             <input
               id="w-lan"
-              onInput={(e) => setLanSubnet(e.currentTarget.value)}
               placeholder="192.168.1.0/24"
               value={lanSubnet()}
+              onInput={(e) => setLanSubnet(e.currentTarget.value)}
             />
 
             <label for="w-rate">Batas bandwidth voucher</label>
             <select
               id="w-rate"
-              onChange={(e) => setRateLimit(e.currentTarget.value)}
               value={rateLimit()}
+              onChange={(e) => setRateLimit(e.currentTarget.value)}
             >
               <For each={RATE_PRESETS}>
-                {(preset) => (
-                  <option value={preset.value}>{preset.label}</option>
-                )}
+                {(preset) => <option value={preset.value}>{preset.label}</option>}
               </For>
             </select>
 
             <label for="w-extra">Domain ekstra pra-login (pisah koma)</label>
             <input
               id="w-extra"
-              onInput={(e) => setExtraDomainsRaw(e.currentTarget.value)}
               placeholder="warung.ac.id"
               value={extraDomainsRaw()}
+              onInput={(e) => setExtraDomainsRaw(e.currentTarget.value)}
             />
 
             <label
+              for="w-romon"
               style={{ display: "flex", gap: "8px", "align-items": "center" }}
             >
               <input
                 checked={romon()}
-                onChange={(e) => setRomon(e.currentTarget.checked)}
+                id="w-romon"
                 style={{ width: "auto" }}
                 type="checkbox"
+                onChange={(e) => setRomon(e.currentTarget.checked)}
               />
               Aktifkan RoMON (manajemen jarak jauh via hAP)
             </label>
@@ -234,9 +224,9 @@ export const Wizard = (props: {
           </Show>
           <div class="row">
             <button disabled={busy()} type="submit">
-              {busy() ? "…" : editSlug ? "Simpan perubahan" : "Buat warung"}
+              {busy() ? "…" : slug() ? "Simpan perubahan" : "Buat warung"}
             </button>
-            <button class="secondary" onClick={props.onDone} type="button">
+            <button class="secondary" type="button" onClick={() => navigate("/")}>
               Batal
             </button>
           </div>
@@ -249,23 +239,13 @@ export const Wizard = (props: {
               Jalankan DI ROUTER warung (Winbox/SSH), satu perintah — script
               mengatur semuanya sampai hotspot aktif:
             </p>
-            <code>
-              {'/tool fetch url="' +
-                (result()?.scriptUrl ?? "") +
-                '" dst-path=onboard.rsc'}
-            </code>
+            <code>{"/tool fetch url=\"" + (result()?.scriptUrl ?? "") + "\" dst-path=onboard.rsc"}</code>
             <code>{"/import file-name=onboard.rsc"}</code>
             <div class="row">
-              <a
-                href={result()?.scriptUrl ?? "#"}
-                rel="noreferrer"
-                target="_blank"
-              >
-                <button class="secondary" type="button">
-                  Buka .rsc
-                </button>
+              <a href={result()?.scriptUrl ?? "#"} rel="noreferrer" target="_blank">
+                <button class="secondary" type="button">Buka .rsc</button>
               </a>
-              <button class="secondary" onClick={copyUrl} type="button">
+              <button class="secondary" type="button" onClick={copyUrl}>
                 Copy URL script
               </button>
             </div>
@@ -273,8 +253,7 @@ export const Wizard = (props: {
               <img alt="QR script URL" class="qr" src={qr()} />
             </Show>
             <p class="hint">
-              URL script stabil — setelah knob diubah, tinggal import ulang di
-              router.
+              URL script stabil — setelah knob diubah, tinggal import ulang di router.
             </p>
           </div>
         </Show>

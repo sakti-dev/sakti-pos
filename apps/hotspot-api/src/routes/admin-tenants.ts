@@ -21,11 +21,43 @@ export interface AdminDeps {
   db: Db;
   fetchImpl?: typeof fetch;
   internalKey: string;
+  /** local-dev only: binding target missing → retry over plain internet */
+  plainFallback?: boolean;
   publicBaseUrl: string;
   saktiBaseUrl: string;
 }
 
 const doFetch = (deps: AdminDeps): typeof fetch => deps.fetchImpl ?? fetch;
+
+/**
+ * Binding first (prod — plain cross-worker fetch is blocked there); if the
+ * binding target is missing (LOCAL dev: umkm-smart-api isn't running as a
+ * second local worker), fall back to a plain internet fetch, which works
+ * fine from a developer machine.
+ */
+async function saktiFetch(
+  deps: AdminDeps,
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  const impl = deps.fetchImpl;
+  if (impl) {
+    try {
+      const response = await impl(url, init);
+      // wrangler dev answers a MISSING local binding target with a 503
+      // response (not a throw) — fall through to a plain internet fetch,
+      // which works fine from a developer machine
+      if (response.status !== 503 || !deps.plainFallback) {
+        return response;
+      }
+    } catch (error) {
+      if (!deps.plainFallback) {
+        throw error;
+      }
+    }
+  }
+  return fetch(url, init);
+}
 
 export interface DelegateContext {
   merchantId: string;
@@ -65,7 +97,7 @@ export const proxyAuthOutcome = async (
   const raw = await request.text();
   let upstream: Response;
   try {
-    upstream = await doFetch(deps)(`${deps.saktiBaseUrl}${path}`, {
+    upstream = await saktiFetch(deps, `${deps.saktiBaseUrl}${path}`, {
       body: raw,
       headers: { "content-type": "application/json" },
       method: "POST",
@@ -99,6 +131,12 @@ export const delegate = async (
   request: Request
 ): Promise<{ ctx?: DelegateContext; error?: AdminOutcome }> => {
   const bearer = request.headers.get("authorization");
+  console.info(
+    "[admin-debug] delegate: bearer ada =",
+    Boolean(bearer),
+    "| internalKey terisi =",
+    deps.internalKey.length > 0
+  );
   if (!(bearer && bearer.startsWith(BEARER_PREFIX))) {
     return {
       error: { body: { error: "missing bearer token" }, status: 401 },
@@ -111,7 +149,7 @@ export const delegate = async (
   }
   let upstream: Response;
   try {
-    upstream = await doFetch(deps)(`${deps.saktiBaseUrl}/api/v1/ai/authorize`, {
+    upstream = await saktiFetch(deps, `${deps.saktiBaseUrl}/api/v1/ai/authorize`, {
       body: "{}",
       headers: {
         Authorization: bearer,
@@ -129,6 +167,10 @@ export const delegate = async (
       },
     };
   }
+  console.info(
+    "[admin-debug] delegate: authorize status =",
+    upstream.status
+  );
   if (upstream.status === 401 || upstream.status === 403) {
     return { error: { body: { error: "unauthorized" }, status: 401 } };
   }

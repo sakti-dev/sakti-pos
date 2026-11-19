@@ -95,6 +95,7 @@ export const api = {
       error?: string;
       tenants: TenantView[];
     }>("/tenants");
+    console.info("[admin-debug] listTenants status =", status);
     return { error: body.error, status, tenants: body.tenants };
   },
   async login(email: string, password: string): Promise<string | null> {
@@ -113,18 +114,23 @@ export const api = {
     return null;
   },
   async me(): Promise<boolean> {
-    if (!localStorage.getItem(TOKEN_KEY)) {
+    const hasToken = !!localStorage.getItem(TOKEN_KEY);
+    console.info("[admin-debug] me(): token ada =", hasToken);
+    if (!hasToken) {
       return false;
     }
     const { status } = await request("/me");
+    console.info("[admin-debug] me(): /me status =", status);
     // ONLY a verified 200 counts as authenticated — anything else (401
     // revoked, 500 misconfigured, network fail) must NOT reveal the
     // dashboard. Launch bug: the old code returned true on 500, so every
     // visitor landed straight on the dashboard without logging in.
     if (status !== 200) {
+      console.info("[admin-debug] me(): BUKAN 200 → clearSession + login");
       clearSession();
       return false;
     }
+    console.info("[admin-debug] me(): 200 → dashboard");
     return true;
   },
   async publicConfig(): Promise<string> {

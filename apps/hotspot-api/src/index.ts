@@ -43,6 +43,9 @@ const adminDeps = (env: unknown, request: Request) => {
   return {
     db: createDb(env as never),
     fetchImpl: bound ? bound.fetch.bind(bound) : undefined,
+    // local dev: the second worker isn't running, so a failed/503 binding
+    // may fall back to plain internet fetch (prod binding always resolves)
+    plainFallback: true,
     internalKey: e.INTERNAL_KEY ?? "",
     publicBaseUrl: new URL(request.url).origin,
     saktiBaseUrl: (e.API_URL ?? "").replace(TRAILING_SLASHES, ""),
