@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import { useNavigate, useParams } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
-import { api, type Knobs } from "../api";
+import { api, type Knobs } from "./api";
 
 const DOH_SERVERS = [
   { label: "Cloudflare", url: "https://cloudflare-dns.com/dns-query" },
@@ -15,7 +15,7 @@ const RATE_PRESETS = [
   { label: "Tanpa pembatasan", value: "off" },
 ];
 
-export const Wizard = () => {
+export default function Wizard() {
   const params = useParams();
   const navigate = useNavigate();
   const slug = () => params.slug; // /t/:slug → edit; /wizard → create

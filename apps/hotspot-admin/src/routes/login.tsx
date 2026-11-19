@@ -17,7 +17,7 @@ interface GoogleIdApi {
   };
 }
 
-export const Login = () => {
+export default function LoginPage() {
   const navigate = useNavigate();
   const [mode, setMode] = createSignal<"login" | "register">("login");
   const [email, setEmail] = createSignal("");

@@ -3,8 +3,9 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { api, clearSession } from "../api";
 import { setAuthed } from "../auth";
+import { ConsoleLayout } from "../components/console-layout";
 
-export const Tenants = () => {
+function TenantsView() {
   const navigate = useNavigate();
   const [outcome, setOutcome] = createSignal<Awaited<
     ReturnType<typeof api.listTenants>
@@ -82,4 +83,12 @@ export const Tenants = () => {
       </Show>
     </div>
   );
-};
+}
+
+export default function TenantsPage() {
+  return (
+    <ConsoleLayout>
+      <TenantsView />
+    </ConsoleLayout>
+  );
+}

@@ -1,21 +1,27 @@
-import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { fileRoutes } from "filesystem-routing/vite";
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 
-// Served by the hotspot worker's ASSETS binding under /admin/* — base must
-// match so built asset URLs resolve.
+// Turnkey client mode: no index.html and no mount file — the plugin generates
+// the entries around src/App.tsx (wrapped in src/Document.tsx) and prerenders
+// a static shell into dist/client. The hotspot worker's ASSETS binding then
+// serves that tree: / → landing.html, /console/* → the console SPA.
 export default defineConfig({
   base: "/console/",
-  build: { outDir: "dist", target: "esnext" },
   plugins: [
-    solid({ diagnostics: true, extensions: [".jsx", ".tsx"], start: true }),
+    solid({ start: true, extensions: [".jsx", ".tsx"], diagnostics: true }),
+    fileRoutes({ types: true }),
     tailwindcss(),
   ],
   server: {
     port: 3001,
     proxy: {
-      // dev: hotspot worker (`bun run dev` in hotspot-api) serves /admin/api/*
-      "/admin/api": "http://localhost:8787",
+      "/console/api": "http://localhost:8787",
     },
+  },
+  build: {
+    target: "esnext",
+    assetsInlineLimit: 0,
   },
 });
