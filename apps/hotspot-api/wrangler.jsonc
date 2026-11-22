@@ -24,7 +24,7 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "../hotspot-admin/dist/client",
-    "run_worker_first": ["/console/api/*", "/admin/*"],
+    "run_worker_first": ["/console/api/*", "/admin/*", "/script/*", "/portal-data/*", "/portal-file/*"],
     // deep links (/admin/login, /admin/wizard) serve the SPA entry — the
     // router reads the real URL (browser history, no hash)
     "not_found_handling": "single-page-application"
