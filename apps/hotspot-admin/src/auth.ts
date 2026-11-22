@@ -8,12 +8,17 @@ import { api } from "./api";
  */
 const [authed, setAuthed] = createSignal<boolean | null>(null);
 
-/** Run once at boot — ONLY a verified 200 counts as authenticated. */
+/** Boot check — ONLY a verified 200 counts as authenticated. Deliberately
+ * NOT wrapped in onSettled/lifecycle APIs: it is called at module scope,
+ * where a plain async call works but lifecycle hooks do not (the turnkey
+ * client build renders Memuat… forever without this). */
 function checkSession(): void {
   void api.me().then((inSession) => {
     console.info("[admin-debug] session check →", inSession ? "in" : "out");
     setAuthed(inSession);
   });
 }
+
+checkSession();
 
 export { authed, setAuthed, checkSession };
