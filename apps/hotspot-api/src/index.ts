@@ -181,13 +181,7 @@ export default {
     ) {
       return app.handle(request);
     }
-    if (url.pathname.startsWith("/admin/")) {
-      // the console moved from /admin/* to /console/* — old links follow
-      return new Response(null, {
-        status: 301,
-        headers: { location: url.pathname.replace("/admin/", "/console/") },
-      });
-    }
+
     if (url.pathname.startsWith("/script/")) {
       // bearer capability URL — the router fetches its portal-update .rsc
       // from here (design §9; phase E layers the full onboarding knobs on)
@@ -250,10 +244,8 @@ export default {
         status: outcome.status,
       });
     }
-    // landing page, console SPA, and every other static path are served by
-    // the wrangler assets binding BEFORE the worker (only /console/api/* has
-    // run_worker_first) — the old R2 guest-SPA serving is gone: the guest
-    // portal is router-hosted now (design §8)
-    return env.ASSETS.fetch(request);
+    // unreachable in prod: the worker's zone routes only claim the dynamic
+    // paths above; every other path belongs to Pages (landing + console)
+    return new Response("not found\n", { status: 404 });
   },
 };

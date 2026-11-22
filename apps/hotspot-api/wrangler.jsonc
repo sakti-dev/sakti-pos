@@ -12,23 +12,19 @@
   "build": {
     "command": "bun build.ts"
   },
-  "routes": [{ "pattern": "hotspot.hieka.id", "custom_domain": true }],
+  "routes": [
+    { "pattern": "hotspot.hieka.id/console/api/*", "zone_name": "hieka.id" },
+    { "pattern": "hotspot.hieka.id/api/v1/*", "zone_name": "hieka.id" },
+    { "pattern": "hotspot.hieka.id/script/*", "zone_name": "hieka.id" },
+    { "pattern": "hotspot.hieka.id/portal-data/*", "zone_name": "hieka.id" },
+    { "pattern": "hotspot.hieka.id/portal-file/*", "zone_name": "hieka.id" }
+  ],
   // serves the portals SPA (uploaded under `spa/` — see plan Task 9)
     "r2_buckets": [{ "binding": "SPA", "bucket_name": "umkm-hotspot-spa" }],
   // admin auth proxy + bearer delegation: worker-to-worker via service
   // binding (plain cross-worker fetch is blocked for subrequests in prod —
   // the same lesson apps/ai learned)
   "services": [{ "binding": "SAKTI_API", "service": "umkm-smart-api" }],
-  // admin platform UI (MVP) — static assets under /admin/*; the worker runs
-  // FIRST only for the admin API paths (static files serve directly)
-  "assets": {
-    "binding": "ASSETS",
-    "directory": "../hotspot-admin/dist/client",
-    "run_worker_first": ["/console/api/*", "/admin/*", "/script/*", "/portal-data/*", "/portal-file/*"],
-    // deep links (/admin/login, /admin/wizard) serve the SPA entry — the
-    // router reads the real URL (browser history, no hash)
-    "not_found_handling": "single-page-application"
-  },
   "vars": {
     // sakti API worker base (auth proxy + bearer delegation) — deploy
     // pipeline passes it as --var; local dev: .dev.vars
