@@ -1,5 +1,6 @@
 import { treaty } from "@elysia/eden";
 import type { App } from "@repo/api";
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { DeviceStorage } from "~/lib/auth/device";
 import { AuthStorage } from "~/lib/auth/storage";
 
@@ -33,7 +34,12 @@ const authFetcher = (async (url: URL | RequestInfo, options?: RequestInit) => {
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  return globalThis.fetch(url, { ...options, headers });
+  // tauri-plugin-http fetch, NOT the webview's globalThis.fetch: the Android
+  // webview fetch to external origins dies before reaching the server
+  // (surfaced as `ApiError: {}`), while the plugin proxies through Rust —
+  // no webview CORS/network restrictions, and capabilities already allow
+  // https://** (same path the asset upload uses).
+  return tauriFetch(url, { ...options, headers });
 }) as typeof fetch;
 
 export const eden = treaty<App>(API_URL, {

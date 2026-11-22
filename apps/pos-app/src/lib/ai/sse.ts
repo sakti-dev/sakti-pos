@@ -1,3 +1,4 @@
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { DeviceStorage } from "~/lib/auth/device";
 import { AuthStorage } from "~/lib/auth/storage";
 import { createLogger } from "~/lib/utils/logger";
@@ -46,7 +47,7 @@ export const defaultAiTransport: AiChatTransport = {
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
-    const response = await fetch(`${AI_URL}${path}`, {
+    const response = await tauriFetch(`${AI_URL}${path}`, {
       headers,
       signal,
     });
@@ -71,7 +72,10 @@ export const defaultAiTransport: AiChatTransport = {
     // Wire contract (worker route): { message, threadId } — the client's
     // "question" is the worker's "message".
     const payload = body as { question?: string };
-    return fetch(`${AI_URL}${path}`, {
+    // Plugin fetch (Rust-proxied): the Android webview's fetch dies before
+    // reaching external origins — same fix as eden.ts's authFetcher. The
+    // plugin's Response.body IS a ReadableStream, so SSE parsing is unchanged.
+    return tauriFetch(`${AI_URL}${path}`, {
       method: "POST",
       headers,
       body: JSON.stringify({

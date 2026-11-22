@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { defaultAiTransport } from "../sse";
 
 /**
@@ -18,6 +18,12 @@ vi.mock("~/lib/auth/device", () => ({
 vi.mock("~/lib/auth/storage", () => ({
   AuthStorage: { getToken: mocks.authToken },
 }));
+// sse.ts fetches through tauri-plugin-http (Rust-proxied, webview fetch
+// dies on Android) — mock the plugin module, not globalThis. Lazy closure:
+// the factory runs at import time, before `fetchImpl` is initialized.
+vi.mock("@tauri-apps/plugin-http", () => ({
+  fetch: (...args: [string, RequestInit | undefined]) => fetchImpl(...args),
+}));
 
 const fetchImpl = vi.fn(
   async (_url: string, _init?: RequestInit) =>
@@ -30,11 +36,6 @@ beforeEach(() => {
   mocks.deviceToken.mockResolvedValue(undefined);
   mocks.authToken.mockResolvedValue(undefined);
   fetchImpl.mockClear();
-  vi.stubGlobal("fetch", fetchImpl as unknown as typeof fetch);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 const sentAuthHeader = (): string | null => {
