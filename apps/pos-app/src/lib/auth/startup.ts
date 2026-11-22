@@ -35,7 +35,7 @@ const markCompleted = (outletId: string): void => {
 };
 
 async function callStartup(outletId: string): Promise<void> {
-  const result = await eden.api.startup.post({ outletId });
+  const result = await eden.api.v1.startup.post({ outletId });
   if (result.error) {
     throw new Error(`startup handshake failed for ${outletId}`);
   }
@@ -120,7 +120,7 @@ async function applyDeviceContext(
     return null;
   }
   try {
-    const result = await eden.api.devices.context.post(
+    const result = await eden.api.v1.devices.context.post(
       targetOutletId ? { outletId: targetOutletId } : {}
     );
     if (result.error) {

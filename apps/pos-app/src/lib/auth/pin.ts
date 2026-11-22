@@ -60,7 +60,7 @@ export async function changePin(
     throw new Error("Not authenticated");
   }
 
-  const result = await eden.api.staff["update-pin"].post({
+  const result = await eden.api.v1.staff["update-pin"].post({
     id: staffId,
     pin: newPin,
   });

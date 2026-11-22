@@ -60,7 +60,7 @@ pub fn run() {
         .plugin(
             BaresyncBuilder::new()
                 .api_base_url(format!(
-                    "{}/api/sync/v1",
+                    "{}/api/v1/sync/v1",
                     option_env!("SAKTI_API_URL").unwrap_or("http://192.168.1.2:3001")
                 ))
                 .db_path("baresync.db")

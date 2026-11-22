@@ -41,19 +41,22 @@ export async function uploadSingleAsset(
   }
 
   // Step 1: Get presigned upload URL (API does NOT write to DB)
-  const presignRes = await httpFetch(`${API_URL}/api/assets/presign-upload`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${sessionToken}`,
-    },
-    body: JSON.stringify({
-      merchantId: asset.merchantId,
-      contentType: asset.contentType,
-      assetId: asset.id,
-      objectKey: asset.objectKey,
-    }),
-  });
+  const presignRes = await httpFetch(
+    `${API_URL}/api/v1/assets/presign-upload`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${sessionToken}`,
+      },
+      body: JSON.stringify({
+        merchantId: asset.merchantId,
+        contentType: asset.contentType,
+        assetId: asset.id,
+        objectKey: asset.objectKey,
+      }),
+    }
+  );
 
   if (!presignRes.ok) {
     const errorBody = await presignRes.text().catch(() => "unreadable");

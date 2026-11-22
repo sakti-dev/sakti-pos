@@ -134,7 +134,7 @@ export async function register(
 ): Promise<{ user: ApiUser }> {
   await logRequest("POST", "api/auth/register");
   const result = throwIfError(
-    await eden.api.auth.register.post({ email, name, password })
+    await eden.api.v1.auth.register.post({ email, name, password })
   );
   if (!result.user) {
     throw new Error("Register response returned no user");
@@ -151,7 +151,7 @@ export async function login(
 ): Promise<{ user: ApiUser }> {
   await logRequest("POST", "api/auth/login");
   const result = throwIfError(
-    await eden.api.auth.login.post({ email, password })
+    await eden.api.v1.auth.login.post({ email, password })
   );
   if (!result.user) {
     throw new Error("Login response returned no user");
@@ -166,7 +166,7 @@ export async function getSession(): Promise<{
   merchants: SessionMerchant[];
   user: ApiUser | null;
 }> {
-  const result = throwIfError(await eden.api.auth.session.post());
+  const result = throwIfError(await eden.api.v1.auth.session.post());
   return {
     merchants: result.merchants,
     user: result.hasUser && result.user ? result.user : null,
@@ -174,7 +174,7 @@ export async function getSession(): Promise<{
 }
 
 export async function logout(): Promise<void> {
-  throwIfError(await eden.api.auth.logout.post());
+  throwIfError(await eden.api.v1.auth.logout.post());
   await AuthStorage.clearToken();
 }
 
@@ -182,18 +182,20 @@ export async function exchangeGoogleIdToken(
   idToken: string
 ): Promise<{ sessionToken: string; user: ApiUser }> {
   const result = throwIfError(
-    await eden.api.auth.google.native.post({ idToken })
+    await eden.api.v1.auth.google.native.post({ idToken })
   );
   return result as { sessionToken: string; user: ApiUser };
 }
 
 export async function getMerchants(): Promise<SessionMerchant[]> {
-  const result = throwIfError(await eden.api.merchants.list.post());
+  const result = throwIfError(await eden.api.v1.merchants.list.post());
   return result.merchants;
 }
 
 export async function createMerchant(name: string): Promise<Merchant> {
-  const result = throwIfError(await eden.api.merchants.create.post({ name }));
+  const result = throwIfError(
+    await eden.api.v1.merchants.create.post({ name })
+  );
   if (!result.merchant) {
     throw new Error("Merchant creation returned no merchant");
   }
@@ -201,7 +203,9 @@ export async function createMerchant(name: string): Promise<Merchant> {
 }
 
 export async function getOutlets(merchantId: string): Promise<Outlet[]> {
-  const result = throwIfError(await eden.api.outlets.list.post({ merchantId }));
+  const result = throwIfError(
+    await eden.api.v1.outlets.list.post({ merchantId })
+  );
   return result.outlets;
 }
 
@@ -212,7 +216,7 @@ export async function createOutlet(
   timezone = "Asia/Jakarta"
 ): Promise<Outlet & { register?: Register }> {
   const result = throwIfError(
-    await eden.api.outlets.create.post({
+    await eden.api.v1.outlets.create.post({
       address: address ?? "",
       merchantId,
       name,
@@ -246,14 +250,16 @@ export async function createOutlet(
 
 export async function getRegisters(outletId: string): Promise<Register[]> {
   await logRequest("POST", "api/registers/list");
-  const result = throwIfError(await eden.api.registers.list.post({ outletId }));
+  const result = throwIfError(
+    await eden.api.v1.registers.list.post({ outletId })
+  );
   return result.registers;
 }
 
 /** Defensive: older outlets should already have one, created at outlet creation. */
 export async function createRegister(outletId: string): Promise<Register> {
   const result = throwIfError(
-    await eden.api.registers.create.post({ outletId, name: "Register 1" })
+    await eden.api.v1.registers.create.post({ outletId, name: "Register 1" })
   );
   const data = result as { register?: Register } | null;
   if (!data?.register) {
@@ -267,7 +273,7 @@ export async function registerDevice(
   registerId: string
 ): Promise<DeviceRegistrationResult> {
   const result = throwIfError(
-    await eden.api.devices.register.post({ outletId, registerId })
+    await eden.api.v1.devices.register.post({ outletId, registerId })
   );
   const data = result as Partial<DeviceRegistrationResult> | null;
   if (!(data?.deviceToken && data.outlet && data.register)) {
@@ -294,7 +300,7 @@ export interface DeviceJoinResult {
 
 export async function joinDevice(code: string): Promise<DeviceJoinResult> {
   const result = throwIfError(
-    await eden.api.devices.join.post({ code: code.toUpperCase() })
+    await eden.api.v1.devices.join.post({ code: code.toUpperCase() })
   );
   const data = result as Partial<DeviceJoinResult> | null;
   if (!(data?.deviceToken && data.staffId && data.merchantId)) {
@@ -322,7 +328,7 @@ export async function elevateWithPin(
   pin: string
 ): Promise<string> {
   const result = throwIfError(
-    await eden.api.staff.elevate.post({ merchantId, pin })
+    await eden.api.v1.staff.elevate.post({ merchantId, pin })
   );
   const data = result as Partial<{ sessionToken: string }> | null;
   if (!data?.sessionToken) {
@@ -339,7 +345,7 @@ export async function elevateWithPin(
  */
 export async function updateOwnDevicePin(newPin: string): Promise<void> {
   const result = throwIfError(
-    await eden.api.devices["update-own-pin"].post({ newPin })
+    await eden.api.v1.devices["update-own-pin"].post({ newPin })
   );
   const data = result as { ok?: boolean } | null;
   if (!data?.ok) {
@@ -373,7 +379,7 @@ export async function createStaff(params: {
   if (params.outletId) {
     payload.outletId = params.outletId;
   }
-  const result = throwIfError(await eden.api.staff.create.post(payload));
+  const result = throwIfError(await eden.api.v1.staff.create.post(payload));
   return {
     staff: result.staff
       ? {
@@ -398,7 +404,9 @@ export interface TeamMember {
 }
 
 export async function listTeam(merchantId: string): Promise<TeamMember[]> {
-  const result = throwIfError(await eden.api.staff.list.post({ merchantId }));
+  const result = throwIfError(
+    await eden.api.v1.staff.list.post({ merchantId })
+  );
   const data = result as { staff?: Record<string, unknown>[] } | null;
   return (data?.staff ?? []).map((row) => ({
     createdAt: String(row.createdAt ?? ""),
@@ -416,13 +424,13 @@ export async function updateTeamMember(
   staffId: string,
   changes: { name?: string; role?: "cashier" | "manager" }
 ): Promise<void> {
-  await eden.api.staff.update.post({ id: staffId, ...changes });
+  await eden.api.v1.staff.update.post({ id: staffId, ...changes });
 }
 
 export async function inviteTeamMember(
   staffId: string
 ): Promise<{ code: string; expiresAt: string }> {
-  const result = throwIfError(await eden.api.staff.invite.post({ staffId }));
+  const result = throwIfError(await eden.api.v1.staff.invite.post({ staffId }));
   const data = result as Partial<{ code: string; expiresAt: string }> | null;
   if (!(data?.code && data.expiresAt)) {
     throw new Error("Invite generation returned incomplete data");
@@ -434,11 +442,11 @@ export async function resetTeamMemberPin(
   staffId: string,
   pin: string
 ): Promise<void> {
-  await eden.api.staff["update-pin"].post({ id: staffId, pin });
+  await eden.api.v1.staff["update-pin"].post({ id: staffId, pin });
 }
 
 export async function deactivateTeamMember(staffId: string): Promise<void> {
-  await eden.api.staff.delete.post({ id: staffId });
+  await eden.api.v1.staff.delete.post({ id: staffId });
 }
 
 export async function loginElevated(
@@ -446,7 +454,7 @@ export async function loginElevated(
   password: string
 ): Promise<string> {
   const result = throwIfError(
-    await eden.api.auth.login.post({ email, password })
+    await eden.api.v1.auth.login.post({ email, password })
   );
   const data = result as Partial<{ sessionToken: string }> | null;
   if (!data?.sessionToken) {
@@ -459,7 +467,7 @@ export async function getCurrentCloudStaff(
   merchantId: string
 ): Promise<CurrentCloudStaff> {
   const result = throwIfError(
-    await eden.api.staff.current.post({ merchantId })
+    await eden.api.v1.staff.current.post({ merchantId })
   );
   return {
     claimed: result.claimed,
