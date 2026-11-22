@@ -12,7 +12,7 @@ function LogoutButton() {
       onClick={() => {
         clearSession();
         setAuthed(false);
-        navigate("/login");
+        navigate("/console/login");
       }}
     >
       keluar
@@ -21,7 +21,7 @@ function LogoutButton() {
 }
 
 const RedirectToLogin = (props: { navigate: (path: string) => void }) => {
-  onSettled(() => props.navigate("/login"));
+  onSettled(() => props.navigate("/console/login"));
   return <p class="hint">Mengarahkan ke halaman login…</p>;
 };
 

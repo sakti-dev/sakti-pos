@@ -29,7 +29,7 @@ export default function LoginPage() {
 
   const done = () => {
     setAuthed(true);
-    navigate("/");
+    navigate("/console/");
   };
 
   const submit = async (event: Event) => {

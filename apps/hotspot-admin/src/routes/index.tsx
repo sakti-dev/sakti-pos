@@ -16,7 +16,7 @@ function TenantsView() {
       if (result.status === 401) {
         clearSession();
         setAuthed(false);
-        navigate("/login");
+        navigate("/console/login");
         return;
       }
       setOutcome(result);

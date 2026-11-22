@@ -226,7 +226,7 @@ export default function Wizard() {
             <button disabled={busy()} type="submit">
               {busy() ? "…" : slug() ? "Simpan perubahan" : "Buat warung"}
             </button>
-            <button class="secondary" type="button" onClick={() => navigate("/")}>
+            <button class="secondary" type="button" onClick={() => navigate("/console/")}>
               Batal
             </button>
           </div>
