@@ -20,7 +20,7 @@ export default function Wizard() {
   const [dohServer, setDohServer] = createSignal(DOH_SERVERS[0]?.url ?? "");
   const [dnsServers, setDnsServers] = createSignal("1.1.1.1,8.8.8.8");
   const [lanSubnet, setLanSubnet] = createSignal("192.168.1.0/24");
-  const [tunnelServer, setTunnelServer] = createSignal("sin18.tunnel.id");
+  const [tunnelServer, setTunnelServer] = createSignal("");
   const [tunnelUser, setTunnelUser] = createSignal("");
   const [tunnelPassword, setTunnelPassword] = createSignal("");
   const [restBaseUrl, setRestBaseUrl] = createSignal("");
@@ -206,26 +206,29 @@ export default function Wizard() {
             </p>
 
             <div class="card" style={{ margin: "16px 0" }}>
-              <h3>Tunnel.id — REST API dari cloud</h3>
+              <h3>VPN SSTP — jalur REST API dari cloud</h3>
               <p class="hint">
                 Wajib: tanpa tunnel ini, server gak bisa membuat user voucher
-                di router saat customer klaim.
+                di router saat customer klaim. Kredensialnya dari provider
+                SSTP yang dipakai warung (Tunnel.id atau lainnya).
               </p>
-              <label for="w-tunnel-server">Server SSTP</label>
+              <label for="w-tunnel-server">Server SSTP (connect-to)</label>
               <input
                 id="w-tunnel-server"
+                required
+                placeholder="mis. sin18.tunnel.id"
                 value={tunnelServer()}
                 onInput={(e) => setTunnelServer(e.currentTarget.value)}
               />
-              <label for="w-tunnel-user">Username Tunnel.id</label>
+              <label for="w-tunnel-user">Username SSTP</label>
               <input
                 id="w-tunnel-user"
                 required
-                placeholder="warungkopi"
+                placeholder="username dari provider SSTP"
                 value={tunnelUser()}
                 onInput={(e) => setTunnelUser(e.currentTarget.value)}
               />
-              <label for="w-tunnel-pass">Password Tunnel.id</label>
+              <label for="w-tunnel-pass">Password SSTP</label>
               <input
                 id="w-tunnel-pass"
                 required
@@ -236,7 +239,8 @@ export default function Wizard() {
               <label for="w-resturl">URL REST publik (dipakai server)</label>
               <input
                 id="w-resturl"
-                placeholder="https://sin18.tunnel.id:8443"
+                required
+                placeholder="https://host-provider:port"
                 value={restBaseUrl()}
                 onInput={(e) => setRestBaseUrl(e.currentTarget.value)}
               />

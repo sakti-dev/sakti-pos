@@ -34,8 +34,6 @@ export interface OnboardingKnobs {
   portalDomain: string;
   /** voucher_user burst scheme; "off" = no rate limit at all */
   rateLimit: string;
-  /** Tunnel.id SSTP server the router dials (REST API path dari cloud) */
-  tunnelServer: string;
   /** enable RoMON (needed for remote management through the hAP path) */
   romon: boolean;
   /** tunnel subnet allowed to hit the www service (Tunnel.id SSTP) */
@@ -55,7 +53,9 @@ export interface OnboardingInput {
   knobs: OnboardingKnobs;
   /** slug — bikin nama interface SSTP unik per warung */
   slug: string;
-  /** Tunnel.id username */
+  /** Server SSTP (connect-to, provider apa saja — host atau host:port) */
+  tunnelServer: string;
+  /** Username SSTP dari provider */
   tunnelUser: string;
   /** Tunnel.id password — SECRET, embedded only in section [11] */
   tunnelPassword: string;
@@ -99,6 +99,17 @@ const PUBLIC_DOH_SERVERS = [
 
 export const renderOnboardingRsc = (input: OnboardingInput): string => {
   const { knobs, manifest } = input;
+  // VPN SSTP = jalur hidup-matinya REST API (provisioning voucher dari
+  // cloud). Tanpa kredensial lengkap, script yang dihasilkan pasti mati
+  // diam-diam — lebih baik gagal keras di sini.
+  const missingTunnel = (
+    ["tunnelServer", "tunnelUser", "tunnelPassword"] as const
+  ).filter((key) => !input[key].trim());
+  if (missingTunnel.length > 0) {
+    throw new Error(
+      `kredensial VPN SSTP wajib (provider mana pun): ${missingTunnel.join(", ")} kosong — .rsc tidak dibuat`
+    );
+  }
   const lan = planLan(knobs.lanSubnet);
   const primaryDns = knobs.dnsServers.split(",")[0]?.trim() || "1.1.1.1";
   const lines: string[] = [
@@ -275,10 +286,10 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   cmd("");
 
   section(
-    "[11] tunnel — SSTP client ke Tunnel.id (jalur REST API dari cloud)"
+    "[11] tunnel — SSTP client (jalur REST API dari cloud)"
   );
   cmd(
-    `/interface sstp-client add comment=${input.tunnelUser} connect-to=${knobs.tunnelServer} disabled=no name=vpn-remote-sstp-${input.slug} password="${input.tunnelPassword}" user=${input.tunnelUser}`
+    `/interface sstp-client add comment=${input.tunnelUser} connect-to=${input.tunnelServer} disabled=no name=vpn-remote-sstp-${input.slug} password="${input.tunnelPassword}" user=${input.tunnelUser}`
   );
   cmd(
     "/interface list member add interface=vpn-remote-sstp-" +

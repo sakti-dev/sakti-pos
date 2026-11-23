@@ -14,7 +14,6 @@ const KNOBS: OnboardingKnobs = {
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
-  tunnelServer: "sin18.tunnel.id",
   tunnelSubnet: "10.2.18.0/24",
 };
 
@@ -34,7 +33,10 @@ const MANIFEST = {
   version: VERSION,
 };
 
-const render = (over: { knobs?: Partial<OnboardingKnobs> } = {}): string =>
+const render = (over: {
+  knobs?: Partial<OnboardingKnobs>;
+  tunnel?: Partial<{ tunnelServer: string; tunnelUser: string; tunnelPassword: string }>;
+} = {}): string =>
   renderOnboardingRsc({
     apiPassword: "secret-api-pass",
     apiUser: "hotspot-api",
@@ -45,7 +47,9 @@ const render = (over: { knobs?: Partial<OnboardingKnobs> } = {}): string =>
     slug: SLUG,
     tenantName: "Warmindo Titik Temu",
     tunnelPassword: "secret-tunnel-pass",
+    tunnelServer: "sstp.provider.example",
     tunnelUser: "warmindotitiktemu",
+    ...(over.tunnel ?? {}),
   });
 
 describe("labelled sections (design §6 mandatory core, in order)", () => {
@@ -197,11 +201,11 @@ describe("knob: rateLimit", () => {
   });
 });
 
-describe("section [11] tunnel — SSTP client ke Tunnel.id", () => {
+describe("section [11] tunnel — SSTP client (provider-agnostic)", () => {
   const rsc = render();
   it("sstp-client dibuat dgn server, user, password, nama unik per slug", () => {
     expect(rsc).toContain(
-      `/interface sstp-client add comment=warmindotitiktemu connect-to=sin18.tunnel.id disabled=no name=vpn-remote-sstp-${SLUG} password="secret-tunnel-pass" user=warmindotitiktemu`
+      `/interface sstp-client add comment=warmindotitiktemu connect-to=sstp.provider.example disabled=no name=vpn-remote-sstp-${SLUG} password="secret-tunnel-pass" user=warmindotitiktemu`
     );
   });
   it("interface SSTP masuk list LAN", () => {
@@ -214,6 +218,13 @@ describe("section [11] tunnel — SSTP client ke Tunnel.id", () => {
     const before = rsc.slice(0, rsc.indexOf("# [11]"));
     expect(section11).toContain("secret-tunnel-pass");
     expect(before).not.toContain("secret-tunnel-pass");
+  });
+  it.each([
+    [{ tunnelServer: "" }],
+    [{ tunnelUser: "  " }],
+    [{ tunnelPassword: "" }],
+  ])("kredensial kosong %j → gagal keras, .rsc tidak dibuat", (tunnel) => {
+    expect(() => render({ tunnel })).toThrow(/VPN SSTP wajib/);
   });
 });
 

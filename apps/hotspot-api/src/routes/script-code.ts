@@ -110,7 +110,6 @@ export const DEFAULT_KNOBS: OnboardingKnobs = {
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
-  tunnelServer: "sin18.tunnel.id",
   tunnelSubnet: "10.2.18.0/24",
 };
 
@@ -138,6 +137,7 @@ export const scriptDownloadOutcome = async (
     ...((tenant.config ?? null) as TenantKnobs | null),
   };
   const secrets = (tenant.config ?? {}) as {
+    tunnelServer?: string;
     tunnelUser?: string;
     tunnelPassword?: string;
   };
@@ -152,6 +152,7 @@ export const scriptDownloadOutcome = async (
     slug: tenant.slug,
     tenantName: tenant.name,
     tunnelPassword: secrets.tunnelPassword ?? "",
+    tunnelServer: secrets.tunnelServer ?? "",
     tunnelUser: secrets.tunnelUser ?? "",
   });
 

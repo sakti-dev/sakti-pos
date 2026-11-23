@@ -29,6 +29,8 @@ export interface SeedTenant {
   apiUser: string;
   /** per-tenant branding overrides (accent) — served via /portal-data */
   branding?: { accent?: string };
+  /** tenant config (knobs + kredensial VPN SSTP) — dibaca saat render .rsc */
+  config?: Record<string, unknown> | null;
   name: string;
   routerHost: string;
   routerRestUrl: string;
@@ -42,6 +44,11 @@ export interface SeedTenant {
 
 export const WARMINDO_SEED: SeedTenant = {
   apiUser: "hotspot-api",
+  config: {
+    tunnelPassword: "tunnel-pass-test",
+    tunnelServer: "sstp.provider.example",
+    tunnelUser: "warmindotitiktemu",
+  },
   name: "Warmindo Titik Temu",
   routerHost: "192.168.1.1",
   routerRestUrl: "http://tunnel.test:3252",
