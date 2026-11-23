@@ -324,7 +324,8 @@ if (buildApk) {
       ...process.env,
       API_URL: apiUrl,
       VITE_API_URL: apiUrl,
-      VITE_AI_URL: `${aiUrl}/v1/chat`,
+      // sse.ts treats VITE_AI_URL as a BASE URL (it appends /v1/chat itself)
+      VITE_AI_URL: aiUrl,
     },
   });
   if (apk.status !== 0) {
@@ -334,6 +335,6 @@ if (buildApk) {
 } else {
   console.log(`\nDevice (APK) build — pass --apk or set before building:
   VITE_API_URL=${apiUrl}
-  VITE_AI_URL=${aiUrl}/v1/chat
+  VITE_AI_URL=${aiUrl}
 `);
 }

@@ -23,9 +23,14 @@ const KNOWN_EVENT_TYPES = new Set([
   "error",
 ]);
 
-const AI_URL =
+const RAW_AI_URL =
   (import.meta.env.VITE_AI_URL as string | undefined) ??
   "http://192.168.1.2:3002";
+
+// VITE_AI_URL is documented both as a base URL and as the full chat endpoint
+// (deploy script prints https://host/ai/v1/chat). Normalize to the base so
+// path appends (/v1/me, /v1/chat) never double the suffix.
+const AI_URL = RAW_AI_URL.replace(/\/v1\/chat\/?$/, "");
 
 export interface AiChatStart {
   readonly question: string;
