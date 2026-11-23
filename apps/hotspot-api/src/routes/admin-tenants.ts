@@ -468,7 +468,9 @@ export const updateTenantOutcome = async (
   const [row] = await deps.db
     .update(hotspotTenants)
     .set({
-      config: { ...DEFAULT_KNOBS, ...knobs },
+      // overrides only — absent keys keep following DEFAULT_KNOBS, so an
+      // "Auto" field stays "Auto" and default improvements propagate
+      config: Object.keys(knobs).length > 0 ? knobs : null,
       updatedAt: new Date().toISOString(),
     })
     .where(

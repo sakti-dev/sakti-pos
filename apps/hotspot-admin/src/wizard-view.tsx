@@ -77,9 +77,11 @@ export default function Wizard() {
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
-      lanSubnet: lanSubnet(),
       romon: romon(),
     };
+    if (lanSubnet().trim()) {
+      knobs.lanSubnet = lanSubnet().trim();
+    }
     if (wanBandwidth().trim()) {
       knobs.wanBandwidthMbps = wanBandwidth().trim();
     }
@@ -180,10 +182,14 @@ export default function Wizard() {
             <label for="w-lan">Subnet LAN hotspot</label>
             <input
               id="w-lan"
-              placeholder="192.168.1.0/24"
+              placeholder="Auto"
               value={lanSubnet()}
               onInput={(e) => setLanSubnet(e.currentTarget.value)}
             />
+            <p class="hint">
+              Kosongkan untuk otomatis (default 192.168.1.0/24). Isi kalau
+              subnet itu sudah dipakai jaringan lain.
+            </p>
 
             <label for="w-wan">Kecepatan internet warung (Mbps) — opsional</label>
             <input
