@@ -10,7 +10,6 @@ import {
   sanitizeKnobs,
   updateTenantOutcome,
 } from "../src/routes/admin-tenants";
-import { DEFAULT_KNOBS } from "../src/routes/script-code";
 
 // ── fakes ────────────────────────────────────────────────────────────
 
@@ -404,10 +403,9 @@ describe("updateTenantOutcome", () => {
       "warung-a"
     );
     expect(outcome.status).toBe(200);
-    // explicit edit = pinned snapshot (defaults merged in, so re-push stays
-    // deterministic even if DEFAULT_KNOBS evolves later)
+    // overrides only — absent keys keep following DEFAULT_KNOBS (an "Auto"
+    // field stays Auto), and default improvements propagate to old tenants
     expect(state.updated?.config).toEqual({
-      ...DEFAULT_KNOBS,
       dnsMode: "doh",
       dohServer: "https://dns.google/resolve",
     });
