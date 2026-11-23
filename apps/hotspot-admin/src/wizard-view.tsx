@@ -10,11 +10,6 @@ const DOH_SERVERS = [
   { label: "Control D", url: "https://freedns.controld.com/p2" },
 ];
 
-const RATE_PRESETS = [
-  { label: "Burst (skema warung)", value: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M" },
-  { label: "Tanpa pembatasan", value: "off" },
-];
-
 export default function Wizard() {
   const params = useParams();
   const navigate = useNavigate();
@@ -25,9 +20,9 @@ export default function Wizard() {
   const [dohServer, setDohServer] = createSignal(DOH_SERVERS[0]?.url ?? "");
   const [dnsServers, setDnsServers] = createSignal("1.1.1.1,8.8.8.8");
   const [lanSubnet, setLanSubnet] = createSignal("192.168.1.0/24");
-  const [rateLimit, setRateLimit] = createSignal(RATE_PRESETS[0]?.value ?? "off");
   const [extraDomainsRaw, setExtraDomainsRaw] = createSignal("");
   const [romon, setRomon] = createSignal(true);
+  const [wanBandwidth, setWanBandwidth] = createSignal("");
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [result, setResult] = createSignal<{ scriptUrl: string | null } | null>(null);
@@ -60,31 +55,36 @@ export default function Wizard() {
       if (typeof knobs.lanSubnet === "string") {
         setLanSubnet(knobs.lanSubnet);
       }
-      if (typeof knobs.rateLimit === "string") {
-        setRateLimit(knobs.rateLimit);
-      }
       if (Array.isArray(knobs.extraDomains)) {
         setExtraDomainsRaw((knobs.extraDomains as string[]).join(", "));
       }
       if (typeof knobs.romon === "boolean") {
         setRomon(knobs.romon);
       }
+      if (typeof knobs.wanBandwidthMbps === "string") {
+        setWanBandwidth(knobs.wanBandwidthMbps);
+      }
       setLoaded(true);
     });
   });
 
-  const knobsFromForm = (): Knobs => ({
-    dnsMode: dnsMode(),
-    dnsServers: dnsServers(),
-    dohServer: dohServer(),
-    extraDomains: extraDomainsRaw()
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean),
-    lanSubnet: lanSubnet(),
-    rateLimit: rateLimit(),
-    romon: romon(),
-  });
+  const knobsFromForm = (): Knobs => {
+    const knobs: Knobs = {
+      dnsMode: dnsMode(),
+      dnsServers: dnsServers(),
+      dohServer: dohServer(),
+      extraDomains: extraDomainsRaw()
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+      lanSubnet: lanSubnet(),
+      romon: romon(),
+    };
+    if (wanBandwidth().trim()) {
+      knobs.wanBandwidthMbps = wanBandwidth().trim();
+    }
+    return knobs;
+  };
 
   const submit = async (event: Event) => {
     event.preventDefault();
@@ -153,7 +153,7 @@ export default function Wizard() {
               value={dnsMode()}
               onChange={(e) => setDnsMode(e.currentTarget.value as "doh" | "isp")}
             >
-              <option value="isp">ISP (plain :53)</option>
+              <option value="isp">Normal (DNS langsung)</option>
               <option value="doh">DoH (terenkripsi, verify sertifikat)</option>
             </select>
 
@@ -170,7 +170,7 @@ export default function Wizard() {
               </select>
             </Show>
 
-            <label for="w-dnsservers">DNS upstream (fallback :53, pisah koma)</label>
+            <label for="w-dnsservers">DNS upstream (pisah koma)</label>
             <input
               id="w-dnsservers"
               value={dnsServers()}
@@ -185,16 +185,19 @@ export default function Wizard() {
               onInput={(e) => setLanSubnet(e.currentTarget.value)}
             />
 
-            <label for="w-rate">Batas bandwidth voucher</label>
-            <select
-              id="w-rate"
-              value={rateLimit()}
-              onChange={(e) => setRateLimit(e.currentTarget.value)}
-            >
-              <For each={RATE_PRESETS}>
-                {(preset) => <option value={preset.value}>{preset.label}</option>}
-              </For>
-            </select>
+            <label for="w-wan">Kecepatan internet warung (Mbps) — opsional</label>
+            <input
+              id="w-wan"
+              placeholder="50"
+              value={wanBandwidth()}
+              onInput={(e) => setWanBandwidth(e.currentTarget.value)}
+            />
+            <p class="hint">
+              Dipakai untuk menyusun preset burst yang pas dengan kualitas
+              internet warung. Untuk sekarang, voucher customer memakai skema
+              burst bawaan: normal 6/20 Mbps, burst hingga 40/90 Mbps pada
+              32 detik pertama, terjamin rata-rata 2/4 Mbps.
+            </p>
 
             <label for="w-extra">Domain ekstra pra-login (pisah koma)</label>
             <input

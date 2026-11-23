@@ -241,6 +241,7 @@ const KNOWN_KNOB_KEYS = new Set([
   "portalBaseline",
   "portalDomain",
   "rateLimit",
+  "wanBandwidthMbps",
   "romon",
   "tunnelSubnet",
 ]);
