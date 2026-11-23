@@ -14,7 +14,6 @@ const KNOBS: OnboardingKnobs = {
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
-  tunnelSubnet: "10.2.18.0/24",
 };
 
 const CODE = "abc123def456abc123def456abc123de";
@@ -235,9 +234,29 @@ describe("knob: apiUser/apiPassword + tunnel subnet", () => {
     expect(rsc).toContain("secret-api-pass");
     expect(rsc).toContain("rest-api");
   });
-  it("www dibatasi ke subnet tunnel", () => {
+  it("subnet tunnel di-derive: tunggu konek → baca IP → /24 → kunci www", () => {
     const rsc = render();
-    expect(rsc).toContain("/ip service set www address=10.2.18.0/24");
+    // poll status maks 45×2s
+    expect(rsc).toContain(":for i from=1 to=45 step=1 do={");
+    expect(rsc).toContain(
+      ':if (($st->"status") = "connected") do={ :set connected yes }'
+    );
+    // gagal konek = ABORT (import berhenti)
+    expect(rsc).toContain(
+      ':error "tunnel: SSTP gagal konek dalam 90 detik — ABORT (cek kredensial/server provider)"'
+    );
+    // subnet dari IP antarmuka (10.2.18.252/32 → 10.2.18.0/24)
+    expect(rsc).toContain(
+      ':local subnet ([:pick $ip 0 $p3] . ".0/24")'
+    );
+    expect(rsc).toContain("/ip service set www address=$subnet");
+    // derive + restrict terjadi SETELAH blok tunggu-konek
+    expect(rsc.indexOf("/ip service set www")).toBeGreaterThan(
+      rsc.indexOf(':error "tunnel: SSTP gagal konek')
+    );
+  });
+  it("gak ada subnet tunnel yang di-hardcode", () => {
+    expect(render()).not.toContain("10.2.18.0/24");
   });
 });
 

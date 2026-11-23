@@ -245,7 +245,6 @@ const KNOWN_KNOB_KEYS = new Set([
   "tunnelServer",
   "tunnelUser",
   "tunnelPassword",
-  "tunnelSubnet",
 ]);
 
 /**

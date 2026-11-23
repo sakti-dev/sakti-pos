@@ -110,7 +110,6 @@ export const DEFAULT_KNOBS: OnboardingKnobs = {
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
-  tunnelSubnet: "10.2.18.0/24",
 };
 
 export const scriptDownloadOutcome = async (

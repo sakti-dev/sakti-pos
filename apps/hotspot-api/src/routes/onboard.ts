@@ -36,8 +36,6 @@ export interface OnboardingKnobs {
   rateLimit: string;
   /** enable RoMON (needed for remote management through the hAP path) */
   romon: boolean;
-  /** tunnel subnet allowed to hit the www service (Tunnel.id SSTP) */
-  tunnelSubnet: string;
 }
 
 export interface OnboardingInput {
@@ -282,7 +280,6 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   cmd(
     `/user add group=apiw name="${input.apiUser}" password="${input.apiPassword}"`
   );
-  cmd(`/ip service set www address=${knobs.tunnelSubnet}`);
   cmd("");
 
   section(
@@ -295,6 +292,38 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
     "/interface list member add interface=vpn-remote-sstp-" +
       input.slug +
       " list=LAN"
+  );
+  cmd("");
+  // subnet tunnel = yang DIBERIKAN provider saat konek, bukan tebakan
+  // kita: tunggu sampai connected (maks ±90 detik), ambil IP antarmuka
+  // SSTP, turunkan /24, lalu kunci www (REST) ke subnet itu saja.
+  cmd(`:local sstpName "vpn-remote-sstp-${input.slug}"`);
+  cmd(":local connected no");
+  cmd(":for i from=1 to=45 step=1 do={");
+  cmd("  :if ($connected = no) do={");
+  cmd(
+    '    :local st [/interface sstp-client monitor $sstpName once as-value]'
+  );
+  cmd('    :if (($st->"status") = "connected") do={ :set connected yes }');
+  cmd("    :if ($connected = no) do={ :delay 2s }");
+  cmd("  }");
+  cmd("}");
+  cmd(":if ($connected = no) do={");
+  cmd(
+    '  :error "tunnel: SSTP gagal konek dalam 90 detik — ABORT (cek kredensial/server provider)"'
+  );
+  cmd("}");
+  cmd(
+    ":local taddr [/ip address get [/ip address find interface=$sstpName] address]"
+  );
+  cmd(':local ip [:pick $taddr 0 [:find $taddr "/"]]');
+  cmd(':local p1 [:find $ip "."]');
+  cmd(':local p2 [:find $ip "." ($p1 + 1)]');
+  cmd(':local p3 [:find $ip "." ($p2 + 1)]');
+  cmd(':local subnet ([:pick $ip 0 $p3] . ".0/24")');
+  cmd("/ip service set www address=$subnet");
+  cmd(
+    ':log info ("onboarding: REST API dibatasi ke subnet tunnel " . $subnet)'
   );
   cmd("");
 
