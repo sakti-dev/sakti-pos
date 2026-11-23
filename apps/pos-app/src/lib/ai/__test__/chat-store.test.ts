@@ -126,6 +126,54 @@ describe("createChatStore — hydration", () => {
   });
 });
 
+describe("createChatStore — retry in place", () => {
+  test("resetTurn re-opens the errored turn without appending a duplicate", () => {
+    const session = createChatStore();
+    session.actions.startTurn("kenapa stok salah?");
+    session.actions.failTurn("AI_SERVICE_ERROR 500");
+    expect(session.store.turns).toHaveLength(1);
+    expect(session.store.turns[0]?.status).toBe("error");
+
+    session.actions.resetTurn(session.store.turns[0]?.id ?? "");
+
+    // SAME turn slot reused — no second user bubble, error cleared.
+    expect(session.store.turns).toHaveLength(1);
+    expect(session.store.turns[0]?.status).toBe("streaming");
+    expect(session.store.turns[0]?.parts).toHaveLength(0);
+    expect(session.store.turns[0]?.error).toBeUndefined();
+  });
+
+  test("post-reset deltas stream into the retried turn, not the last one", () => {
+    const session = createChatStore();
+    session.actions.startTurn("q lama");
+    session.actions.failTurn("gagal");
+    session.actions.startTurn("q baru");
+    session.actions.finalizeTurn();
+
+    // Retry the OLDER failed turn while a newer done turn exists.
+    session.actions.resetTurn(session.store.turns[0]?.id ?? "");
+    session.actions.appendText("jawaban retry");
+
+    expect(session.store.turns[0]?.parts.at(-1)).toMatchObject({
+      type: "text",
+      text: "jawaban retry",
+    });
+    expect(session.store.turns[1]?.parts).toHaveLength(0);
+    session.actions.finalizeTurn();
+    expect(session.store.turns[0]?.status).toBe("done");
+    expect(session.store.turns[1]?.status).toBe("done");
+  });
+
+  test("resetTurn is a no-op on a streaming turn", () => {
+    const session = createChatStore();
+    session.actions.startTurn("q");
+    session.actions.appendText("parsial");
+    session.actions.resetTurn(session.store.turns[0]?.id ?? "");
+    expect(session.store.turns[0]?.parts).toHaveLength(1);
+    expect(session.store.turns[0]?.parts[0]).toMatchObject({ text: "parsial" });
+  });
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
 });

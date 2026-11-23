@@ -55,7 +55,16 @@ export async function fetchAiIdentity(
 
 export interface AiChatSession {
   actions: ReturnType<typeof createChatStore>["actions"];
-  send: (question: string, threadId: string) => Promise<void>;
+  /**
+   * Send a question as a NEW turn, or — with `opts.turnId` — retry an
+   * existing (errored) turn in place: it is reset and re-streamed, not
+   * duplicated below the failure.
+   */
+  send: (
+    question: string,
+    threadId: string,
+    opts?: { turnId?: string }
+  ) => Promise<void>;
   store: ReturnType<typeof createChatStore>["store"];
 }
 
@@ -113,16 +122,28 @@ export function createAiChatSession(
   return {
     store,
     actions,
-    async send(question: string, threadId: string): Promise<void> {
+    async send(
+      question: string,
+      threadId: string,
+      opts?: { turnId?: string }
+    ): Promise<void> {
       if (!navigator.onLine) {
         log.warn("send_blocked_offline", { threadId });
-        actions.startTurn(question);
+        if (opts?.turnId === undefined) {
+          actions.startTurn(question);
+        } else {
+          actions.resetTurn(opts.turnId);
+        }
         actions.failTurn(
           "Butuh internet untuk mengirim pesan. Jawaban tersimpan tetap bisa dibuka."
         );
         return;
       }
-      actions.startTurn(question);
+      if (opts?.turnId === undefined) {
+        actions.startTurn(question);
+      } else {
+        actions.resetTurn(opts.turnId);
+      }
       log.info("send", { threadId, questionLength: question.length });
       try {
         await streamAiChat({ question, threadId }, onEvent, transport);

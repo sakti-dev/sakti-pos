@@ -42,6 +42,12 @@ export interface ChatActions {
   finalizeTurn: () => void;
   /** Replaces all turns (cache hydration) with reconciled plain data. */
   hydrate: (turns: AiTurn[]) => void;
+  /**
+   * Re-opens an existing (typically errored) turn in place: clears its
+   * parts/error and makes it the streaming target, so a retry replaces
+   * the turn instead of appending a duplicate question below it.
+   */
+  resetTurn: (turnId: string) => void;
   /** Snapshot of the in-flight turn as plain JSON-safe data (for cache). */
   snapshotInFlight: () => AiTurn | null;
   /** Opens a new in-flight turn with the user's question. */
@@ -57,15 +63,27 @@ let turnSeq = 0;
 
 export function createChatStore(): ChatStore {
   const [store, setStore] = createStore<ChatStoreData>({ turns: [] });
+  /**
+   * The turn the wire is currently streaming into. Set by startTurn /
+   * resetTurn; the in-place mutators below resolve their target from this
+   * id first, falling back to the last streaming turn.
+   */
+  let inFlightId: string | undefined;
 
-  /** Mutate the in-flight (last, streaming) turn in place. */
+  /** Mutate the in-flight (targeted, streaming) turn in place. */
   function mutateInFlight(fn: (turn: AiTurn) => void): void {
-    const idx = store.turns.length - 1;
-    const turn = store.turns.at(idx);
+    const targeted =
+      inFlightId === undefined
+        ? undefined
+        : store.turns.find((turn) => turn.id === inFlightId);
+    const turn =
+      targeted !== undefined && targeted.status === "streaming"
+        ? targeted
+        : store.turns.findLast((turn) => turn.status === "streaming");
     if (!turn || turn.status !== "streaming") {
       return;
     }
-    setStore("turns", idx, produce(fn));
+    setStore("turns", (current) => current.id === turn.id, produce(fn));
   }
 
   /** Finalize the previous part on its existing reference (stable identity). */
@@ -93,7 +111,25 @@ export function createChatStore(): ChatStore {
         parts: [],
         status: "streaming",
       };
+      inFlightId = turn.id;
       setStore("turns", (prev) => [...prev, turn]);
+    },
+
+    resetTurn(turnId) {
+      const turn = store.turns.find((current) => current.id === turnId);
+      if (!turn || turn.status === "streaming") {
+        return;
+      }
+      inFlightId = turnId;
+      setStore(
+        "turns",
+        (current) => current.id === turnId,
+        produce((current) => {
+          current.parts = [];
+          current.status = "streaming";
+          current.error = undefined;
+        })
+      );
     },
 
     appendThinking(delta) {

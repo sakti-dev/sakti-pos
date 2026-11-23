@@ -40,7 +40,7 @@ const INPUT_PLACEHOLDER = "Tanya apa saja soal tokomu…";
  * tokens stream in.
  */
 const TurnView = (props: {
-  onRetry?: (question: string) => void;
+  onRetry?: (turn: AiTurn) => void;
   turn: AiTurn;
 }) => {
   const isStreaming = () => props.turn.status === "streaming";
@@ -110,7 +110,7 @@ const TurnView = (props: {
           <button
             class="shrink-0 rounded-lg border border-destructive/40 px-2 py-1 font-medium text-xs"
             data-testid="assistant-retry"
-            onClick={() => props.onRetry?.(props.turn.question)}
+            onClick={() => props.onRetry?.(props.turn)}
             type="button"
           >
             Coba lagi
@@ -130,8 +130,9 @@ export default function AssistantPage() {
   // biome-ignore lint/suspicious/noUnassignedVariables: Assigned by SolidJS compiler transform
   let inputRef: HTMLInputElement | undefined;
 
-  /** The last turn owns the wire while it streams. */
-  const busy = () => session.store.turns.at(-1)?.status === "streaming";
+  /** Any in-flight wire owns the input — includes an in-place retry. */
+  const busy = () =>
+    session.store.turns.some((turn) => turn.status === "streaming");
 
   const initIdentity = async () => {
     setIdentityError(false);
@@ -186,7 +187,7 @@ export default function AssistantPage() {
     return map;
   };
 
-  const send = async (question: string) => {
+  const send = async (question: string, opts?: { turnId?: string }) => {
     const trimmed = question.trim();
     if (!trimmed || busy()) {
       return;
@@ -196,7 +197,7 @@ export default function AssistantPage() {
       return;
     }
     log.info("assistant_send", { threadId: activeThreadId });
-    await session.send(trimmed, activeThreadId);
+    await session.send(trimmed, activeThreadId, opts);
     inputRef?.focus();
   };
 
@@ -293,8 +294,10 @@ export default function AssistantPage() {
                             {(turn) => (
                               <div class="px-4">
                                 <TurnView
-                                  onRetry={(question) =>
-                                    send(question).catch(() => {})
+                                  onRetry={(failedTurn) =>
+                                    send(failedTurn.question, {
+                                      turnId: failedTurn.id,
+                                    }).catch(() => {})
                                   }
                                   turn={turn()}
                                 />
