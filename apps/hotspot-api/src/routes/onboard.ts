@@ -7,8 +7,8 @@ import type { TemplateManifest } from "./script-code";
  * already has internet and a sane RouterOS version, and a backup always runs
  * first. Phase E layers extra knobs around this same function.
  *
- * ONE script does everything: sections [0]–[11] stand up the infra + hotspot
- * + captive stack, section [12] fetches the portal bundle itself (login.html,
+ * ONE script does everything: sections [0]–[12] stand up the infra + hotspot
+ * + captive stack + the Tunnel.id SSTP client, section [13] fetches the portal bundle itself (login.html,
  * assets, native pages — immutable files from the shared template, size-
  * verified) plus the per-tenant config.json/branding.css, then /imports it.
  * No second .rsc, no manual commands after import.
@@ -26,7 +26,6 @@ export interface OnboardingKnobs {
   /** DoH endpoint URL — frontend supplies the curated provider list */
   dohServer: string;
   /** extra domains allowed pre-auth beside the portal domain */
-  extraDomains: string[];
   /** hotspot bridge LAN subnet, e.g. 192.168.1.0/24 (gateway becomes .1) */
   lanSubnet: string;
   /** portal domain (login + API host) — DNS FWD + address-list + walled */
@@ -35,6 +34,8 @@ export interface OnboardingKnobs {
   portalDomain: string;
   /** voucher_user burst scheme; "off" = no rate limit at all */
   rateLimit: string;
+  /** Tunnel.id SSTP server the router dials (REST API path dari cloud) */
+  tunnelServer: string;
   /** enable RoMON (needed for remote management through the hAP path) */
   romon: boolean;
   /** tunnel subnet allowed to hit the www service (Tunnel.id SSTP) */
@@ -52,7 +53,13 @@ export interface OnboardingInput {
   code: string;
   /** onboarding knobs — defaults merged by the caller */
   knobs: OnboardingKnobs;
-  /** the tenant's template manifest — drives section [12] file fetches */
+  /** slug — bikin nama interface SSTP unik per warung */
+  slug: string;
+  /** Tunnel.id username */
+  tunnelUser: string;
+  /** Tunnel.id password — SECRET, embedded only in section [11] */
+  tunnelPassword: string;
+  /** the tenant's template manifest — drives the portal fetch section */
   manifest: TemplateManifest;
   /** identity + wordmark */
   tenantName: string;
@@ -158,11 +165,6 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
       `/ip firewall address-list add address=${ip} comment="portal baseline static" list=umkm-portal`
     );
   }
-  for (const domain of knobs.extraDomains) {
-    cmd(
-      `/ip dns static add type=FWD name=${domain} match-subdomain=yes address-list=umkm-portal forward-to=${primaryDns}`
-    );
-  }
   for (const server of [
     ...new Set([
       ...PUBLIC_DOH_SERVERS,
@@ -211,9 +213,6 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   section("[6] walled-garden — portal + extra domains + resolver publik");
   cmd(`/ip hotspot walled-garden add dst-host=${knobs.portalDomain}`);
   cmd("/ip hotspot walled-garden add dst-host=*.hieka.id");
-  for (const domain of knobs.extraDomains) {
-    cmd(`/ip hotspot walled-garden add dst-host=${domain}`);
-  }
   cmd(
     `/ip hotspot walled-garden ip add action=accept comment="portal umkm" disabled=no dst-address-list=umkm-portal`
   );
@@ -275,19 +274,32 @@ export const renderOnboardingRsc = (input: OnboardingInput): string => {
   cmd(`/ip service set www address=${knobs.tunnelSubnet}`);
   cmd("");
 
+  section(
+    "[11] tunnel — SSTP client ke Tunnel.id (jalur REST API dari cloud)"
+  );
+  cmd(
+    `/interface sstp-client add comment=${input.tunnelUser} connect-to=${knobs.tunnelServer} disabled=no name=vpn-remote-sstp-${input.slug} password="${input.tunnelPassword}" user=${input.tunnelUser}`
+  );
+  cmd(
+    "/interface list member add interface=vpn-remote-sstp-" +
+      input.slug +
+      " list=LAN"
+  );
+  cmd("");
+
   if (knobs.romon) {
-    section("[11] romon — remote management via hAP path");
+    section("[12] romon — remote management via hAP path");
     cmd("/tool romon set enabled=yes");
     cmd("");
   }
 
-  // section [12] — the portal bundle itself: immutable template files from
+  // section [13] — the portal bundle itself: immutable template files from
   // /portal-file/* (size-verified after each fetch — the version path is
   // content-hashed, so the sizes are exact) + the two per-tenant branding
   // files from /portal-data/:code/* (existence-checked only — their size
   // legitimately varies). After this section the hotspot is fully dressed.
   section(
-    `[12] portal — fetch bundle template ${manifest.templateId} v${manifest.version} + branding`
+    `[13] portal — fetch bundle template ${manifest.templateId} v${manifest.version} + branding`
   );
   const filePrefix = `portal-file/${manifest.templateId}/${manifest.version}`;
   for (const file of manifest.files) {

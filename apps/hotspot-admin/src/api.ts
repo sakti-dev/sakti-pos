@@ -162,6 +162,7 @@ export const api = {
     apiPassword?: string;
     knobs?: Knobs;
     name: string;
+    restBaseUrl?: string;
   }): Promise<{ error?: string; tenant?: TenantView }> {
     const { body, status } = await request<{
       error?: string;

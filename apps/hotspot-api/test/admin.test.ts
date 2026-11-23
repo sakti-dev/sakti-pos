@@ -259,12 +259,11 @@ describe("sanitizeKnobs", () => {
     expect(() => sanitizeKnobs({ dnsMode: "opendns" })).toThrow();
   });
 
-  it("romon boolean; extraDomains array-of-string divalidasi", () => {
-    expect(sanitizeKnobs({ extraDomains: ["a.id"], romon: true })).toEqual({
-      extraDomains: ["a.id"],
-      romon: true,
-    });
-    expect(() => sanitizeKnobs({ extraDomains: [1] })).toThrow();
+  it("romon boolean; tunnel knobs string divalidasi", () => {
+    expect(sanitizeKnobs({ romon: true })).toEqual({ romon: true });
+    expect(
+      sanitizeKnobs({ tunnelServer: "sin18.tunnel.id", tunnelUser: "warung" })
+    ).toEqual({ tunnelServer: "sin18.tunnel.id", tunnelUser: "warung" });
   });
 });
 

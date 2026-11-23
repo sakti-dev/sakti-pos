@@ -236,13 +236,15 @@ const KNOWN_KNOB_KEYS = new Set([
   "dnsMode",
   "dnsServers",
   "dohServer",
-  "extraDomains",
   "lanSubnet",
   "portalBaseline",
   "portalDomain",
   "rateLimit",
   "wanBandwidthMbps",
   "romon",
+  "tunnelServer",
+  "tunnelUser",
+  "tunnelPassword",
   "tunnelSubnet",
 ]);
 
@@ -276,11 +278,11 @@ export const sanitizeKnobs = (input: unknown): TenantKnobs => {
       knobs.romon = value === true;
       continue;
     }
-    if (key === "extraDomains" || key === "portalBaseline") {
+    if (key === "portalBaseline") {
       if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
-        throw new Error(`${key} harus array of string`);
+        throw new Error("portalBaseline harus array of string");
       }
-      (knobs[key] as string[]) = value as string[];
+      (knobs.portalBaseline as string[]) = value as string[];
       continue;
     }
     if (typeof value !== "string" || value.length === 0 || value.length > 200) {
@@ -366,8 +368,9 @@ export const publicConfigOutcome = (googleClientId: string): AdminOutcome => ({
 
 export interface CreateTenantBody {
   apiPassword?: string;
-  knobs?: unknown;
   name?: string;
+  knobs?: unknown;
+  restBaseUrl?: string;
 }
 
 export const createTenantOutcome = async (
@@ -389,6 +392,7 @@ export const createTenantOutcome = async (
     return { body: { error: "invalid json" }, status: 400 };
   }
   const name = typeof body.name === "string" ? body.name.trim() : "";
+  const restBaseUrl = typeof body.restBaseUrl === "string" ? body.restBaseUrl.trim() : "";
   if (name.length < 2 || name.length > 100) {
     return { body: { error: "nama warung 2–100 karakter" }, status: 400 };
   }
@@ -422,7 +426,7 @@ export const createTenantOutcome = async (
       merchantId: ctx.merchantId,
       name,
       routerHost: "",
-      routerRestUrl: "",
+      routerRestUrl: restBaseUrl,
       scriptCode: newScriptCode(),
       secret: Array.from(crypto.getRandomValues(new Uint8Array(24)))
         .map((b) => b.toString(16).padStart(2, "0"))

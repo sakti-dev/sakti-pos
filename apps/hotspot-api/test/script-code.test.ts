@@ -117,7 +117,7 @@ describe("scriptDownloadOutcome (GET /script/:code)", () => {
     expect(outcome.body).not.toMatch(HOTSPOT_VAR_PATTERN);
     // satu script: onboarding sections ada di body yang sama
     expect(outcome.body).toContain("# [0] pre-flight");
-    expect(outcome.body).toContain("# [12] portal");
+    expect(outcome.body).toContain("# [13] portal");
     expect(outcome.body).toContain(
       `/system identity set name="${WARMINDO_SEED.name}"`
     );

@@ -9,17 +9,18 @@ const KNOBS: OnboardingKnobs = {
   dnsMode: "isp",
   dnsServers: "1.1.1.1,8.8.8.8",
   dohServer: "https://cloudflare-dns.com/dns-query",
-  extraDomains: ["warung.ac.id"],
   lanSubnet: "192.168.1.0/24",
   portalBaseline: ["104.21.55.224", "172.67.173.200"],
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
+  tunnelServer: "sin18.tunnel.id",
   tunnelSubnet: "10.2.18.0/24",
 };
 
 const CODE = "abc123def456abc123def456abc123de";
 const BASE_URL = "https://hotspot.hieka.id";
+const SLUG = "warmindo-titik-temu";
 const TEMPLATE = "studio";
 const VERSION = "0123456789ab";
 
@@ -41,7 +42,10 @@ const render = (over: { knobs?: Partial<OnboardingKnobs> } = {}): string =>
     code: CODE,
     knobs: { ...KNOBS, ...(over.knobs ?? {}) },
     manifest: MANIFEST,
+    slug: SLUG,
     tenantName: "Warmindo Titik Temu",
+    tunnelPassword: "secret-tunnel-pass",
+    tunnelUser: "warmindotitiktemu",
   });
 
 describe("labelled sections (design §6 mandatory core, in order)", () => {
@@ -58,8 +62,9 @@ describe("labelled sections (design §6 mandatory core, in order)", () => {
     "# [8] firewall",
     "# [9] hotspot",
     "# [10] api user",
-    "# [11] romon",
-    "# [12] portal",
+    "# [11] tunnel",
+    "# [12] romon",
+    "# [13] portal",
   ];
   it("semua section wajib ada dan berurutan", () => {
     let last = -1;
@@ -170,7 +175,7 @@ describe("knob: dnsServers (non-doh upstream configurable)", () => {
     expect(rsc).toContain(
       `forward-to=9.9.9.9 match-subdomain=yes name=${KNOBS.portalDomain}`
     );
-    expect(rsc).toContain("forward-to=9.9.9.9"); // extra domains ikut
+    expect(rsc).toContain("forward-to=9.9.9.9");
     expect(rsc).not.toContain("forward-to=1.1.1.1");
   });
   it("custom resolver masuk address-list publik (custom DNS client pre-auth)", () => {
@@ -192,18 +197,27 @@ describe("knob: rateLimit", () => {
   });
 });
 
-describe("knob: extraDomains → walled garden + dns fwd", () => {
-  it("domain tambahan diteruskan ke dns static FWD + walled-garden", () => {
-    const rsc = render();
-    expect(rsc).toContain("warung.ac.id");
+describe("section [11] tunnel — SSTP client ke Tunnel.id", () => {
+  const rsc = render();
+  it("sstp-client dibuat dgn server, user, password, nama unik per slug", () => {
+    expect(rsc).toContain(
+      `/interface sstp-client add comment=warmindotitiktemu connect-to=sin18.tunnel.id disabled=no name=vpn-remote-sstp-${SLUG} password="secret-tunnel-pass" user=warmindotitiktemu`
+    );
   });
-  it("kosong → tidak ada baris domain ekstra", () => {
-    const rsc = render({ knobs: { ...KNOBS, extraDomains: [] } });
-    expect(rsc).not.toContain("warung.ac.id");
+  it("interface SSTP masuk list LAN", () => {
+    expect(rsc).toContain(
+      `/interface list member add interface=vpn-remote-sstp-${SLUG} list=LAN`
+    );
+  });
+  it("tunnelPassword hanya muncul di section [11]", () => {
+    const section11 = rsc.slice(rsc.indexOf("# [11]"));
+    const before = rsc.slice(0, rsc.indexOf("# [11]"));
+    expect(section11).toContain("secret-tunnel-pass");
+    expect(before).not.toContain("secret-tunnel-pass");
   });
 });
 
-describe("knob: apiUser/apiPassword + tunnel", () => {
+describe("knob: apiUser/apiPassword + tunnel subnet", () => {
   it("user api dibuat dengan group api-only", () => {
     const rsc = render();
     expect(rsc).toContain('"hotspot-api"');
@@ -239,7 +253,7 @@ describe("keamanan + determinisme", () => {
   });
 });
 
-describe("section [12] portal — fetch dari manifest + branding per-tenant", () => {
+describe("section [13] portal — fetch dari manifest + branding per-tenant", () => {
   const rsc = render();
   it("fetch per file manifest dari /portal-file (immutable) + on-error", () => {
     for (const file of MANIFEST.files) {

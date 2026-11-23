@@ -104,12 +104,13 @@ export const DEFAULT_KNOBS: OnboardingKnobs = {
   dnsMode: "isp",
   dnsServers: "1.1.1.1,8.8.8.8",
   dohServer: "https://cloudflare-dns.com/dns-query",
-  extraDomains: [],
+
   lanSubnet: "192.168.1.0/24",
   portalBaseline: [],
   portalDomain: "hotspot.hieka.id",
   rateLimit: "6M/20M 40M/90M 3M/6M 32/32 8 2M/4M",
   romon: true,
+  tunnelServer: "sin18.tunnel.id",
   tunnelSubnet: "10.2.18.0/24",
 };
 
@@ -136,6 +137,11 @@ export const scriptDownloadOutcome = async (
     ...DEFAULT_KNOBS,
     ...((tenant.config ?? null) as TenantKnobs | null),
   };
+  const secrets = (tenant.config ?? {}) as {
+    tunnelUser?: string;
+    tunnelPassword?: string;
+  };
+
   const body = renderOnboardingRsc({
     apiPassword: tenant.apiPassword ?? "",
     apiUser: tenant.apiUser,
@@ -143,7 +149,10 @@ export const scriptDownloadOutcome = async (
     code,
     knobs,
     manifest: current.manifest,
+    slug: tenant.slug,
     tenantName: tenant.name,
+    tunnelPassword: secrets.tunnelPassword ?? "",
+    tunnelUser: secrets.tunnelUser ?? "",
   });
 
   return {
