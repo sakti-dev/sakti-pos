@@ -100,6 +100,11 @@ function requiredBoolean(value: unknown): boolean {
 }
 
 export const repository = createDrizzleSyncRepository({
+  // db enables batched execution: every sync operation (status/pull/push)
+  // issues ONE libsql batch call instead of one HTTP request per table
+  // query — Cloudflare Workers cap subrequests at 50 per invocation, and
+  // the sequential form crossed it (500 "Too many subrequests" mid-snapshot).
+  db,
   tables: {
     merchants: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -114,14 +119,8 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "merchants.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
-          .select()
-          .from(merchants)
-          .where(eq(merchants.id, scopeId))
-          .limit(1);
-        return row ?? null;
-      },
+      readLatestRow: ({ scopeId }) =>
+        db.select().from(merchants).where(eq(merchants.id, scopeId)).limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -135,14 +134,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(merchants.syncUpdatedAt), asc(merchants.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(merchants)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(merchants.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(merchants.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(merchants)
           .values(row as never)
           .onConflictDoUpdate({
@@ -154,8 +152,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     outlets: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -182,15 +179,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "outlets.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(outlets)
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${outlets.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -204,14 +199,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(outlets.syncUpdatedAt), asc(outlets.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(outlets)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(outlets.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(outlets.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(outlets)
           .values(row as never)
           .onConflictDoUpdate({
@@ -234,8 +228,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     registers: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -250,16 +243,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "registers.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(registers))
           .from(registers)
           .innerJoin(outlets, eq(registers.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${registers.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(registers))
@@ -274,14 +265,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(registers.syncUpdatedAt), asc(registers.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(registers)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(registers.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(registers.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(registers)
           .values(row as never)
           .onConflictDoUpdate({
@@ -296,8 +286,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     staff: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -316,15 +305,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "staff.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(staff)
           .where(eq(staff.merchantId, scopeId))
           .orderBy(sql`${staff.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -338,14 +325,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(staff.syncUpdatedAt), asc(staff.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(staff)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(staff.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(staff.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(staff)
           .values(row as never)
           .onConflictDoUpdate({
@@ -364,8 +350,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     categories: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -379,15 +364,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "categories.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(categories)
           .where(eq(categories.merchantId, scopeId))
           .orderBy(sql`${categories.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -401,14 +384,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(categories.syncUpdatedAt), asc(categories.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(categories)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(categories.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(categories.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(categories)
           .values(row as never)
           .onConflictDoUpdate({
@@ -422,8 +404,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     assets: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -445,15 +426,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "assets.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(assets)
           .where(eq(assets.merchantId, scopeId))
           .orderBy(sql`${assets.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -467,14 +446,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(assets.syncUpdatedAt), asc(assets.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(assets)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(assets.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(assets.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(assets)
           .values(row as never)
           .onConflictDoUpdate({
@@ -496,8 +474,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     products: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -517,15 +494,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "products.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(products)
           .where(eq(products.merchantId, scopeId))
           .orderBy(sql`${products.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -539,14 +514,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(products.syncUpdatedAt), asc(products.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(products)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(products.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(products.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(products)
           .values(row as never)
           .onConflictDoUpdate({
@@ -563,8 +537,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     outlet_products: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -579,16 +552,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "outletProducts.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(outletProducts))
           .from(outletProducts)
           .innerJoin(outlets, eq(outletProducts.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${outletProducts.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(outletProducts))
@@ -603,14 +574,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(outletProducts.syncUpdatedAt), asc(outletProducts.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(outletProducts)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(outletProducts.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(outletProducts.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(outletProducts)
           .values(row as never)
           .onConflictDoUpdate({
@@ -625,8 +595,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     modifier_groups: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -647,15 +616,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "modifier_groups.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(modifierGroups)
           .where(eq(modifierGroups.merchantId, scopeId))
           .orderBy(sql`${modifierGroups.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -669,14 +636,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(modifierGroups.syncUpdatedAt), asc(modifierGroups.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(modifierGroups)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(modifierGroups.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(modifierGroups.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(modifierGroups)
           .values(row as never)
           .onConflictDoUpdate({
@@ -691,8 +657,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     modifier_options: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -713,15 +678,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "modifier_options.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(modifierOptions)
           .where(eq(modifierOptions.merchantId, scopeId))
           .orderBy(sql`${modifierOptions.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -735,14 +698,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(modifierOptions.syncUpdatedAt), asc(modifierOptions.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(modifierOptions)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(modifierOptions.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(modifierOptions.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(modifierOptions)
           .values(row as never)
           .onConflictDoUpdate({
@@ -757,8 +719,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     product_modifier_groups: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -784,15 +745,13 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(productModifierGroups)
           .where(eq(productModifierGroups.merchantId, scopeId))
           .orderBy(sql`${productModifierGroups.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -809,14 +768,13 @@ export const repository = createDrizzleSyncRepository({
             asc(productModifierGroups.syncUpdatedAt),
             asc(productModifierGroups.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(productModifierGroups)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(productModifierGroups.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(productModifierGroups.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(productModifierGroups)
           .values(row as never)
           .onConflictDoUpdate({
@@ -830,8 +788,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     orders: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -864,16 +821,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "orders.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(orders))
           .from(orders)
           .innerJoin(outlets, eq(orders.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${orders.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(orders))
@@ -888,14 +843,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(orders.syncUpdatedAt), asc(orders.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(orders)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(orders.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(orders.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(orders)
           .values(row as never)
           .onConflictDoUpdate({
@@ -926,8 +880,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     order_items: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -951,16 +904,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "orderItems.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(orderItems))
           .from(orderItems)
           .innerJoin(outlets, eq(orderItems.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${orderItems.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(orderItems))
@@ -975,14 +926,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(orderItems.syncUpdatedAt), asc(orderItems.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(orderItems)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(orderItems.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(orderItems.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(orderItems)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1002,8 +952,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     ingredients: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1019,15 +968,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "ingredients.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(ingredients)
           .where(eq(ingredients.merchantId, scopeId))
           .orderBy(sql`${ingredients.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -1041,14 +988,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(ingredients.syncUpdatedAt), asc(ingredients.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(ingredients)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(ingredients.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(ingredients.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(ingredients)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1064,8 +1010,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     ingredient_categories: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1084,15 +1029,13 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(ingredientCategories)
           .where(eq(ingredientCategories.merchantId, scopeId))
           .orderBy(sql`${ingredientCategories.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -1109,14 +1052,13 @@ export const repository = createDrizzleSyncRepository({
             asc(ingredientCategories.syncUpdatedAt),
             asc(ingredientCategories.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(ingredientCategories)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(ingredientCategories.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(ingredientCategories.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(ingredientCategories)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1129,8 +1071,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     cooking_recipes: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => {
@@ -1160,15 +1101,13 @@ export const repository = createDrizzleSyncRepository({
           updatedAt,
         };
       },
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(cookingRecipes)
           .where(eq(cookingRecipes.merchantId, scopeId))
           .orderBy(sql`${cookingRecipes.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -1182,14 +1121,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(cookingRecipes.syncUpdatedAt), asc(cookingRecipes.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(cookingRecipes)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(cookingRecipes.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(cookingRecipes.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(cookingRecipes)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1201,8 +1139,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     product_ingredients: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1222,15 +1159,13 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(productIngredients)
           .where(eq(productIngredients.merchantId, scopeId))
           .orderBy(sql`${productIngredients.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -1247,14 +1182,13 @@ export const repository = createDrizzleSyncRepository({
             asc(productIngredients.syncUpdatedAt),
             asc(productIngredients.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(productIngredients)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(productIngredients.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(productIngredients.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(productIngredients)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1267,8 +1201,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     inventory_stocks: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1286,16 +1219,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "inventory_stocks.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(inventoryStocks))
           .from(inventoryStocks)
           .innerJoin(outlets, eq(inventoryStocks.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${inventoryStocks.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(inventoryStocks))
@@ -1310,14 +1241,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(inventoryStocks.syncUpdatedAt), asc(inventoryStocks.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(inventoryStocks)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(inventoryStocks.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(inventoryStocks.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(inventoryStocks)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1332,8 +1262,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     stocktakes: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1349,16 +1278,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "stocktakes.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(stocktakes))
           .from(stocktakes)
           .innerJoin(outlets, eq(stocktakes.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${stocktakes.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(stocktakes))
@@ -1373,14 +1300,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(stocktakes.syncUpdatedAt), asc(stocktakes.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(stocktakes)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(stocktakes.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(stocktakes.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(stocktakes)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1396,8 +1322,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     stocktake_lines: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1413,16 +1338,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "stocktake_lines.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(stocktakeLines))
           .from(stocktakeLines)
           .innerJoin(outlets, eq(stocktakeLines.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${stocktakeLines.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(stocktakeLines))
@@ -1437,14 +1360,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(stocktakeLines.syncUpdatedAt), asc(stocktakeLines.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(stocktakeLines)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(stocktakeLines.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(stocktakeLines.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(stocktakeLines)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1460,8 +1382,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     goods_receipts: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1477,16 +1398,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "goods_receipts.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(goodsReceipts))
           .from(goodsReceipts)
           .innerJoin(outlets, eq(goodsReceipts.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${goodsReceipts.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(goodsReceipts))
@@ -1501,14 +1420,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(goodsReceipts.syncUpdatedAt), asc(goodsReceipts.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(goodsReceipts)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(goodsReceipts.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(goodsReceipts.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(goodsReceipts)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1524,8 +1442,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     goods_receipt_lines: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1546,16 +1463,14 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(goodsReceiptLines))
           .from(goodsReceiptLines)
           .innerJoin(outlets, eq(goodsReceiptLines.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${goodsReceiptLines.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(goodsReceiptLines))
@@ -1573,14 +1488,13 @@ export const repository = createDrizzleSyncRepository({
             asc(goodsReceiptLines.syncUpdatedAt),
             asc(goodsReceiptLines.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(goodsReceiptLines)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(goodsReceiptLines.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(goodsReceiptLines.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(goodsReceiptLines)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1595,8 +1509,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     stock_adjustments: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1613,16 +1526,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "stock_adjustments.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(stockAdjustments))
           .from(stockAdjustments)
           .innerJoin(outlets, eq(stockAdjustments.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${stockAdjustments.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(stockAdjustments))
@@ -1640,14 +1551,13 @@ export const repository = createDrizzleSyncRepository({
             asc(stockAdjustments.syncUpdatedAt),
             asc(stockAdjustments.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(stockAdjustments)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(stockAdjustments.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(stockAdjustments.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(stockAdjustments)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1664,8 +1574,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     cash_shifts: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1693,16 +1602,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "cash_shifts.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(cashShifts))
           .from(cashShifts)
           .innerJoin(outlets, eq(cashShifts.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${cashShifts.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(cashShifts))
@@ -1717,14 +1624,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(cashShifts.syncUpdatedAt), asc(cashShifts.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(cashShifts)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(cashShifts.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(cashShifts.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(cashShifts)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1750,8 +1656,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     wallets: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1770,16 +1675,14 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "wallets.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(wallets))
           .from(wallets)
           .innerJoin(outlets, eq(wallets.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${wallets.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(wallets))
@@ -1794,14 +1697,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(wallets.syncUpdatedAt), asc(wallets.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(wallets)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(wallets.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(wallets.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(wallets)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1819,8 +1721,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     wallet_transactions: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1847,16 +1748,14 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(walletTransactions))
           .from(walletTransactions)
           .innerJoin(outlets, eq(walletTransactions.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${walletTransactions.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(walletTransactions))
@@ -1874,14 +1773,13 @@ export const repository = createDrizzleSyncRepository({
             asc(walletTransactions.syncUpdatedAt),
             asc(walletTransactions.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(walletTransactions)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(walletTransactions.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(walletTransactions.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(walletTransactions)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1899,8 +1797,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     order_item_modifiers: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1922,16 +1819,14 @@ export const repository = createDrizzleSyncRepository({
         ),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select(getTableColumns(orderItemModifiers))
           .from(orderItemModifiers)
           .innerJoin(outlets, eq(orderItemModifiers.outletId, outlets.id))
           .where(eq(outlets.merchantId, scopeId))
           .orderBy(sql`${orderItemModifiers.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select(getTableColumns(orderItemModifiers))
@@ -1949,14 +1844,13 @@ export const repository = createDrizzleSyncRepository({
             asc(orderItemModifiers.syncUpdatedAt),
             asc(orderItemModifiers.id)
           ),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(orderItemModifiers)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(orderItemModifiers.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(orderItemModifiers.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(orderItemModifiers)
           .values(row as never)
           .onConflictDoUpdate({
@@ -1972,8 +1866,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
     payment_settings: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
@@ -1990,15 +1883,13 @@ export const repository = createDrizzleSyncRepository({
         createdAt: requiredString(row.createdAt, "payment_settings.createdAt"),
         updatedAt,
       }),
-      readLatestRow: async ({ scopeId }) => {
-        const [row] = await db
+      readLatestRow: ({ scopeId }) =>
+        db
           .select()
           .from(paymentSettings)
           .where(eq(paymentSettings.merchantId, scopeId))
           .orderBy(sql`${paymentSettings.syncUpdatedAt} DESC`)
-          .limit(1);
-        return row ?? null;
-      },
+          .limit(1),
       readRows: ({ cursorTimestamp, scopeId }) =>
         db
           .select()
@@ -2012,14 +1903,13 @@ export const repository = createDrizzleSyncRepository({
             )
           )
           .orderBy(asc(paymentSettings.syncUpdatedAt), asc(paymentSettings.id)),
-      softDeleteRow: async ({ id, syncUpdatedAt, updatedAt }) => {
-        await db
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
           .update(paymentSettings)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
-          .where(eq(paymentSettings.id, id));
-      },
-      upsertRow: async (row) => {
-        await db
+          .where(eq(paymentSettings.id, id)),
+      upsertRow: (row) =>
+        db
           .insert(paymentSettings)
           .values(row as never)
           .onConflictDoUpdate({
@@ -2033,8 +1923,7 @@ export const repository = createDrizzleSyncRepository({
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),
             },
-          });
-      },
+          }),
     },
   },
 });

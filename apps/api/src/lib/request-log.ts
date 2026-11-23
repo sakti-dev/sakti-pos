@@ -13,12 +13,17 @@ export const requestLog = new Elysia({ name: "request-log" })
   .request(({ request }) => {
     requestStartTime.set(request, performance.now());
   })
-  .afterResponse(({ request, set }) => {
+  .afterResponse(({ request, set, responseValue }) => {
     if (request.method === "OPTIONS") {
       return;
     }
 
     const started = requestStartTime.get(request) ?? performance.now();
+    // Handlers returning a raw `Response` (baresync sync routes) never touch
+    // `set.status` — read the true status off the response value or every
+    // sync 500 is logged as a healthy 200.
+    const responseStatus =
+      responseValue instanceof Response ? responseValue.status : undefined;
     console.log(
       JSON.stringify({
         lvl: "info",
@@ -26,7 +31,7 @@ export const requestLog = new Elysia({ name: "request-log" })
         msg: "request",
         method: request.method,
         path: new URL(request.url).pathname,
-        status: set.status ?? 200,
+        status: set.status ?? responseStatus ?? 200,
         ms: Math.round(performance.now() - started),
       })
     );

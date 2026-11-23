@@ -10,6 +10,7 @@
     "prepare": "husky",
     "api:dev": "bash apps/api/scripts/dev",
     "app:dev": "bash apps/pos-app/scripts/dev",
+    "app:dev:cloud": "SAKTI_API_URL=https://umkm-smart.hieka.id VITE_API_URL=https://umkm-smart.hieka.id VITE_AI_URL=https://umkm-smart.hieka.id/ai/v1/chat bash apps/pos-app/scripts/dev",
     "app:log": "bash logs/capture-adb-logcat.sh",
     "app:log:crash": "APP_LOG_MODE=crash bash logs/capture-adb-logcat.sh",
     "app:db:studio": "bash apps/pos-app/scripts/local-db-studio",

@@ -11,9 +11,9 @@ import {
   ApiError,
   createMerchant,
   createOutlet,
-  createStaff as createStaffApi,
   getCurrentCloudStaff,
 } from "~/lib/auth/cloud";
+import { ensureOwnerStaff } from "~/lib/auth/owner-staff";
 import {
   login as loginWithPin,
   setOutletContext,
@@ -300,31 +300,40 @@ export default function OnboardingPage() {
     }
   }
 
-  /** Create the owner staff row with the PIN the owner typed themselves. */
+  /** Ensure the owner staff row exists — idempotent across onboarding retries (a failed sync used to duplicate it). */
   async function createOwnerStaffRow(merchantId: string): Promise<boolean> {
     if (pin().length !== 6 || pin() !== pinConfirm()) {
       return true; // no PIN step — nothing to create here
     }
     const session = await (await import("~/lib/auth/cloud")).getSession();
     const ownerName = session.user?.name || "Owner";
-    await createStaffApi({
-      merchantId,
-      outletId: createdOutletId() ?? undefined,
-      name: ownerName,
-      pin: pin(),
-      role: "owner",
-    });
-    const cloudStaff = await getCurrentCloudStaff(merchantId);
-    if (!cloudStaff.staff) {
-      setError("Gagal menghubungkan akun cloud dengan staff");
+    try {
+      const result = await ensureOwnerStaff({
+        merchantId,
+        outletId: createdOutletId() ?? undefined,
+        ownerName,
+        pin: pin(),
+      });
+      if (result.created) {
+        onboardingLogger.info("owner_staff_created", {
+          merchantId,
+          staffId: result.staffId,
+        });
+      } else {
+        onboardingLogger.info("owner_staff_exists", {
+          merchantId,
+          staffId: result.staffId,
+        });
+      }
+      return true;
+    } catch (err) {
+      onboardingLogger.error("owner_staff_create_failed", err, { merchantId });
+      setError(
+        err instanceof Error ? err.message : "Gagal membuat staff owner"
+      );
       setSubmitting(false);
       return false;
     }
-    onboardingLogger.info("owner_staff_created", {
-      merchantId,
-      staffId: cloudStaff.staff.id,
-    });
-    return true;
   }
 
   /** Log in with the PIN still in memory after the sync pulled the staff row. */

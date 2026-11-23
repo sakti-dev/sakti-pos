@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { requestLog } from "../request-log";
 
 const lines: string[] = [];
-const logSpy = vi.spyOn(console, "log").mockImplementation((line: string) => {
-  lines.push(line);
+vi.spyOn(console, "log").mockImplementation((line: unknown) => {
+  lines.push(typeof line === "string" ? line : String(line));
 });
 
 afterEach(() => {
@@ -66,6 +66,33 @@ describe("requestLog", () => {
     await app.handle(new Request("http://localhost/x", { method: "OPTIONS" }));
 
     expect(lines.length).toBe(0);
-    logSpy.mockRestore();
+  });
+
+  test("falls back to the raw Response status when set.status is unset", async () => {
+    // Handlers returning a raw `Response` (e.g. the baresync sync routes'
+    // error envelopes) never update `set.status` — the line must carry the
+    // real status or every sync 500 reads as a healthy 200 in the logs.
+    const app = new Elysia().use(requestLog).post(
+      "/raw",
+      () =>
+        new Response(JSON.stringify({ code: "sync_unknown" }), {
+          status: 500,
+          headers: { "content-type": "application/json" },
+        })
+    );
+    const res = await app.handle(
+      new Request("http://localhost/raw", { method: "POST" })
+    );
+
+    expect(res.status).toBe(500);
+    const requestLine = lines.find((l) => {
+      try {
+        return (JSON.parse(l) as Record<string, unknown>).msg === "request";
+      } catch {
+        return false;
+      }
+    });
+    const parsed = parseLine(requestLine!);
+    expect(parsed.status).toBe(500);
   });
 });

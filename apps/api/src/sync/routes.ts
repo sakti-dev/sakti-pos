@@ -18,34 +18,82 @@ interface ResolvedScope {
   scopeType: "merchant" | "outlet";
 }
 
+/**
+ * Baresync's error envelope carries only `error.message` — drizzle's
+ * "Failed query: ..." text — and swallows `error.cause`, which holds the
+ * actual driver error (e.g. Turso's real complaint). Without this log a
+ * worker-side sync 500 is undiagnosable: nothing but the SQL text survives.
+ * Visible in `wrangler tail` and `logs/api.log`.
+ */
+function logSyncError(kind: string, error: unknown): void {
+  const chain: string[] = [];
+  const stacks: (string | undefined)[] = [];
+  let current = error;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    chain.push(`${current.name}: ${current.message}`);
+    // message alone hides WHERE the error came from (e.g. a bare TypeError
+    // with no cause) — the stack's first frames are the actual culprit site.
+    stacks.push(current.stack?.split("\n").slice(0, 4).join(" | "));
+    current = current.cause as Error | undefined;
+  }
+  console.log(
+    JSON.stringify({
+      lvl: "error",
+      origin: "API",
+      msg: "sync_failed",
+      kind,
+      chain,
+      stacks,
+    })
+  );
+}
+
 const syncServer = createSyncServer<ScopeContext, ResolvedScope>({
   db,
   resolveScope: async ({ scopeId, context }) =>
     resolveSyncScope(scopeId, context.syncAuth),
   push: {
     upsertOrder: repository.tableNames,
-    applyPushChanges: async ({ changes, scope, syncUpdatedAt }) =>
-      repository.applyPushChanges({
-        changes,
-        scopeId: scope.scopeId,
-        syncUpdatedAt,
-      }),
+    applyPushChanges: async ({ changes, scope, syncUpdatedAt }) => {
+      try {
+        return await repository.applyPushChanges({
+          changes,
+          scopeId: scope.scopeId,
+          syncUpdatedAt,
+        });
+      } catch (error) {
+        logSyncError("push", error);
+        throw error;
+      }
+    },
   },
   pull: {
     limit: 1000,
-    loadPullChanges: async ({ cursor, scope, tables }) =>
-      repository.loadPullChanges({
-        cursor,
-        scopeId: scope.scopeId,
-        tables,
-      }),
+    loadPullChanges: async ({ cursor, scope, tables }) => {
+      try {
+        return await repository.loadPullChanges({
+          cursor,
+          scopeId: scope.scopeId,
+          tables,
+        });
+      } catch (error) {
+        logSyncError("pull", error);
+        throw error;
+      }
+    },
   },
   status: {
-    loadSyncStatus: async ({ cursor, scope }) =>
-      repository.loadSyncStatus({
-        cursor,
-        scopeId: scope.scopeId,
-      }),
+    loadSyncStatus: async ({ cursor, scope }) => {
+      try {
+        return await repository.loadSyncStatus({
+          cursor,
+          scopeId: scope.scopeId,
+        });
+      } catch (error) {
+        logSyncError("status", error);
+        throw error;
+      }
+    },
   },
 });
 

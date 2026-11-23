@@ -56,6 +56,12 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [AUTH:GOOGLE_SIGNIN_ID_TOKEN]` | `pages/auth/use-cloud-auth-flow.ts` — plugin returned an idToken (`expires_at`) |
 | `[JS] [AUTH:GOOGLE_SIGNIN_FAILED]` | `pages/auth/use-cloud-auth-flow.ts` — plugin sign-in or id-token exchange failed (canceled picker, wrong SHA-1/client ID, network) |
 | `[JS] [AUTH:GOOGLE_EXCHANGE_SUCCESS]` | `pages/auth/use-cloud-auth-flow.ts` — API verified the idToken and minted the cloud session (`user_id`) |
+| `[JS] [AUTH:MERCHANT_CREATED]` / `[AUTH:CREATE_MERCHANT_FAILED]` | `pages/onboarding/index.tsx` — onboarding step 1 (merchant created / failed) |
+| `[JS] [AUTH:OUTLET_CREATED]` / `[AUTH:CREATE_OUTLET_FAILED]` | `pages/onboarding/index.tsx` — onboarding step 2 (outlet created / failed) |
+| `[JS] [AUTH:OWNER_STAFF_CREATED]` | `pages/onboarding/index.tsx` — owner staff row created server-side (`staff_id`) |
+| `[JS] [AUTH:OWNER_STAFF_EXISTS]` | `pages/onboarding/index.tsx` — retry detected an existing owner staff row and skipped `staff/create` (idempotency guard, `staff_id`) |
+| `[JS] [AUTH:OWNER_STAFF_CREATE_FAILED]` | `pages/onboarding/index.tsx` — `staff/create` failed or cloud-staff link missing after create |
+| `[JS] [AUTH:ONBOARDING_FAILED]` / `[AUTH:ONBOARDING_COMPLETE]` | `pages/onboarding/index.tsx` — final submit outcome (`merchant_id`, `outlet_id`) |
 | `[JS] [AUTH:REDIRECT_UNPAIRED]` | `lib/auth/provider.tsx` — no stored cloud token, routed to email login |
 | `[JS] [AUTH:REDIRECT_PIN_GATE]` | `lib/auth/provider.tsx` — paired device without a staff session, routed to PIN gate |
 | `[JS] [AUTH:LOCAL_CLOUD_STAFF_LOGIN_FAILED]` | `pages/login/use-cloud-auth-flow.ts` |
@@ -317,6 +323,24 @@ The client logs its half under the AUTH domain
 (`[AUTH:STARTUP_COMPLETED]` / `[AUTH:STARTUP_ATTEMPT_FAILED]` /
 `[AUTH:STARTUP_DEGRADED]` / `[AUTH:STARTUP_BACKGROUND_FAILED]`) — first run
 per device+outlet blocks the UI, later runs go to the background.
+
+### Sync failure cause chain
+
+`apps/api/src/sync/routes.ts` wraps the three sync repository calls (push /
+pull / status). On failure it emits one `sync_failed` line BEFORE baresync's
+error envelope swallows the cause — baresync's `sync_unknown` envelope carries
+only drizzle's "Failed query: <sql>" text and drops `error.cause`, which holds
+the actual driver error (e.g. Turso's real complaint):
+
+```json
+{"lvl":"error","origin":"API","msg":"sync_failed","kind":"status","chain":["DrizzleQueryError: Failed query: select …","LibsqlError: …real cause…"]}
+```
+
+- `kind`: `push` | `pull` | `status`
+- `chain`: the error cause chain, deepest message = the real cause
+- grep: `grep 'sync_failed' logs/api.log` (local) or watch `wrangler tail
+  umkm-smart-api` (deployed — a worker-side sync 500 is undiagnosable
+  without this line)
 
 ## Kotlin Prefixes
 
