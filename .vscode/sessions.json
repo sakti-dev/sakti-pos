@@ -1,5 +1,5 @@
 {
-  "$schema": "https://cdn.statically.io/gh/nguyenngoclongdev/cdn/main/schema/v11/terminal-keeper.json",
+  "$schema": "https://cdn.statically.io/gh/nguyenngoclongdev/cdn/main/schema/v12/terminal-keeper.json",
   "theme": "tribe",
   "active": "default",
   "activateOnStartup": false,
@@ -7,27 +7,19 @@
   "sessions": {
     "default": [
       {
-        "name": "codex",
-        "icon": "robot",
-        "color": "terminal.ansiBlue",
-        "commands": [
-          "codex --yolo"
-        ]
-      },
-      {
-        "name": "omp",
-        "icon": "robot",
-        "color": "terminal.ansiGreen",
-        "commands": [
-          "omp --yolo"
-        ]
-      },
-      {
         "name": "api",
         "icon": "server",
         "color": "terminal.ansiMagenta",
         "commands": [
           "bun api:dev"
+        ]
+      },
+      {
+        "name": "AI",
+        "icon": "server",
+        "color": "terminal.ansiBlue",
+        "commands": [
+          "bun ai:dev"
         ]
       },
       [

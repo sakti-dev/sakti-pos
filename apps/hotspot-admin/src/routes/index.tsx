@@ -32,7 +32,7 @@ function TenantsView() {
     <div>
       <div class="row" style={{ "justify-content": "space-between" }}>
         <h2 style={{ margin: 0 }}>Warung</h2>
-        <a href="/wizard">
+        <a href="/console/wizard">
           <button>+ Warung baru</button>
         </a>
       </div>
@@ -71,7 +71,7 @@ function TenantsView() {
                     {tenant.status}
                   </div>
                   <div class="row">
-                    <a href={`/t/${tenant.slug}`}>
+                    <a href={`/console/t/${tenant.slug}`}>
                       <button class="secondary">Atur onboarding</button>
                     </a>
                   </div>

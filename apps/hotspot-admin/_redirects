@@ -1,5 +1,5 @@
-# SPA fallback for the console; real files always win over these rules
-/console/* /console/index.html 200
+# SPA fallback for the console; the ! forces these over the /* landing rule
+/console/* /console/index.html 200!
 # legacy path (pre-console era)
 /admin/* /console/:splat 301
 /* /index.html 200
