@@ -15,6 +15,7 @@
     "log:default",
     "opener:default",
     "baresync:default",
+    "qris-bridge:default",
     {
       "identifier": "http:default",
       "allow": [
