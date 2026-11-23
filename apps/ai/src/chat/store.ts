@@ -22,6 +22,11 @@ export function createChatMemory(env: ChatEnv): Memory {
     id: "sakti-pos-ai-chat",
     url: env.AI_TURSO_DATABASE_URL,
     authToken: env.AI_TURSO_AUTH_TOKEN,
+    // Schema is managed by scripts/init-ai-db.ts on every deploy (run from
+    // the laptop, outside the Workers 50-subrequest cap). Mastra's lazy DDL
+    // init re-runs ~40 tables' create/alter checks per cold start — well
+    // over the cap — so it MUST stay disabled in the worker.
+    disableInit: true,
   });
   return new Memory({
     storage,
