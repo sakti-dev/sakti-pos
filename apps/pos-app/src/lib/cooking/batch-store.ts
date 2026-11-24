@@ -30,6 +30,8 @@ export interface CookingRecipePayload {
    * scales by N ÷ portions) or "patokan" (punya X patokan → derived).
    */
   readonly mode: "porsi" | "patokan";
+  /** Free-form cooking tutorial / steps (markdown), rendered on the usage page. */
+  readonly note?: string;
   /** The starred bahan (patokan) — batch qty of it is the scale base. */
   readonly patokanId?: string;
   /** Base servings of the stored bahan list (mode "porsi"). */
@@ -84,6 +86,7 @@ export function parseCookingPayload(raw: string): CookingRecipePayload {
     patokanId: plan.patokanId,
     extraIngredients: plan.extraIngredients,
     productIds: plan.productIds ?? [],
+    note: plan.note,
   };
 }
 

@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, onMount, Show } from "solid-js";
+import { createStore } from "solid-js/store";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { Button } from "~/components/ui/button";
 import {
@@ -49,10 +50,12 @@ export default function CookingRecipeFormPage() {
       : undefined;
 
   const [recipeName, setRecipeName] = createSignal("");
-  /** Batch bahan list (total for one cooking session, BASE units). */
-  const [adhocLines, setAdhocLines] = createSignal<AdhocLine[]>([]);
-  /** Per-row display unit (parent-owned — For re-creates rows). */
-  const [viewUnits, setViewUnits] = createSignal<Record<string, UnitCode>>({});
+  /** Batch bahan list (total for one cooking session, BASE units). A store
+      keeps row identity stable across edits — re-creating rows (plain signal
+      + map) destroyed the qty input mid-keystroke and closed the keyboard. */
+  const [adhocLines, setAdhocLines] = createStore<
+    { -readonly [K in keyof AdhocLine]: AdhocLine[K] }[]
+  >([]);
   /** The starred bahan (patokan) — undefined = none marked. */
   const [patokanId, setPatokanId] = createSignal<string>();
   /** How the usage page scales the batch (form decision, usage control). */
@@ -61,6 +64,8 @@ export default function CookingRecipeFormPage() {
   const [portions, setPortions] = createSignal(1);
   /** Linked catalog products (tags; optional). */
   const [tagIds, setTagIds] = createSignal<string[]>([]);
+  /** Global recipe note — cooking tutorial / steps (markdown). */
+  const [note, setNote] = createSignal("");
 
   const [sheetOpen, setSheetOpen] = createSignal(false);
   const [pickerOpen, setPickerOpen] = createSignal(false);
@@ -144,13 +149,15 @@ export default function CookingRecipeFormPage() {
   const buildPayload = (): CookingRecipePayload => ({
     mode: mode(),
     portions: portions(),
-    extraIngredients: adhocLines().map((l) => ({
+    extraIngredients: adhocLines.map((l) => ({
       ingredientId: l.ingredientId,
       qty: l.qty,
       ...(l.displayUnit ? { displayUnit: l.displayUnit } : {}),
+      ...(l.note?.trim() ? { note: l.note.trim() } : {}),
     })),
     ...(mode() === "patokan" && patokanId() ? { patokanId: patokanId() } : {}),
     productIds: tagIds(),
+    ...(note().trim() ? { note: note().trim() } : {}),
   });
 
   const loadRecipe = async (id: string) => {
@@ -168,6 +175,7 @@ export default function CookingRecipeFormPage() {
     setMode(recipe.payload.mode ?? "porsi");
     setPortions(recipe.payload.portions ?? 1);
     setTagIds([...(recipe.payload.productIds ?? [])]);
+    setNote(recipe.payload.note ?? "");
   };
 
   const onSave = async () => {
@@ -180,8 +188,15 @@ export default function CookingRecipeFormPage() {
       });
       setSaveOpen(false);
       cookingLogger.info("recipe_saved_from_form", { id });
-      // Land on the usage page: masak / potong stok.
-      navigate(`/cooking-recipe/${id}`);
+      if (editingId()) {
+        // Update flow: usage → form. Go BACK to the usage entry already in
+        // the stack — pushing another usage would make back feel repeated.
+        navigate(-1);
+        return;
+      }
+      // Create flow: replace the form entry so back from usage lands on the
+      // list, not a dead form.
+      navigate(`/cooking-recipe/${id}`, { replace: true });
     } finally {
       setBusy(false);
     }
@@ -192,7 +207,9 @@ export default function CookingRecipeFormPage() {
       backHref="/cooking-recipe"
       title={formMode() === "update" ? "Update Resep" : "Buat Resep"}
     >
-      <div class="flex min-h-dvh flex-col gap-4 p-4">
+      <div class="flex h-full flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto">
+          <div class="flex flex-col gap-4 p-4">
         <section>
           <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
             Nama resep
@@ -209,17 +226,18 @@ export default function CookingRecipeFormPage() {
               Bahan (untuk 1x masak)
             </h2>
             <ul class="flex flex-col gap-1" data-testid="adhoc-lines">
-              <For each={adhocLines()}>
+              <For each={adhocLines}>
                 {(line) => (
                   <BahanRow
                     ingredientId={line.ingredientId}
                     ingredientName={ingredientName}
                     ingredientUnit={ingredientUnit}
                     isAnchor={patokanId() === line.ingredientId}
+                    note={line.note}
                     onRemove={() => {
                       const removedId = line.ingredientId;
                       setAdhocLines(
-                        adhocLines().filter((l) => l.ingredientId !== removedId)
+                        adhocLines.filter((l) => l.ingredientId !== removedId)
                       );
                       // The patokan must be one of the recipe's own bahan —
                       // removing it invalidates the patokan.
@@ -228,12 +246,19 @@ export default function CookingRecipeFormPage() {
                       }
                     }}
                     onSetBaseQty={(qty: number) => {
+                      // In-place store mutation keeps the row (and its
+                      // focused input) alive across keystrokes.
                       setAdhocLines(
-                        adhocLines().map((l) =>
-                          l.ingredientId === line.ingredientId
-                            ? { ...l, qty }
-                            : l
-                        )
+                        (l) => l.ingredientId === line.ingredientId,
+                        "qty",
+                        qty
+                      );
+                    }}
+                    onSetNote={(value: string) => {
+                      setAdhocLines(
+                        (l) => l.ingredientId === line.ingredientId,
+                        "note",
+                        value
                       );
                     }}
                     onToggleAnchor={() => {
@@ -246,24 +271,16 @@ export default function CookingRecipeFormPage() {
                       }
                     }}
                     onViewUnit={(code) => {
-                      setViewUnits({
-                        ...viewUnits(),
-                        [line.ingredientId]: code,
-                      });
                       // Persist the reading preference on the line itself.
                       setAdhocLines(
-                        adhocLines().map((l) =>
-                          l.ingredientId === line.ingredientId
-                            ? { ...l, displayUnit: code }
-                            : l
-                        )
+                        (l) => l.ingredientId === line.ingredientId,
+                        "displayUnit",
+                        code
                       );
                     }}
                     qty={line.qty}
                     showAnchorToggle={mode() === "patokan"}
-                    viewUnit={
-                      viewUnits()[line.ingredientId] ?? line.displayUnit
-                    }
+                    viewUnit={line.displayUnit as UnitCode | undefined}
                   />
                 )}
               </For>
@@ -334,9 +351,8 @@ export default function CookingRecipeFormPage() {
                       — resep pakai{" "}
                       {Number(
                         (
-                          adhocLines().find(
-                            (l) => l.ingredientId === patokanId()
-                          )?.qty ?? 0
+                          adhocLines.find((l) => l.ingredientId === patokanId())
+                            ?.qty ?? 0
                         ).toLocaleString("id-ID")
                       )}{" "}
                       {ingredientUnit(patokanId() ?? "")} per batch. Pas masak,
@@ -367,9 +383,28 @@ export default function CookingRecipeFormPage() {
               ＋ Pilih produk
             </button>
           </div>
+          <div class="mt-4">
+            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+              Langkah masak (opsional, markdown)
+            </h2>
+            <textarea
+              aria-label="Langkah masak"
+              class="h-28 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+              data-testid="recipe-note"
+              onInput={(e) => setNote(e.currentTarget.value)}
+              placeholder={"Misal:\n1. Haluskan bawang\n2. Tumis sampai wangi"}
+              value={note()}
+            />
+            <p class="mt-1 text-muted-foreground text-xs">
+              Tampil di halaman masak. Markdown didukung (**tebal**, daftar,
+              dll).
+            </p>
+          </div>
         </section>
+          </div>
+        </div>
 
-        <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-3 border-border border-t bg-background px-4 pt-3 pb-5">
+        <div class="flex items-center gap-3 border-border border-t bg-background px-4 pt-3 pb-5">
           <p class="flex-1 text-muted-foreground text-xs">
             Kebutuhan bahan &amp; biaya tampil di halaman penggunaan resep.
           </p>
@@ -379,7 +414,7 @@ export default function CookingRecipeFormPage() {
               // Patokan mode requires a starred bahan — otherwise the
               // usage page has nothing to scale against.
               (mode() === "patokan" && !patokanId()) ||
-              (adhocLines().length === 0 &&
+              (adhocLines.length === 0 &&
                 tagIds().length === 0 &&
                 recipeName().trim().length === 0)
             }
@@ -402,11 +437,11 @@ export default function CookingRecipeFormPage() {
       />
 
       <AddIngredientSheet
-        excludeIds={adhocLines().map((l) => l.ingredientId)}
+        excludeIds={adhocLines.map((l) => l.ingredientId)}
         ingredients={allIngredients()}
         onAddIngredient={(line) => {
           setAdhocLines([
-            ...adhocLines().filter((l) => l.ingredientId !== line.ingredientId),
+            ...adhocLines.filter((l) => l.ingredientId !== line.ingredientId),
             line,
           ]);
         }}

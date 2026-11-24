@@ -101,7 +101,11 @@ export default function CookingRecipeListPage() {
               Resep tersimpan
             </h2>
             <div class="flex flex-col gap-2" data-testid="saved-recipes">
-              <For each={savedQuery.data()}>
+              <For
+                each={[
+                  ...savedQuery.data(),
+                ].sort((a, b) => a.name.localeCompare(b.name, "id"))}
+              >
                 {(recipe) => (
                   <div
                     class="flex items-center justify-between gap-2 rounded-lg border border-border p-3"

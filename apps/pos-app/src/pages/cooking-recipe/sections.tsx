@@ -139,6 +139,9 @@ export const BahanRow = (props: {
   /** Display-unit override (parent-owned — For re-creates rows). */
   readonly viewUnit?: UnitCode;
   readonly onViewUnit: (unit: UnitCode) => void;
+  /** Optional prep note ("dihaluskan") — names are generic, notes aren't. */
+  readonly note?: string;
+  readonly onSetNote: (note: string) => void;
 }) => {
   const name = () => props.ingredientName(props.ingredientId);
   const unitCode = () =>
@@ -151,69 +154,83 @@ export const BahanRow = (props: {
 
   return (
     <li
-      class="grid grid-cols-[minmax(0,1fr)_auto_88px_44px_24px] items-center gap-2"
+      class="flex flex-col gap-1"
       data-testid={`bahan-row-${props.ingredientId}`}
     >
-      <span class="min-w-0 truncate text-sm">{name()}</span>
-      <Show when={props.showAnchorToggle}>
+      <div class="grid grid-cols-[minmax(0,1fr)_auto_88px_44px_24px] items-center gap-2">
+        <span class="min-w-0 truncate text-sm">{name()}</span>
+        <Show when={props.showAnchorToggle}>
+          <button
+            aria-label={`Jadikan patokan ${name()}`}
+            aria-pressed={props.isAnchor ? "true" : "false"}
+            class={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${
+              props.isAnchor
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground hover:bg-muted"
+            }`}
+            data-testid={`anchor-toggle-${props.ingredientId}`}
+            onClick={() => props.onToggleAnchor()}
+            type="button"
+          >
+            <StarIcon
+              class={`size-4 ${props.isAnchor ? "fill-current" : ""}`}
+            />
+          </button>
+        </Show>
+        <NumberField>
+          <NumberFieldInput
+            ariaLabel={`Jumlah ${name()}`}
+            class="h-9 w-full text-right"
+            decimal
+            onChange={(v) =>
+              props.onSetBaseQty(Math.max(0, toBase(v, active() as UnitCode)))
+            }
+            value={props.qty === 0 ? undefined : displayed()}
+          />
+        </NumberField>
+        <Show
+          fallback={
+            <span class="w-8 shrink-0 truncate text-muted-foreground text-xs">
+              {props.ingredientUnit(props.ingredientId)}
+            </span>
+          }
+          when={unitCode()}
+        >
+          <select
+            aria-label={`Satuan ${name()}`}
+            class="h-9 shrink-0 rounded-md border border-border bg-transparent px-1 text-muted-foreground text-xs"
+            data-testid={`unit-select-${props.ingredientId}`}
+            onChange={(e) =>
+              props.onViewUnit(e.currentTarget.value as UnitCode)
+            }
+          >
+            <For each={options()}>
+              {(code) => (
+                <option selected={code === active()} value={code}>
+                  {unitLabel(code)}
+                </option>
+              )}
+            </For>
+          </select>
+        </Show>
         <button
-          aria-label={`Jadikan patokan ${name()}`}
-          aria-pressed={props.isAnchor ? "true" : "false"}
-          class={`grid size-8 shrink-0 place-items-center rounded-md transition-colors ${
-            props.isAnchor
-              ? "bg-primary/10 text-primary"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
-          data-testid={`anchor-toggle-${props.ingredientId}`}
-          onClick={() => props.onToggleAnchor()}
+          aria-label={`Hapus ${name()}`}
+          class="justify-self-center text-muted-foreground"
+          data-testid={`remove-adhoc-${props.ingredientId}`}
+          onClick={() => props.onRemove()}
           type="button"
         >
-          <StarIcon class={`size-4 ${props.isAnchor ? "fill-current" : ""}`} />
+          ✕
         </button>
-      </Show>
-      <NumberField>
-        <NumberFieldInput
-          ariaLabel={`Jumlah ${name()}`}
-          class="h-9 w-full text-right"
-          decimal
-          onChange={(v) =>
-            props.onSetBaseQty(Math.max(0, toBase(v, active() as UnitCode)))
-          }
-          value={props.qty === 0 ? undefined : displayed()}
-        />
-      </NumberField>
-      <Show
-        fallback={
-          <span class="w-8 shrink-0 truncate text-muted-foreground text-xs">
-            {props.ingredientUnit(props.ingredientId)}
-          </span>
-        }
-        when={unitCode()}
-      >
-        <select
-          aria-label={`Satuan ${name()}`}
-          class="h-9 shrink-0 rounded-md border border-border bg-transparent px-1 text-muted-foreground text-xs"
-          data-testid={`unit-select-${props.ingredientId}`}
-          onChange={(e) => props.onViewUnit(e.currentTarget.value as UnitCode)}
-        >
-          <For each={options()}>
-            {(code) => (
-              <option selected={code === active()} value={code}>
-                {unitLabel(code)}
-              </option>
-            )}
-          </For>
-        </select>
-      </Show>
-      <button
-        aria-label={`Hapus ${name()}`}
-        class="justify-self-center text-muted-foreground"
-        data-testid={`remove-adhoc-${props.ingredientId}`}
-        onClick={() => props.onRemove()}
-        type="button"
-      >
-        ✕
-      </button>
+      </div>
+      <input
+        aria-label={`Catatan ${name()}`}
+        class="h-7 rounded-md border border-border bg-transparent px-2 text-muted-foreground text-xs"
+        data-testid={`note-${props.ingredientId}`}
+        onInput={(e) => props.onSetNote(e.currentTarget.value)}
+        placeholder="catatan (mis. dihaluskan)"
+        value={props.note ?? ""}
+      />
     </li>
   );
 };
@@ -254,6 +271,8 @@ export const NeedsPanel = (props: {
   readonly ingredients: readonly IngredientInfo[];
   /** Per-line preferred display unit (from the recipe payload). */
   readonly displayUnits?: Readonly<Record<string, string>>;
+  /** Per-line prep note ("dihaluskan"), from the recipe payload. */
+  readonly notes?: Readonly<Record<string, string>>;
 }) => {
   const registeredUnit = (ingredientId: string) =>
     props.ingredients.find((i) => i.id === ingredientId)?.unit ?? "";
@@ -277,52 +296,72 @@ export const NeedsPanel = (props: {
       <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
         Kebutuhan bahan
       </h2>
+      {/* Horizontal scroll on small screens: every cell is nowrap so a long
+          bahan name NEVER truncates — the table just gets wider to swipe. */}
       <div
-        class="flex flex-col divide-y divide-border rounded-lg border border-border"
+        class="overflow-x-auto rounded-lg border border-border"
         data-testid="needs-panel"
       >
-        <For each={props.needs.rows}>
-          {(row) => (
-            <div
-              class="flex items-center justify-between gap-2 px-3 py-2 text-sm"
-              data-testid={`need-${row.ingredientId}`}
-            >
-              <span class="min-w-0 flex-1 truncate">{row.name}</span>
-              <span class="tabular-nums">
-                {formatQty(display(row.ingredientId, row.needQty).qty)}{" "}
-                {display(row.ingredientId, row.needQty).label}
-              </span>
-              <span class="w-28 text-right text-muted-foreground text-xs tabular-nums">
-                {row.costMinorUnits === null
-                  ? "—"
-                  : formatRupiahMinor(row.costMinorUnits)}
-              </span>
-              <span class="w-32 text-right text-xs">
-                <Show
-                  fallback={
-                    <Show
-                      fallback={
-                        <span class="text-muted-foreground">
-                          stok {formatQty(row.stockQty ?? 0)}
+        <table class="w-full min-w-max border-collapse text-sm">
+          <tbody class="divide-y divide-border">
+            <For each={props.needs.rows}>
+              {(row) => {
+                const d = () => display(row.ingredientId, row.needQty);
+                return (
+                  <tr data-testid={`need-${row.ingredientId}`}>
+                    <td class="whitespace-nowrap px-3 py-2 font-medium">
+                      {row.name}
+                      <Show when={props.notes?.[row.ingredientId]}>
+                        {(note) => (
+                          <span
+                            class="block text-muted-foreground text-xs"
+                            data-testid={`need-note-${row.ingredientId}`}
+                          >
+                            {note()}
+                          </span>
+                        )}
+                      </Show>
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                      {formatQty(d().qty)} {d().label}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right text-muted-foreground text-xs tabular-nums">
+                      {row.costMinorUnits === null
+                        ? "—"
+                        : formatRupiahMinor(row.costMinorUnits)}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-2 text-right text-xs">
+                      <Show
+                        fallback={
+                          <Show
+                            fallback={
+                              <span class="text-muted-foreground">
+                                stok {formatQty(row.stockQty ?? 0)}
+                              </span>
+                            }
+                            when={row.shortage}
+                          >
+                            <span class="font-semibold" data-testid="shortage">
+                              KURANG (stok {formatQty(row.stockQty ?? 0)})
+                            </span>
+                          </Show>
+                        }
+                        when={row.stockQty === null}
+                      >
+                        <span
+                          class="text-muted-foreground"
+                          data-testid="untracked"
+                        >
+                          tidak dipantau
                         </span>
-                      }
-                      when={row.shortage}
-                    >
-                      <span class="font-semibold" data-testid="shortage">
-                        KURANG (stok {formatQty(row.stockQty ?? 0)})
-                      </span>
-                    </Show>
-                  }
-                  when={row.stockQty === null}
-                >
-                  <span class="text-muted-foreground" data-testid="untracked">
-                    tidak dipantau
-                  </span>
-                </Show>
-              </span>
-            </div>
-          )}
-        </For>
+                      </Show>
+                    </td>
+                  </tr>
+                );
+              }}
+            </For>
+          </tbody>
+        </table>
       </div>
     </section>
   );

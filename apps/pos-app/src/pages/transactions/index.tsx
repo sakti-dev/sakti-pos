@@ -384,7 +384,9 @@ export default function Transactions() {
                               <th class="px-3 py-2 text-right font-medium">
                                 Qty
                               </th>
-                              <th class="px-3 py-2 text-right font-medium">
+                              {/* Unit price is redundant on narrow screens —
+                                  subtotal carries the math. */}
+                              <th class="hidden px-3 py-2 text-right font-medium sm:table-cell">
                                 Harga
                               </th>
                               <th class="px-3 py-2 text-right font-medium">
@@ -402,7 +404,7 @@ export default function Transactions() {
                                   <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                                     {item.quantity}
                                   </td>
-                                  <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                  <td class="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums sm:table-cell">
                                     {formatRupiah(
                                       item.unitPriceMinorUnits / 100
                                     )}

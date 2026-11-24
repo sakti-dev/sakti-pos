@@ -11,6 +11,9 @@ export interface AdhocLine {
   /** Preferred display unit for this line (UI label preference). */
   readonly displayUnit?: string;
   readonly ingredientId: string;
+  /** Optional prep note — ingredient names are generic ("Bawang Putih"),
+      the note carries the specifics ("dihaluskan", "dicincang"). */
+  readonly note?: string;
   /** Quantity in BASE units (g/ml/pcs). */
   readonly qty: number;
 }

@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog";
+import { Markdown } from "~/components/ui/markdown";
 import { NumberField, NumberFieldInput } from "~/components/ui/number-field";
 import { getProducts } from "~/db/catalog";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
@@ -166,7 +167,9 @@ export default function CookingRecipeUsagePage() {
 
   return (
     <SubPageShell backHref="/cooking-recipe" title={recipe()?.name ?? "Resep"}>
-      <div class="flex min-h-dvh flex-col gap-4 p-4">
+      <div class="flex h-full flex-col overflow-hidden">
+        <div class="flex-1 overflow-y-auto">
+          <div class="flex flex-col gap-4 p-4">
         <Show
           fallback={
             <div class="flex flex-col gap-2">
@@ -254,11 +257,32 @@ export default function CookingRecipeUsagePage() {
               )}
               ingredients={allIngredients()}
               needs={n()}
+              notes={Object.fromEntries(
+                (recipe()?.payload.extraIngredients ?? [])
+                  .filter((l) => l.note?.trim())
+                  .map((l) => [l.ingredientId, l.note as string])
+              )}
             />
           )}
         </Show>
 
-        <div class="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-3 border-border border-t bg-background px-4 pt-3 pb-5">
+        <Show when={recipe()?.payload.note?.trim()}>
+          {(note) => (
+            <section data-testid="recipe-steps">
+              <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                Langkah masak
+              </h2>
+              <div class="rounded-lg border border-border px-4 py-3">
+                <Markdown class="text-sm" text={note()} />
+              </div>
+            </section>
+          )}
+        </Show>
+
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 border-border border-t bg-background px-4 pt-3 pb-5">
           <div class="flex-1">
             <p class="text-muted-foreground text-xs">Estimasi biaya batch</p>
             <p class="font-bold text-lg" data-testid="batch-cost">

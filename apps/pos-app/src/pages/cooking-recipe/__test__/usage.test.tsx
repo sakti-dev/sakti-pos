@@ -90,6 +90,30 @@ describe("cooking-recipe usage page (standalone)", () => {
     expect(screen.getByTestId("batch-cost").textContent).toContain("901.400");
   });
 
+  test("per-bahan note renders under the name; recipe note renders as steps", async () => {
+    mocks.getCookingRecipe.mockResolvedValue({
+      ...recipeFixture,
+      payload: {
+        ...recipeFixture.payload,
+        note: "1. Haluskan bawang\n2. Goreng",
+        extraIngredients: [
+          { ingredientId: "ing-ayam", qty: 2000, note: "dihaluskan" },
+          { ingredientId: "ing-gula", qty: 100 },
+        ],
+      },
+    });
+    renderUsage();
+    await screen.findByTestId("needs-panel");
+    expect(screen.getByTestId("need-note-ing-ayam").textContent).toBe(
+      "dihaluskan"
+    );
+    // Lines without a note render none.
+    expect(screen.queryByTestId("need-note-ing-gula")).toBeNull();
+    expect(screen.getByTestId("recipe-steps").textContent).toContain(
+      "Haluskan bawang"
+    );
+  });
+
   test("patokan mode shows the batch multiplier", async () => {
     mocks.getCookingRecipe.mockResolvedValue({
       ...recipeFixture,
