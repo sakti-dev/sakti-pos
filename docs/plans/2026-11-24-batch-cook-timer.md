@@ -283,9 +283,10 @@ Follow the formisch docs' Solid `Form`/`Field` components.
 **Files:**
 - Modify: `apps/pos-app/src/pages/cooking-recipe/index.tsx`
 
-**Step 1:** Add a "Timer Batch" entry/card in the cooking-recipe page that
-navigates to the timer route (follow the existing nav-card pattern in that
-page). Add route registration wherever cooking-recipe routes are declared.
+**Step 1:** Add a full-width **secondary** button `⏲ Timer Batch` directly
+under the existing `+ Buat resep baru` button (same `Button` component,
+secondary style), navigating to `/cooking-recipe/timer`. Register the route
+wherever cooking-recipe routes are declared.
 
 **Step 2:** Add a page test asserting the entry exists and navigates. Green +
 commit.
