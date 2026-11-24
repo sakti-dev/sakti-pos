@@ -1,6 +1,9 @@
 import QRCode from "qrcode";
 import { useNavigate, useParams } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
+import * as v from "valibot";
+
+import { createForm, Field, Form, setInput } from "@formisch/solid/v2";
 
 import { api, type Knobs } from "./api";
 
@@ -10,27 +13,70 @@ const DOH_SERVERS = [
   { label: "Control D", url: "https://freedns.controld.com/p2" },
 ];
 
+const SUBNET_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.0\/24$/u;
+
+/** kosong boleh (Auto), tapi kalau diisi harus format subnet valid */
+const SubnetField = v.pipe(
+  v.string(),
+  v.check(
+    (value) => value === "" || SUBNET_PATTERN.test(value),
+    "format subnet: x.x.x.0/24 (atau kosong untuk Auto)"
+  )
+);
+
+/** wajib di create, bebas di edit (field-nya disembunyikan) */
+const reqWhen = (required: boolean, message: string) =>
+  required ? v.pipe(v.string(), v.nonEmpty(message)) : v.optional(v.string(), "");
+
 export default function Wizard() {
   const params = useParams();
   const navigate = useNavigate();
   const slug = () => params.slug; // /t/:slug → edit; /wizard → create
-  const [name, setName] = createSignal("");
-  const [apiPassword, setApiPassword] = createSignal("");
-  const [dnsMode, setDnsMode] = createSignal<"doh" | "isp">("isp");
-  const [dohServer, setDohServer] = createSignal(DOH_SERVERS[0]?.url ?? "");
-  const [dnsServers, setDnsServers] = createSignal("1.1.1.1,8.8.8.8");
-  const [lanSubnet, setLanSubnet] = createSignal("192.168.1.0/24");
-  const [tunnelServer, setTunnelServer] = createSignal("");
-  const [tunnelUser, setTunnelUser] = createSignal("");
-  const [tunnelPassword, setTunnelPassword] = createSignal("");
-  const [restBaseUrl, setRestBaseUrl] = createSignal("");
-  const [romon, setRomon] = createSignal(true);
-  const [wanBandwidth, setWanBandwidth] = createSignal("50");
+  // mode dipatok sekali saat mount — tidak berubah dalam lifetime komponen
+  const editing = Boolean(slug());
+  const [tenantName, setTenantName] = createSignal("");
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [result, setResult] = createSignal<{ scriptUrl: string | null } | null>(null);
   const [qr, setQr] = createSignal("");
   const [loaded, setLoaded] = createSignal(!slug());
+
+  const WizardSchema = v.object({
+    name: reqWhen(editing, "isi nama warung"),
+    apiPassword: reqWhen(editing, "isi password REST router"),
+    dnsMode: v.picklist(["isp", "doh"]),
+    dohServer: v.pipe(v.string(), v.nonEmpty("pilih server DoH")),
+    dnsServers: v.pipe(v.string(), v.nonEmpty("isi DNS upstream")),
+    lanSubnet: SubnetField,
+    wanBandwidthMbps: v.pipe(
+      v.string(),
+      v.nonEmpty("isi kecepatan internet warung"),
+      v.regex(/^\d+$/u, "angka saja")
+    ),
+    tunnelServer: v.pipe(v.string(), v.nonEmpty("isi server hostname VPN")),
+    tunnelUser: v.pipe(v.string(), v.nonEmpty("isi username VPN")),
+    tunnelPassword: v.pipe(v.string(), v.nonEmpty("isi password VPN")),
+    restBaseUrl: reqWhen(editing, "isi remote address"),
+    romon: v.boolean(),
+  });
+
+  const form = createForm({
+    schema: WizardSchema,
+    initialInput: {
+      name: "",
+      apiPassword: "",
+      dnsMode: "isp",
+      dohServer: DOH_SERVERS[0]?.url ?? "",
+      dnsServers: "1.1.1.1,8.8.8.8",
+      lanSubnet: "",
+      wanBandwidthMbps: "50",
+      tunnelServer: "",
+      tunnelUser: "",
+      tunnelPassword: "",
+      restBaseUrl: "",
+      romon: true,
+    },
+  });
 
   // edit mode: prefill from the stored snapshot
   onSettled(() => {
@@ -44,63 +90,59 @@ export default function Wizard() {
         setLoaded(true);
         return;
       }
-      setName(detail.tenant.name);
+      setTenantName(detail.tenant.name);
       const knobs = (detail.config ?? {}) as Record<string, unknown>;
-      if (typeof knobs.dnsMode === "string") {
-        setDnsMode(knobs.dnsMode as "doh" | "isp");
-      }
-      if (typeof knobs.dohServer === "string") {
-        setDohServer(knobs.dohServer);
-      }
-      if (typeof knobs.dnsServers === "string") {
-        setDnsServers(knobs.dnsServers);
-      }
-      if (typeof knobs.lanSubnet === "string") {
-        setLanSubnet(knobs.lanSubnet);
-      }
-      if (typeof knobs.romon === "boolean") {
-        setRomon(knobs.romon);
-      }
-      if (typeof knobs.wanBandwidthMbps === "string") {
-        setWanBandwidth(knobs.wanBandwidthMbps);
-      }
+      const str = (key: string, fallback: string): string =>
+        typeof knobs[key] === "string" ? (knobs[key] as string) : fallback;
+      setInput(form, {
+        input: {
+          name: detail.tenant.name,
+          apiPassword: "",
+          dnsMode: knobs.dnsMode === "doh" ? "doh" : "isp",
+          dohServer: str("dohServer", DOH_SERVERS[0]?.url ?? ""),
+          dnsServers: str("dnsServers", "1.1.1.1,8.8.8.8"),
+          lanSubnet: str("lanSubnet", ""),
+          wanBandwidthMbps: str("wanBandwidthMbps", "50"),
+          tunnelServer: str("tunnelServer", ""),
+          tunnelUser: str("tunnelUser", ""),
+          tunnelPassword: str("tunnelPassword", ""),
+          restBaseUrl: "",
+          romon: knobs.romon !== false,
+        },
+      });
       setLoaded(true);
     });
   });
 
-  const knobsFromForm = (): Knobs => {
-    const knobs: Knobs = {
-      dnsMode: dnsMode(),
-      dnsServers: dnsServers(),
-      dohServer: dohServer(),
-      romon: romon(),
-      tunnelPassword: tunnelPassword(),
-      tunnelServer: tunnelServer(),
-      tunnelUser: tunnelUser().trim(),
-      wanBandwidthMbps: wanBandwidth().trim(),
-    };
-    if (lanSubnet().trim()) {
-      knobs.lanSubnet = lanSubnet().trim();
-    }
-    return knobs;
-  };
-
-  const submit = async (event: Event) => {
-    event.preventDefault();
+  const submit = async (output: v.InferOutput<typeof WizardSchema>) => {
     setError("");
     setBusy(true);
     const current = slug();
+    const knobs: Knobs = {
+      dnsMode: output.dnsMode,
+      dnsServers: output.dnsServers,
+      dohServer: output.dohServer,
+      romon: output.romon,
+      tunnelPassword: output.tunnelPassword,
+      tunnelServer: output.tunnelServer,
+      tunnelUser: output.tunnelUser.trim(),
+      wanBandwidthMbps: output.wanBandwidthMbps,
+    };
+    if (output.lanSubnet.trim()) {
+      knobs.lanSubnet = output.lanSubnet.trim();
+    }
+    const restBaseUrl = (() => {
+      const ra = output.restBaseUrl.trim();
+      if (!ra) return "";
+      return /^https?:\/\//.test(ra) ? ra : `https://${ra}`;
+    })();
     const outcome = current
-      ? await api.updateTenant(current, knobsFromForm())
+      ? await api.updateTenant(current, knobs)
       : await api.createTenant({
-          apiPassword: apiPassword(),
-          knobs: knobsFromForm(),
-          name: name(),
-          restBaseUrl: (() => {
-            const ra = restBaseUrl().trim();
-            if (!ra) return "";
-            return /^https?:\/\//.test(ra) ? ra : `https://${ra}`;
-          })(),
+          apiPassword: output.apiPassword,
+          knobs,
+          name: output.name,
+          restBaseUrl,
         });
     setBusy(false);
     if (outcome.error || !outcome.tenant) {
@@ -118,97 +160,153 @@ export default function Wizard() {
     await navigator.clipboard.writeText(result()?.scriptUrl ?? "");
   };
 
+  const FieldError = (props: { errors: [string, ...string[]] | null }) => (
+    <Show when={props.errors}>
+      {(errors) => <p class="error">{errors()[0]}</p>}
+    </Show>
+  );
+
   return (
     <div>
       <h2>
         {slug()
-          ? `Atur onboarding — ${name() || slug()}`
+          ? `Atur onboarding — ${tenantName() || slug()}`
           : "Warung baru"}
       </h2>
       <Show fallback={<p class="hint">Memuat…</p>} when={loaded()}>
-        <form onSubmit={submit}>
+        <Form of={form} onSubmit={submit}>
           <div class="card">
             <Show when={!slug()}>
-              <label for="w-name">Nama warung</label>
-              <input
-                id="w-name"
-                required
-                minlength={2}
-                placeholder="Warung Kopi Senja"
-                value={name()}
-                onInput={(e) => setName(e.currentTarget.value)}
-              />
-              <label for="w-apipass">Password REST router (user hotspot-api)</label>
-              <input
-                id="w-apipass"
-                type="password"
-                placeholder="untuk section [10] script"
-                value={apiPassword()}
-                onInput={(e) => setApiPassword(e.currentTarget.value)}
-              />
-              <p class="hint">
-                Dipakai script untuk membuat user REST di router. Bisa diubah nanti.
-              </p>
+              <Field of={form} path={["name"]}>
+                {(field) => (
+                  <>
+                    <label for="w-name">Nama warung</label>
+                    <input
+                      {...field.props}
+                      id="w-name"
+                      placeholder="Warung Kopi Senja"
+                      value={field.input}
+                    />
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
+              <Field of={form} path={["apiPassword"]}>
+                {(field) => (
+                  <>
+                    <label for="w-apipass">
+                      Password REST router (user hotspot-api)
+                    </label>
+                    <input
+                      {...field.props}
+                      id="w-apipass"
+                      placeholder="untuk section [10] script"
+                      type="password"
+                      value={field.input}
+                    />
+                    <p class="hint">
+                      Dipakai script untuk membuat user REST di router. Bisa
+                      diubah nanti.
+                    </p>
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
             </Show>
 
-            <label for="w-dnsmode">Mode DNS</label>
-            <select
-              id="w-dnsmode"
-              value={dnsMode()}
-              onChange={(e) => setDnsMode(e.currentTarget.value as "doh" | "isp")}
-            >
-              <option value="isp">Normal (DNS langsung)</option>
-              <option value="doh">DoH (terenkripsi, verify sertifikat)</option>
-            </select>
+            <Field of={form} path={["dnsMode"]}>
+              {(dnsField) => (
+                <>
+                  <label for="w-dnsmode">Mode DNS</label>
+                  <select {...dnsField.props} id="w-dnsmode">
+                    <option selected={dnsField.input === "isp"} value="isp">
+                      Normal (DNS langsung)
+                    </option>
+                    <option selected={dnsField.input === "doh"} value="doh">
+                      DoH (terenkripsi, verify sertifikat)
+                    </option>
+                  </select>
 
-            <Show when={dnsMode() === "doh"}>
-              <label for="w-doh">Server DoH</label>
-              <select
-                id="w-doh"
-                value={dohServer()}
-                onChange={(e) => setDohServer(e.currentTarget.value)}
-              >
-                <For each={DOH_SERVERS}>
-                  {(server) => <option value={server.url}>{server.label}</option>}
-                </For>
-              </select>
-            </Show>
+                  <Show when={dnsField.input === "doh"}>
+                    <Field of={form} path={["dohServer"]}>
+                      {(field) => (
+                        <>
+                          <label for="w-doh">Server DoH</label>
+                          <select {...field.props} id="w-doh">
+                            <For each={DOH_SERVERS}>
+                              {(server) => (
+                                <option
+                                  selected={field.input === server.url}
+                                  value={server.url}
+                                >
+                                  {server.label}
+                                </option>
+                              )}
+                            </For>
+                          </select>
+                        </>
+                      )}
+                    </Field>
+                  </Show>
+                </>
+              )}
+            </Field>
 
-            <label for="w-dnsservers">DNS upstream (pisah koma)</label>
-            <input
-              id="w-dnsservers"
-              value={dnsServers()}
-              onInput={(e) => setDnsServers(e.currentTarget.value)}
-            />
+            <Field of={form} path={["dnsServers"]}>
+              {(field) => (
+                <>
+                  <label for="w-dnsservers">DNS upstream (pisah koma)</label>
+                  <input
+                    {...field.props}
+                    id="w-dnsservers"
+                    value={field.input}
+                  />
+                  <FieldError errors={field.errors} />
+                </>
+              )}
+            </Field>
 
-            <label for="w-lan">Subnet LAN hotspot</label>
-            <input
-              id="w-lan"
-              placeholder="Auto"
-              value={lanSubnet()}
-              onInput={(e) => setLanSubnet(e.currentTarget.value)}
-            />
-            <p class="hint">
-              Kosongkan untuk otomatis (default 192.168.1.0/24). Isi kalau
-              subnet itu sudah dipakai jaringan lain.
-            </p>
+            <Field of={form} path={["lanSubnet"]}>
+              {(field) => (
+                <>
+                  <label for="w-lan">Subnet LAN hotspot</label>
+                  <input
+                    {...field.props}
+                    id="w-lan"
+                    placeholder="Auto"
+                    value={field.input}
+                  />
+                  <p class="hint">
+                    Kosongkan untuk otomatis (default 192.168.1.0/24). Isi
+                    kalau subnet itu sudah dipakai jaringan lain.
+                  </p>
+                  <FieldError errors={field.errors} />
+                </>
+              )}
+            </Field>
 
-            <label for="w-wan">Kecepatan internet warung (Mbps)</label>
-            <input
-              id="w-wan"
-              required
-              inputmode="numeric"
-              pattern="[0-9]+"
-              placeholder="50"
-              value={wanBandwidth()}
-              onInput={(e) => setWanBandwidth(e.currentTarget.value)}
-            />
-            <p class="hint">
-              Dipakai untuk menyusun preset burst yang pas dengan kualitas
-              internet warung. Untuk sekarang, voucher customer memakai skema
-              burst bawaan: normal 6/20 Mbps, burst hingga 40/90 Mbps pada
-              32 detik pertama, terjamin rata-rata 2/4 Mbps.
-            </p>
+            <Field of={form} path={["wanBandwidthMbps"]}>
+              {(field) => (
+                <>
+                  <label for="w-wan">Kecepatan internet warung (Mbps)</label>
+                  <input
+                    {...field.props}
+                    id="w-wan"
+                    inputmode="numeric"
+                    placeholder="50"
+                    value={field.input}
+                  />
+                  <p class="hint">
+                    Dipakai untuk menyusun preset burst yang pas dengan
+                    kualitas internet warung. Untuk sekarang, voucher customer
+                    memakai skema burst bawaan: normal 6/20 Mbps, burst hingga
+                    40/90 Mbps pada 32 detik pertama, terjamin rata-rata 2/4
+                    Mbps.
+                  </p>
+                  <FieldError errors={field.errors} />
+                </>
+              )}
+            </Field>
 
             <div class="card" style={{ margin: "16px 0" }}>
               <h3>VPN SSTP — jalur REST API dari cloud</h3>
@@ -217,53 +315,81 @@ export default function Wizard() {
                 di router saat customer klaim. Kredensialnya dari provider
                 SSTP yang dipakai warung (Tunnel.id atau lainnya).
               </p>
-              <label for="w-tunnel-server">Server Hostname</label>
-              <input
-                id="w-tunnel-server"
-                required
-                placeholder="mis. sin18.tunnel.id"
-                value={tunnelServer()}
-                onInput={(e) => setTunnelServer(e.currentTarget.value)}
-              />
-              <label for="w-tunnel-user">Username SSTP</label>
-              <input
-                id="w-tunnel-user"
-                required
-                placeholder="username dari provider SSTP"
-                value={tunnelUser()}
-                onInput={(e) => setTunnelUser(e.currentTarget.value)}
-              />
-              <label for="w-tunnel-pass">Password SSTP</label>
-              <input
-                id="w-tunnel-pass"
-                required
-                type="password"
-                value={tunnelPassword()}
-                onInput={(e) => setTunnelPassword(e.currentTarget.value)}
-              />
-              <label for="w-resturl">Remote Address</label>
-              <input
-                id="w-resturl"
-                required
-                placeholder="mis. sin18.tunnel.id:8443"
-                value={restBaseUrl()}
-                onInput={(e) => setRestBaseUrl(e.currentTarget.value)}
-              />
+              <Field of={form} path={["tunnelServer"]}>
+                {(field) => (
+                  <>
+                    <label for="w-tunnel-server">Server Hostname</label>
+                    <input
+                      {...field.props}
+                      id="w-tunnel-server"
+                      placeholder="mis. sin18.tunnel.id"
+                      value={field.input}
+                    />
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
+              <Field of={form} path={["tunnelUser"]}>
+                {(field) => (
+                  <>
+                    <label for="w-tunnel-user">Username SSTP</label>
+                    <input
+                      {...field.props}
+                      id="w-tunnel-user"
+                      placeholder="username dari provider SSTP"
+                      value={field.input}
+                    />
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
+              <Field of={form} path={["tunnelPassword"]}>
+                {(field) => (
+                  <>
+                    <label for="w-tunnel-pass">Password SSTP</label>
+                    <input
+                      {...field.props}
+                      id="w-tunnel-pass"
+                      type="password"
+                      value={field.input}
+                    />
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
+              <Field of={form} path={["restBaseUrl"]}>
+                {(field) => (
+                  <>
+                    <label for="w-resturl">Remote Address</label>
+                    <input
+                      {...field.props}
+                      id="w-resturl"
+                      placeholder="mis. sin18.tunnel.id:8443"
+                      value={field.input}
+                    />
+                    <FieldError errors={field.errors} />
+                  </>
+                )}
+              </Field>
             </div>
 
-            <label
-              for="w-romon"
-              style={{ display: "flex", gap: "8px", "align-items": "center" }}
-            >
-              <input
-                checked={romon()}
-                id="w-romon"
-                style={{ width: "auto" }}
-                type="checkbox"
-                onChange={(e) => setRomon(e.currentTarget.checked)}
-              />
-              Aktifkan RoMON (manajemen jarak jauh via hAP)
-            </label>
+            <Field of={form} path={["romon"]}>
+              {(field) => (
+                <label
+                  for="w-romon"
+                  style={{ display: "flex", gap: "8px", "align-items": "center" }}
+                >
+                  <input
+                    {...field.props}
+                    checked={!!field.input}
+                    id="w-romon"
+                    style={{ width: "auto" }}
+                    type="checkbox"
+                  />
+                  Aktifkan RoMON (manajemen jarak jauh via hAP)
+                </label>
+              )}
+            </Field>
           </div>
 
           <Show when={error()}>
@@ -277,7 +403,7 @@ export default function Wizard() {
               Batal
             </button>
           </div>
-        </form>
+        </Form>
 
         <Show when={result()}>
           <div class="result">
