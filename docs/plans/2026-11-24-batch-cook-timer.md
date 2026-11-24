@@ -239,8 +239,7 @@ const TimerSchema = v.object({
     v.string(),
     v.nonEmpty("Isi target dulu — mis. 9, 50s, atau 1h30m"),
     v.transform(parseTargetMs),
-    v.notNull("Format ngaco — contoh yang bener: 9, 50s, 1h30m"),
-    v.check((ms) => ms !== null && ms > 0, "Format ngaco — contoh yang bener: 9, 50s, 1h30m"),
+    v.check((ms) => ms !== null && ms > 0, `"${value}" gak dikenali. Contoh yang valid: 9, 50s, 1h30m`),
   ),
 });
 ```
