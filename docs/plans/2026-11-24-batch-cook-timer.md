@@ -183,7 +183,9 @@ green) and boot the dev app once to confirm `run_migrations` applies it.
   active session.
 - `liftBatch(id)` marks `status = "lifted"`, `liftedAt = now` — the row STAYS
   so the cook can see how many batches they cooked when ending the session.
-- `endSession()` (the "Sesi selesai" button) shows a compact summary dialog
+- `endSession()` — the "Sesi selesai" button is **always visible and
+  clickable during a running session** (even with zero lifted batches — the
+  cook may abandon a mistake batch). It shows a compact summary dialog
   ("Selesai memasak {dish} — {n} batch total?") then **deletes every row of
   the session** and the page returns to the setup form.
 - `sweepStale()` runs on page mount: an active session whose batches all
