@@ -418,7 +418,8 @@ export async function getTodayOrderStats(): Promise<TodayOrderStats> {
 
   const conditions: ReturnType<typeof eq>[] = [
     isNull(TABLE.orders.deletedAt),
-    eq(TABLE.orders.status, "completed"),
+    // Paid at commit — preparing orders are revenue too.
+    inArray(TABLE.orders.status, ["preparing", "completed"]),
     gte(TABLE.orders.createdAt, startIso),
   ];
   if (outletId) {

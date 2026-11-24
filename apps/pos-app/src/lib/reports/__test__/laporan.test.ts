@@ -185,6 +185,18 @@ describe("getSalesSummary", () => {
     expect(s.byMethod.qris).toBe(30_000);
   });
 
+  test("preparing orders count as revenue (paid at commit)", async () => {
+    orderRows = [
+      completed(),
+      completed({ id: "o-2", status: "preparing", orderNumber: "20261030-002" }),
+    ];
+    itemRows = [item(), item({ id: "i-2", orderId: "o-2" })];
+
+    const s = await getSalesSummary(TODAY);
+    expect(s.netMinorUnits).toBe(100_000);
+    expect(s.transactions).toBe(2);
+  });
+
   test("excludes cancelled and soft-deleted orders from all totals", async () => {
     orderRows = [
       completed(),

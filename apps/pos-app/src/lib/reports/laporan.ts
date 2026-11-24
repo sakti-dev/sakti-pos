@@ -70,7 +70,8 @@ export interface TopItemTableRow {
 const orderWindowConditions = (range: PeriodRange) => {
   const conditions = [
     isNull(TABLE.orders.deletedAt),
-    eq(TABLE.orders.status, "completed"),
+    // Paid at commit — preparing orders are revenue too.
+    inArray(TABLE.orders.status, ["preparing", "completed"]),
     gte(TABLE.orders.createdAt, range.from),
     lt(TABLE.orders.createdAt, range.to),
   ];
@@ -108,7 +109,9 @@ const completedOrderRows = async (
     .from(TABLE.orders)
     .where(and(...orderWindowConditions(range)));
   const kept = rows.filter(
-    (r) => r.status === "completed" && r.deletedAt == null
+    (r) =>
+      (r.status === "preparing" || r.status === "completed") &&
+      r.deletedAt == null
   );
   log.info("orders_fetched", { fetched: rows.length, kept: kept.length });
   return kept;
