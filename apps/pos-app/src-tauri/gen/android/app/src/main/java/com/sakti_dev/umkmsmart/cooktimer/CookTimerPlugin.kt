@@ -2,6 +2,7 @@ package com.sakti_dev.umkmsmart.cooktimer
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
@@ -139,6 +141,7 @@ class CookTimerPlugin(private val activity: android.app.Activity) : Plugin(activ
         for (key in keys) {
             array.put(key.removePrefix(PREF_LIFT_PREFIX))
         }
+        Log.i(TAG, "[COOK_TIMER:DRAIN] count=${keys.size} batchIds=$array")
         if (keys.isNotEmpty()) {
             prefs.edit().apply {
                 for (key in keys) remove(key)
@@ -225,10 +228,17 @@ class CookTimerPlugin(private val activity: android.app.Activity) : Plugin(activ
         }
 
         fun triggerLifted(batchId: String) {
-            val plugin = instance ?: return
+            val plugin = instance
+            Log.i(TAG, "[COOK_TIMER:TRIGGER_LIFTED] batchId=$batchId instanceAlive=${plugin != null}")
+            if (plugin == null) {
+                // App process alive but webview gone (or vice versa): the
+                // marker stays queued and JS drains it on next open.
+                return
+            }
             val data = JSObject()
             data.put("batchId", batchId)
             runCatching { plugin.trigger("lifted", data) }
+                .onFailure { Log.e(TAG, "[COOK_TIMER:TRIGGER_FAILED] batchId=$batchId", it) }
         }
     }
 }
@@ -237,7 +247,11 @@ class CookTimerPlugin(private val activity: android.app.Activity) : Plugin(activ
 class AlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val batchId = intent.getStringExtra(EXTRA_BATCH_ID) ?: return
+        val batchId = intent.getStringExtra(EXTRA_BATCH_ID) ?: run {
+            Log.w(TAG, "[COOK_TIMER:RECEIVER_NO_BATCH_ID] action=${intent.action}")
+            return
+        }
+        Log.i(TAG, "[COOK_TIMER:RECEIVER_ACTION] action=${intent.action} batchId=$batchId")
         when (intent.action) {
             ACTION_LIFT -> {
                 CookTimerPlugin.persistLift(context, batchId)

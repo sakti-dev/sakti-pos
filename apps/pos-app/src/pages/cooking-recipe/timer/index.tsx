@@ -82,36 +82,37 @@ function BatchCard(props: {
   };
   const chipClass = () => {
     if (fired()) {
-      return "bg-red-100 text-red-700 font-semibold";
+      return "bg-red-100 text-red-900 font-semibold dark:bg-red-950 dark:text-red-200";
     }
     if (isLifted()) {
       return "bg-muted text-muted-foreground";
     }
     const progress = remaining() / props.batch.targetMillis;
     if (progress <= 0.15) {
-      return "bg-orange-100 text-orange-700";
+      return "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200";
     }
     if (progress <= 0.5) {
-      return "bg-amber-100 text-amber-700";
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200";
     }
-    return "bg-emerald-100 text-emerald-700";
+    return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200";
   };
 
   return (
     <div
-      class="flex items-center gap-3.5 rounded-2xl border border-border p-3.5"
+      class="flex items-center gap-3.5 rounded-2xl border border-border bg-card p-3.5"
       classList={{
-        "border-red-200 bg-red-50": fired(),
-        "opacity-70": isLifted(),
+        "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/60":
+          fired(),
+        "bg-muted/40": isLifted(),
       }}
       data-testid={`timer-batch-${props.batch.id}`}
     >
       <div
         class="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full font-bold text-sm tabular-nums"
         classList={{
-          "text-red-700": fired(),
-          "text-amber-700": !(fired() || isLifted()),
-          "text-muted-foreground": isLifted(),
+          "text-red-700 dark:text-red-300": fired(),
+          "text-emerald-600 dark:text-emerald-400": isLifted(),
+          "text-amber-700 dark:text-amber-300": !(fired() || isLifted()),
         }}
         data-testid={`timer-countdown-${props.batch.id}`}
       >
@@ -206,6 +207,7 @@ export default function CookTimerPage() {
         const result = await invoke<{ batchIds: string[] }>(
           "plugin:cook-timer|drainLifts"
         );
+        log.info("lifts_drained", { batchIds: result.batchIds });
         for (const batchId of result.batchIds) {
           await liftBatch(batchId);
           log.info("lift_from_notification", { batchId });
@@ -220,22 +222,34 @@ export default function CookTimerPage() {
           session.batches
         );
         syncCountdownNotif();
-        log.info("session_restored", { dishName: session.dishName });
+        log.info("session_restored", {
+          dishName: session.dishName,
+          batchCount: session.batches.length,
+        });
+      } else {
+        log.info("no_session_in_db");
       }
       const unlisten = await addPluginListener<{ batchId: string }>(
         "cook-timer",
         "lifted",
         (event) => {
+          log.info("lifted_event_received", { batchId: event.batchId });
           liftBatch(event.batchId).then(() => {
             timer.actions.markLifted(event.batchId, Date.now());
             syncCountdownNotif();
+            log.info("lifted_event_applied", { batchId: event.batchId });
           });
         }
       );
+      log.info("lift_listener_registered");
       onCleanup(() => {
         unlisten.unregister().catch(() => {});
       });
-    })();
+    })().catch((error: unknown) => {
+      // registerListener denial lands here — without this log the listener
+      // dies silently and notification lifts never reach the UI.
+      log.error("lift_listener_failed", error);
+    });
     const interval = setInterval(() => setNow(Date.now()), 1000);
     onCleanup(() => clearInterval(interval));
   });
@@ -284,6 +298,15 @@ export default function CookTimerPage() {
     }
     (async () => {
       const total = timer.state.batches.length;
+      // Cancel every still-active batch alarm BEFORE wiping rows — otherwise
+      // the exact alarm fires later for a session that no longer exists.
+      for (const batch of timer.state.batches) {
+        if (batch.status === "active") {
+          invoke("plugin:cook-timer|cancel", { batchId: batch.id }).catch(
+            () => {}
+          );
+        }
+      }
       await endSession();
       invoke("plugin:cook-timer|clearCountdown").catch(() => {});
       setConfirmingEnd(false);

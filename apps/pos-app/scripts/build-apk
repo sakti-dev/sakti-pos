@@ -14,6 +14,52 @@ KEY_ALIAS="debug"
 KEY_PASS="android"
 APK_NAME="sakti-pos"
 
+# Target selection (default: aarch64 — enough for rapid single-phone builds):
+#   ./scripts/build-apk                     -> aarch64 (default)
+#   ./scripts/build-apk --target armv7      -> armv7
+#   ./scripts/build-apk --target universal  -> universal (all ABIs)
+#   ./scripts/build-apk --install           -> + adb install with md5 verification
+TARGET="aarch64"
+INSTALL=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target)
+      TARGET="$2"
+      shift 2
+      ;;
+    --install)
+      INSTALL=1
+      shift
+      ;;
+    *)
+      echo "Unknown arg: $1 (use [--target aarch64|armv7|universal] [--install])"
+      exit 1
+      ;;
+  esac
+done
+
+case "$TARGET" in
+  aarch64)
+    BUILD_ARGS=(--target aarch64 --split-per-abi)
+    OUT_DIR="arm64"
+    APK_SUFFIX=""
+    ;;
+  armv7)
+    BUILD_ARGS=(--target armv7 --split-per-abi)
+    OUT_DIR="arm"
+    APK_SUFFIX="-armv7"
+    ;;
+  universal)
+    BUILD_ARGS=()
+    OUT_DIR="universal"
+    APK_SUFFIX="-universal"
+    ;;
+  *)
+    echo "Unknown target: $TARGET (use aarch64 | armv7 | universal)"
+    exit 1
+    ;;
+esac
+
 # Optional: build against a specific API (e.g. first deploy):
 #   API_URL=https://nata-pos.hieka.id ./scripts/build-apk
 # Leaves dev defaults (http://192.168.1.2:3001) unset otherwise.
@@ -24,10 +70,10 @@ if [ -n "${API_URL:-}" ]; then
   echo "==> Building against API: $API_URL"
 fi
 
-echo "==> Building release APK..."
-bunx tauri android build --apk --target aarch64 --split-per-abi
+echo "==> Building release APK ($TARGET)..."
+bunx tauri android build --apk "${BUILD_ARGS[@]}"
 
-UNSIGNED=$(find src-tauri/gen/android/app/build/outputs/apk/arm64 -type f \( -name "*-unsigned.apk" -o -name "sakti-pos.apk" \) | head -1)
+UNSIGNED=$(find "src-tauri/gen/android/app/build/outputs/apk/$OUT_DIR" -type f \( -name "*-unsigned.apk" -o -name "sakti-pos.apk" \) | head -1)
 
 if [ -z "$UNSIGNED" ]; then
   echo "ERROR: No APK found"
@@ -54,10 +100,32 @@ echo "==> Signing..."
   --ks "$KEYSTORE" \
   --ks-pass "pass:$KEY_PASS" \
   --key-pass "pass:$KEY_PASS" \
-  --out "${APK_NAME}.apk" \
-  "/tmp/${APK_NAME}-aligned.apk"
+  --out "${APK_NAME}${APK_SUFFIX}.apk" \
+  "/tmp/${APK_NAME}${APK_SUFFIX}-aligned.apk"
 
-rm -f "/tmp/${APK_NAME}-aligned.apk"
+rm -f "/tmp/${APK_NAME}${APK_SUFFIX}-aligned.apk"
 
-SIZE=$(ls -lh "${APK_NAME}.apk" | awk '{print $5}')
-echo "==> Done! ${APK_NAME}.apk ($SIZE)"
+SIZE=$(ls -lh "${APK_NAME}${APK_SUFFIX}.apk" | awk '{print $5}')
+echo "==> Done! ${APK_NAME}${APK_SUFFIX}.apk ($SIZE)"
+
+if [ "$INSTALL" = "1" ]; then
+  echo "==> Installing to device..."
+  adb install -r "${APK_NAME}${APK_SUFFIX}.apk"
+
+  # VERIFY the device actually runs this exact binary — an install can
+  # silently target the wrong build (or a stale process can survive), so
+  # success is only real when the pulled device APK matches byte-for-byte.
+  LOCAL_MD5=$(md5sum "${APK_NAME}${APK_SUFFIX}.apk" | cut -d' ' -f1)
+  APK_PATH=$(adb shell pm path com.sakti_dev.umkmsmart | head -1 | sed 's/package://; s/\r//')
+  adb pull "$APK_PATH" /tmp/device-verify.apk >/dev/null
+  DEVICE_MD5=$(md5sum /tmp/device-verify.apk | cut -d' ' -f1)
+  rm -f /tmp/device-verify.apk
+  if [ "$LOCAL_MD5" != "$DEVICE_MD5" ]; then
+    echo "VERIFY FAILED: device md5=$DEVICE_MD5 != local md5=$LOCAL_MD5"
+    exit 1
+  fi
+  echo "==> Verified: device md5=$DEVICE_MD5"
+
+  adb shell am force-stop com.sakti_dev.umkmsmart
+  adb shell am start -n com.sakti_dev.umkmsmart/.MainActivity
+fi

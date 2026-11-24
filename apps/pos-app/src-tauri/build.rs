@@ -24,6 +24,12 @@ fn main() {
                         "showCountdown",
                         "clearCountdown",
                         "drainLifts",
+                        // addPluginListener routes through these base-plugin
+                        // commands; missing them = listener denied = the
+                        // Kotlin trigger("lifted") has no JS channel to
+                        // deliver to (same bug class as qris-bridge).
+                        "registerListener",
+                        "removeListener",
                     ])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),
