@@ -311,7 +311,9 @@ export const orders = sqliteTable(
     serviceChargePercentage: integer("service_charge_percentage")
       .notNull()
       .default(0),
-    status: text("status", { enum: ["completed", "cancelled"] }).notNull(),
+    status: text("status", {
+      enum: ["preparing", "completed", "cancelled"],
+    }).notNull(),
     /** Soft-ref to `wallets.id` — wallet the sale deposited into (resolved at checkout). */
     walletId: text("wallet_id"),
     /** Soft-ref to `staff.id` — staff who cancelled the order. */

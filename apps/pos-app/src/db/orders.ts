@@ -76,7 +76,8 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
         paymentMethod: order.payment.method,
         amountPaidMinorUnits: order.paid * 100,
         changeAmountMinorUnits: order.change * 100,
-        status: "completed",
+        // Pay-first lifecycle: paid at commit, fulfilled later ("Selesaikan").
+        status: "preparing",
         ...(wallet ? { walletId: wallet.id } : {}),
         createdAt: order.createdAt
           ? new Date(order.createdAt).toISOString()

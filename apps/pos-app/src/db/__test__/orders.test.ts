@@ -86,7 +86,7 @@ const orderRow = {
   outletId: "outlet-1",
   paymentMethod: "qris_static",
   registerId: "register-1",
-  status: "completed",
+  status: "preparing",
   totalMinorUnits: 5_000_000,
 };
 
@@ -120,6 +120,10 @@ describe("orders persistence", () => {
     );
 
     expect(row.paymentMethod).toBe("qris_static");
+    // Pay-first lifecycle: a committed order is paid but NOT yet made.
+    const insertValues = mockInsert.mock.results[0].value.values.mock
+      .calls[0][0] as Record<string, unknown>;
+    expect(insertValues).toMatchObject({ status: "preparing" });
     expect(mockInsert).toHaveBeenCalledTimes(2);
     expect(mockInsert).toHaveBeenNthCalledWith(1, orders);
     expect(mockInsert).toHaveBeenNthCalledWith(2, orderItems);
