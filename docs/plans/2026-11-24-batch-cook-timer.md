@@ -181,7 +181,18 @@ green) and boot the dev app once to confirm `run_migrations` applies it.
   `enteredAt = now`, status active) and returns it.
 - `addBatch()` inserts the next label by counting existing batches of the
   active session.
-- `liftBatch(id)` sets `status = "lifted"`, `liftedAt = now`.
+- `liftBatch(id)` marks `status = "lifted"`, `liftedAt = now` — the row STAYS
+  so the cook can see how many batches they cooked when ending the session.
+- `endSession()` (the "Sesi selesai" button) shows a compact summary dialog
+  ("Selesai memasak {dish} — {n} batch total?") then **deletes every row of
+  the session** and the page returns to the setup form.
+- `sweepStale()` runs on page mount: an active session whose batches all
+  missed target by more than 24h is deleted entirely (abandoned sessions
+  never linger).
+- `drainLiftMarkers()` drains Kotlin's SharedPreferences markers
+  (`cook_timer.lifted.<batchId>`, written by the notification action while
+  the app was dead): apply the lift if the row exists, then remove the
+  marker. Plugin command `cook_timer_drain_lifts()` returns and clears them.
 - `activeSession()` returns the session with active batches ordered by
   `enteredAt`; `remainingMs(batch) = enteredAt + targetMinutes*60000 - Date.now()`.
 - `endSessionIfEmpty()` clears state when no active batches remain.

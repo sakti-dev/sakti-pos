@@ -28,6 +28,7 @@ tercapai — bahkan saat app ditutup atau layar mati.
 | Alarm saat app mati? | **HARUS bunyi** — AlarmManager exact di sisi Android |
 | Saat timer habis? | Bunyi sekali + tandai "waktunya angkat" → tap untuk konfirmasi diangkat |
 | Multi-target? | **Tidak** — satu sesi satu target, simpel dulu |
+| Cleanup data | **Batch diangkat DIPERTAHANKAN** (dimmed ✓ di bawah daftar) supaya koki bisa lihat berapa batch yang dia masak. **Tombol "Sesi selesai"** → konfirmasi ringkasan (N batch) → hapus semua row sesi + reset UI ke form awal. Sweep startup: sesi aktif lewat target >24 jam dihapus sekaligus. Lift dari notifikasi (app mati) via marker SharedPreferences yang di-drain JS saat app dibuka |
 | Notifikasi countdown? | Ya — kronometer countdown live di notif bar (system-rendered, tanpa foreground service) |
 
 ## UX Flow
