@@ -159,20 +159,18 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [PHOTO:ASSET_READY_RECEIVED]` | product form — plugin `job_completed` event received |
 | `[JS] [PHOTO:JOB_COMPLETED_RECEIVED]` | image-upload — plugin `job_completed` event received for active job |
 | `[JS] [POS:CHECKOUT_AUTO_PRINT_FAILED]` | `pages/pos/use-pos.ts` |
+| `[JS] [POS:ORDER_FULFILLED]` | `pages/transactions/index.tsx` — Selesaikan transition preparing→completed (`order_id`) |
+| `[JS] [POS:ORDER_FULFILL_FAILED]` | `pages/transactions/index.tsx` |
 | `[JS] [POS:CHECKOUT_REPRINT_FAILED]` | `pages/pos/use-pos.ts` |
 | `[JS] [POS:GROUP_CREATED]` | `db/modifier-groups.ts` — varian group + options + links enqueued |
 | `[JS] [POS:GROUP_UPDATED]` | `db/modifier-groups.ts` — group edit with option/link diff |
 | `[JS] [POS:GROUP_DELETED]` | `db/modifier-groups.ts` — cascade soft-delete of group/options/links |
-| `[JS] [PRINTER:LIST_PAIRED_PRINTERS_FAILED]` | `lib/printer/client.ts` |
-| `[JS] [PRINTER:LOAD_PRINTERS_FAILED]` | printer settings |
-| `[JS] [PRINTER:LOAD_PRINTERS_TIMEOUT]` | printer settings |
-| `[JS] [PRINTER:PRINT_RECEIPT_FAILED]` | `lib/printer/client.ts` |
-| `[JS] [PRINTER:RECEIPT_HEADER_FAILED]` | printer settings |
-| `[JS] [PRINTER:REQUEST_BLUETOOTH_PERMISSION_FAILED]` | `lib/printer/client.ts` |
-| `[JS] [PRINTER:REQUEST_PERMISSION_FAILED]` | printer settings |
-| `[JS] [PRINTER:REQUEST_PERMISSION_RELOAD_FALLBACK]` | printer settings |
-| `[JS] [PRINTER:TEST_PRINT_FAILED]` | printer client and settings |
-| `[JS] [PRINTER:TEST_PRINT_SKIPPED_NO_PRINTER]` | printer settings |
+| `[JS] [PRINTER:LIST_LOADED]` | `pages/setting/components/section-devices.tsx` — paired BT printers fetched (`count`) |
+| `[JS] [PRINTER:LIST_FAILED]` | `pages/setting/components/section-devices.tsx` |
+| `[JS] [PRINTER:SELECTED]` | `pages/setting/components/section-devices.tsx` — printer test-printed and saved (`address`, `name`) |
+| `[JS] [PRINTER:TEST_PRINTED]` | `pages/setting/components/section-devices.tsx` |
+| `[JS] [PRINTER:TEST_FAILED]` | `pages/setting/components/section-devices.tsx` |
+| `[JS] [PRINTER:REMOVED]` | `pages/setting/components/section-devices.tsx` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_HYDRATED]` | `db/outlets.ts` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_HYDRATE_FAILED]` | `db/outlets.ts` |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVE_FAILED]` | `pages/setting/components/section-tax.tsx` |

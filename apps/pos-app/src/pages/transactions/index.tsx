@@ -15,7 +15,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { FadeIn } from "~/components/ui/fade-in";
-import { cancelOrder, listRecentOrderEntries } from "~/db/orders";
+import {
+  cancelOrder,
+  fulfillOrder,
+  listRecentOrderEntries,
+} from "~/db/orders";
 import { getStaff, verifySupervisorPin } from "~/db/staff";
 import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
 import { currentUser, currentUserRole } from "~/lib/auth/session";
@@ -33,6 +37,20 @@ const cancelLogger = createLogger({
   domain: "POS",
   module: "order-cancel",
 });
+
+const fulfillLogger = createLogger({
+  domain: "POS",
+  module: "order-fulfill",
+});
+
+const STATUS_FILTERS = [
+  { label: "Semua", value: "all" },
+  { label: "Belum dibuat", value: "preparing" },
+  { label: "Selesai", value: "completed" },
+  { label: "Dibatalkan", value: "cancelled" },
+] as const;
+
+type StatusFilter = (typeof STATUS_FILTERS)[number]["value"];
 
 export default function Transactions() {
   const isPortrait = useOrientation();
@@ -61,6 +79,36 @@ export default function Transactions() {
   const [approvalPin, setApprovalPin] = createSignal("");
   const [approvalError, setApprovalError] = createSignal("");
   const [cancelling, setCancelling] = createSignal(false);
+  const [statusFilter, setStatusFilter] =
+    createSignal<StatusFilter>("all");
+  const [fulfillingId, setFulfillingId] = createSignal("");
+
+  const fulfill = async (order: {
+    readonly id: string;
+    readonly orderNumber: string;
+  }): Promise<void> => {
+    if (!me || fulfillingId()) {
+      return;
+    }
+    setFulfillingId(order.id);
+    try {
+      await fulfillOrder({
+        fulfilledByStaffId: me.id,
+        orderId: order.id,
+      });
+      fulfillLogger.info("order_fulfilled", { order_id: order.id });
+      toast.success(`${order.orderNumber} selesai`);
+      await refetch();
+    } catch (error) {
+      fulfillLogger.warn("order_fulfill_failed", {
+        error: String(error),
+        order_id: order.id,
+      });
+      toast.error("Gagal menandai pesanan selesai");
+    } finally {
+      setFulfillingId("");
+    }
+  };
 
   const cancelPolicy = () => ROLE_PERMISSIONS.cancelOrder(role);
   const approverName = (id: string | null | undefined): string | null =>
@@ -69,6 +117,9 @@ export default function Transactions() {
   const filtered = () => {
     const q = search().toLowerCase();
     return (entries() ?? []).filter((e) => {
+      if (statusFilter() !== "all" && e.order.status !== statusFilter()) {
+        return false;
+      }
       if (!q) {
         return true;
       }
@@ -162,7 +213,7 @@ export default function Transactions() {
         </A>
       </FadeIn>
 
-      {/* Search row */}
+      {/* Search + status filter row */}
       <FadeIn
         class="flex shrink-0 flex-col gap-3 px-gutter pb-3 lg:px-6"
         delay={0.05}
@@ -175,6 +226,24 @@ export default function Transactions() {
           placeholder="Cari nomor atau item transaksi..."
           value={search()}
         />
+        <div class="flex gap-2" data-testid="status-filter">
+          <For each={STATUS_FILTERS}>
+            {(f) => (
+              <button
+                class={`rounded-full border px-3 py-1 font-medium text-caption-sm transition-colors ${
+                  statusFilter() === f.value
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+                data-testid={`status-filter-${f.value}`}
+                onClick={() => setStatusFilter(f.value)}
+                type="button"
+              >
+                {f.label}
+              </button>
+            )}
+          </For>
+        </div>
       </FadeIn>
 
       {/* Transaction list */}
@@ -251,14 +320,24 @@ export default function Transactions() {
                         {formatItems(entry.items.map((i) => i.productName))} ·{" "}
                         {dayjs(entry.order.createdAt).format("HH:mm")}
                       </span>
-                      <span
-                        class={`shrink-0 rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
-                          isCancelled
-                            ? "bg-danger/10 text-danger"
-                            : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
-                        }`}
-                      >
-                        {isCancelled ? "Dibatalkan" : meta.label}
+                      <span class="flex shrink-0 items-center gap-1.5">
+                        <Show when={entry.order.status === "preparing"}>
+                          <span
+                            class="rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-caption-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                            data-testid={`preparing-badge-${entry.order.id}`}
+                          >
+                            Belum dibuat
+                          </span>
+                        </Show>
+                        <span
+                          class={`rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
+                            isCancelled
+                              ? "bg-danger/10 text-danger"
+                              : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
+                          }`}
+                        >
+                          {isCancelled ? "Dibatalkan" : meta.label}
+                        </span>
                       </span>
                     </div>
                     <Show when={isCancelled}>
@@ -269,7 +348,25 @@ export default function Transactions() {
                       </div>
                     </Show>
                     <Show when={!isCancelled && me}>
-                      <div>
+                      <div class="flex items-center gap-2">
+                        <Show when={entry.order.status === "preparing"}>
+                          <Button
+                            data-testid={`fulfill-${entry.order.id}`}
+                            disabled={fulfillingId() === entry.order.id}
+                            onClick={() => {
+                              void fulfill({
+                                id: entry.order.id,
+                                orderNumber: entry.order.orderNumber,
+                              });
+                            }}
+                            size="sm"
+                            type="button"
+                          >
+                            {fulfillingId() === entry.order.id
+                              ? "Menyimpan…"
+                              : "Selesaikan"}
+                          </Button>
+                        </Show>
                         <Button
                           disabled={cancelling()}
                           look="ghost"
