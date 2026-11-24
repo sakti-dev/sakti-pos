@@ -57,18 +57,14 @@ export function SectionDevices() {
   const [testingAddress, setTestingAddress] = createSignal("");
   const [busy, setBusy] = createSignal(false);
 
-  /** Opens the dialog. With a role, the form is prefilled and the device
-      list loads immediately (Ganti flow); without, mode selection comes
-      first (Tambah flow). */
+  /** Opens the dialog — device list loads immediately; the radio just picks
+      which role a tapped device is assigned to. */
   const openDialog = (preset?: PrinterRole) => {
     if (preset) {
       setRole(preset);
-      void loadPrinters();
-    } else {
-      setPrinters([]);
-      setListError("");
     }
     setDialogOpen(true);
+    void loadPrinters();
   };
 
   const loadPrinters = async () => {
@@ -279,53 +275,57 @@ export function SectionDevices() {
           </AdaptiveDialogHeader>
 
           <div class="flex flex-col gap-4 px-4 pb-4">
-            {/* Step 1 — mode */}
-            <div class="flex flex-col gap-2" data-testid="mode-options">
-              <For each={ROLE_OPTIONS}>
-                {(option) => (
-                  <button
-                    class={`flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left transition-colors ${
-                      role() === option.role
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted"
-                    }`}
-                    data-testid={`mode-${option.role}`}
-                    onClick={() => {
-                      setRole(option.role);
-                      if (printers().length === 0 && !listError()) {
-                        void loadPrinters();
-                      }
-                    }}
-                    type="button"
-                  >
-                    <span>
-                      <span class="block font-medium text-body-sm text-foreground">
-                        {option.title}
-                      </span>
-                      <span class="block text-caption text-muted-foreground">
-                        {option.desc}
-                      </span>
-                    </span>
-                    <Show when={role() === option.role}>
-                      <span class="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-caption-sm text-primary">
-                        Dipilih
-                      </span>
-                    </Show>
-                  </button>
-                )}
-              </For>
-            </div>
-
-            {/* Step 2 — paired device list for the chosen mode */}
-            <div class="flex flex-col gap-2" data-testid="printer-options">
-              <Show
-                fallback={
-                  <p class="text-muted-foreground text-sm">
-                    Pilih mode di atas untuk melihat printer yang tersedia.
-                  </p>
-                }
-                when={role()}
+            <div class="flex flex-col gap-4 px-4 pb-4">
+              {/* Radio — which role a tapped device is assigned to */}
+              <div
+                aria-label="Mode perangkat"
+                class="flex flex-col gap-2"
+                data-testid="mode-options"
+                role="radiogroup"
               >
+                <For each={ROLE_OPTIONS}>
+                  {(option) => (
+                    <button
+                      aria-checked={role() === option.role}
+                      class={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
+                        role() === option.role
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:bg-muted"
+                      }`}
+                      data-testid={`mode-${option.role}`}
+                      onClick={() => setRole(option.role)}
+                      role="radio"
+                      type="button"
+                    >
+                      <span
+                        class={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${
+                          role() === option.role
+                            ? "border-primary"
+                            : "border-border"
+                        }`}
+                      >
+                        <Show when={role() === option.role}>
+                          <span class="size-2.5 rounded-full bg-primary" />
+                        </Show>
+                      </span>
+                      <span>
+                        <span class="block font-medium text-body-sm text-foreground">
+                          {option.title}
+                        </span>
+                        <span class="block text-caption text-muted-foreground">
+                          {option.desc}
+                        </span>
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </div>
+
+              {/* Connected devices — assign to the selected mode */}
+              <div class="flex flex-col gap-2">
+                <p class="font-semibold text-caption-sm text-muted-foreground uppercase">
+                  Perangkat Terhubung
+                </p>
                 <Show
                   fallback={
                     <p class="text-muted-foreground text-sm">Memuat…</p>
@@ -344,34 +344,39 @@ export function SectionDevices() {
                     }
                     when={printers().length > 0}
                   >
-                    <For each={printers()}>
-                      {(printer) => (
-                        <div class="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
-                          <div class="min-w-0">
-                            <div class="truncate font-medium text-sm">
-                              {printer.name}
+                    <div
+                      class="flex flex-col gap-2"
+                      data-testid="printer-options"
+                    >
+                      <For each={printers()}>
+                        {(printer) => (
+                          <div class="flex items-center justify-between gap-2 rounded-xl border border-border p-3">
+                            <div class="min-w-0">
+                              <div class="truncate font-medium text-sm">
+                                {printer.name}
+                              </div>
+                              <div class="text-muted-foreground text-xs">
+                                {printer.address}
+                              </div>
                             </div>
-                            <div class="text-muted-foreground text-xs">
-                              {printer.address}
-                            </div>
+                            <Button
+                              data-testid={`pick-printer-${printer.address}`}
+                              disabled={busy()}
+                              onClick={() => pick(printer)}
+                              size="sm"
+                              type="button"
+                            >
+                              {testingAddress() === printer.address && busy()
+                                ? "Mencetak…"
+                                : "Tes & Pilih"}
+                            </Button>
                           </div>
-                          <Button
-                            data-testid={`pick-printer-${printer.address}`}
-                            disabled={busy()}
-                            onClick={() => pick(printer)}
-                            size="sm"
-                            type="button"
-                          >
-                            {testingAddress() === printer.address && busy()
-                              ? "Mencetak…"
-                              : "Tes & Pilih"}
-                          </Button>
-                        </div>
-                      )}
-                    </For>
+                        )}
+                      </For>
+                    </div>
                   </Show>
                 </Show>
-              </Show>
+              </div>
             </div>
           </div>
         </AdaptiveDialogContent>
