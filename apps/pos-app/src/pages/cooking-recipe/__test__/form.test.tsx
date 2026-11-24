@@ -353,6 +353,56 @@ describe("cooking-recipe form (standalone recipe)", () => {
     });
   });
 
+  test("per-bahan note + global note persist to the payload", async () => {
+    mocks.saveCookingRecipe.mockResolvedValue("cr-1");
+    renderForm("/cooking-recipe/form?mode=create&name=Brining%20ayam");
+    await screen.findByTestId("recipe-name");
+    await addAyamBahan();
+
+    fireEvent.input(screen.getByTestId("note-ing-ayam"), {
+      target: { value: "dihaluskan" },
+    });
+    fireEvent.input(screen.getByTestId("recipe-note"), {
+      target: { value: "1. Haluskan bawang\n2. Tumis" },
+    });
+
+    fireEvent.click(screen.getByText("Simpan"));
+    fireEvent.click(screen.getByTestId("save-confirm"));
+
+    await vi.waitFor(() => {
+      expect(mocks.saveCookingRecipe).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            note: "1. Haluskan bawang\n2. Tumis",
+            extraIngredients: [
+              {
+                ingredientId: "ing-ayam",
+                qty: 2000,
+                displayUnit: "g",
+                note: "dihaluskan",
+              },
+            ],
+          }),
+        })
+      );
+    });
+  });
+
+  test("editing qty keeps the row DOM node (keyboard-drop regression)", async () => {
+    renderForm("/cooking-recipe/form?mode=create&name=Brining%20ayam");
+    await screen.findByTestId("recipe-name");
+    await addAyamBahan();
+
+    const rowBefore = screen.getByTestId("bahan-row-ing-ayam");
+    const qty = screen.getByLabelText("Jumlah ayam");
+    fireEvent.input(qty, { target: { value: "2100" } });
+    fireEvent.blur(qty);
+
+    // Same DOM node → the focused input was never re-created, so the mobile
+    // keyboard stays open while typing.
+    expect(screen.getByTestId("bahan-row-ing-ayam")).toBe(rowBefore);
+  });
+
   test("removing the anchor bahan clears the estimation", async () => {
     renderForm("/cooking-recipe/form?mode=create&name=Brining%20ayam");
     await screen.findByTestId("recipe-name");

@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { and, desc, eq, gte, isNull, like } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import {
   currentOutletId,
@@ -245,7 +245,9 @@ export async function cancelOrder(input: {
       .where(
         and(
           eq(TABLE.orders.id, input.orderId),
-          eq(TABLE.orders.status, "completed")
+          // Both fulfilment states are cancellable — preparing (paid, not
+          // yet made) and completed. Cancelled stays refused (idempotence).
+          inArray(TABLE.orders.status, ["preparing", "completed"])
         )
       )
       .returning({ id: TABLE.orders.id });

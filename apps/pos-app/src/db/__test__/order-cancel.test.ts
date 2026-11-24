@@ -79,6 +79,52 @@ describe("cancelOrder", () => {
     );
   });
 
+  test("allows cancelling preparing and completed orders", async () => {
+    mockUpdateSetWhere([{ id: "order-1" }]);
+    writeTransaction.mockImplementation(
+      async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
+        await fn(tx)
+    );
+
+    await cancelOrder({
+      approvedByStaffId: null,
+      cancelledByStaffId: "kasir-1",
+      orderId: "order-1",
+    });
+
+    // The guard must accept BOTH made-states: preparing (paid, not yet
+    // made) and completed. Walk the drizzle SQL tree for the literals —
+    // SKIPPING column.table/parent back-references, whose enum definition
+    // contains every status literal and would false-positive.
+    const whereArg = updateChain.where.mock.calls[0]?.[0];
+    const literals: string[] = [];
+    const seen = new Set<object>();
+    const walk = (node: unknown, key?: string): void => {
+      // column/param back-references carry the table + enum definition,
+      // which contains EVERY status literal — false positives.
+      if (key === "table" || key === "parent" || key === "encoder" || key === "decoder" || key === "enumValues") {
+        return;
+      }
+      if (typeof node === "string") {
+        literals.push(node);
+        return;
+      }
+      if (!node || typeof node !== "object") {
+        return;
+      }
+      if (seen.has(node)) {
+        return;
+      }
+      seen.add(node);
+      for (const [childKey, value] of Object.entries(node)) {
+        walk(value, childKey);
+      }
+    };
+    walk(whereArg);
+    expect(literals).toContain("preparing");
+    expect(literals).toContain("completed");
+  });
+
   test("refuses to cancel an order that is not completed", async () => {
     mockUpdateSetWhere([]);
     writeTransaction.mockImplementation(
