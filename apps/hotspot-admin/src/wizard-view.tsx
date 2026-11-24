@@ -9,8 +9,19 @@ import { api, type Knobs } from "./api";
 
 const DOH_SERVERS = [
   { label: "Cloudflare", url: "https://cloudflare-dns.com/dns-query" },
+  {
+    label: "Cloudflare — Malware Protection",
+    url: "https://security.cloudflare-dns.com/dns-query",
+  },
+  {
+    label: "Cloudflare — Family Friendly",
+    url: "https://family.cloudflare-dns.com/dns-query",
+  },
   { label: "Google", url: "https://dns.google/resolve" },
-  { label: "Control D", url: "https://freedns.controld.com/p2" },
+  { label: "Control D — Malware", url: "https://freedns.controld.com/p1" },
+  { label: "Control D — Ads & Tracking", url: "https://freedns.controld.com/p2" },
+  { label: "Control D — Social", url: "https://freedns.controld.com/p3" },
+  { label: "Control D — Family Friendly", url: "https://freedns.controld.com/family" },
 ];
 
 const SUBNET_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.0\/24$/u;
