@@ -16,6 +16,7 @@
     "opener:default",
     "baresync:default",
     "qris-bridge:default",
+    "cook-timer:default",
     {
       "identifier": "http:default",
       "allow": [

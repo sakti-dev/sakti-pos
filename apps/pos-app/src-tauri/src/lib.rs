@@ -3,6 +3,7 @@ mod auth;
 mod db;
 mod hardware;
 mod logging;
+mod cook_timer;
 mod qris;
 mod share;
 mod theme;
@@ -57,6 +58,7 @@ pub fn run() {
         .plugin(hardware::printer::init())
         .plugin(theme::init())
         .plugin(qris::init())
+        .plugin(cook_timer::init())
         .plugin(
             BaresyncBuilder::new()
                 .api_base_url(format!(
