@@ -41,6 +41,11 @@ describe("cooking-recipe list page", () => {
     expect(screen.getByTestId("create-new")).toBeTruthy();
   });
 
+  test("offers the Timer Batch entry", async () => {
+    renderList();
+    expect(await screen.findByTestId("open-timer")).toBeTruthy();
+  });
+
   test("lists saved recipes with date and delete", async () => {
     mocks.listCookingRecipes.mockResolvedValue([
       {

@@ -60,6 +60,14 @@ export default function CookingRecipeListPage() {
           + Buat resep baru
         </Button>
 
+        <Button
+          class="w-full"
+          data-testid="open-timer"
+          onClick={() => navigate("/cooking-recipe/timer")}
+        >
+          ⏲ Timer Batch
+        </Button>
+
         <ProductPickerSheet
           onCreateExperiment={(name) => {
             startBatch({ name });

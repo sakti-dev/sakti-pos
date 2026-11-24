@@ -21,6 +21,7 @@ import ProductFormPage from "./pages/catalog/product-form";
 import VariantFormPage from "./pages/catalog/variant-form";
 import CookingRecipeListPage from "./pages/cooking-recipe";
 import CookingRecipeFormPage from "./pages/cooking-recipe/form";
+import CookingRecipeTimerPage from "./pages/cooking-recipe/timer";
 import CookingRecipeUsagePage from "./pages/cooking-recipe/usage";
 import ExperimentPage from "./pages/experiment";
 import HomePage from "./pages/home";
@@ -92,6 +93,7 @@ export default function AppRoutes() {
       <Route component={HomePage} path="/" />
       <Route component={LaporanPage} path="/laporan" />
       <Route component={CookingRecipeFormPage} path="/cooking-recipe/form" />
+      <Route component={CookingRecipeTimerPage} path="/cooking-recipe/timer" />
       <Route component={CookingRecipeUsagePage} path="/cooking-recipe/:id" />
       <Route component={CookingRecipeListPage} path="/cooking-recipe" />
       <Route component={ExperimentPage} path="/experiment" />

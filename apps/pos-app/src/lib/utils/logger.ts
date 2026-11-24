@@ -15,6 +15,7 @@ export type LogDomain =
   | "AI"
   | "ASSET"
   | "COOKING"
+  | "COOK_TIMER"
   | "AUTH"
   | "DB"
   | "INVENTORY"
