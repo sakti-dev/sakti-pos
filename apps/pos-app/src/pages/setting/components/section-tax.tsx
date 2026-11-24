@@ -39,12 +39,10 @@ export function SectionTax() {
   };
 
   const percentValue = (value: number) => String(value);
-  const parsePercent = (e: InputEvent): number => {
-    const target = e.currentTarget;
-    if (!(target instanceof HTMLInputElement)) {
-      return 0;
-    }
-    const parsed = Number.parseInt(target.value, 10);
+  const parsePercent = (
+    e: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }
+  ): number => {
+    const parsed = Number.parseInt(e.currentTarget.value, 10);
     return Number.isNaN(parsed) ? 0 : parsed;
   };
 

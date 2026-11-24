@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CompletedOrder } from "~/lib/sales/types";
-import {
-  formatKitchenTicketText,
-  formatReceiptText,
-} from "../receipt-print";
+import { formatKitchenTicketText, formatReceiptText } from "../receipt-print";
 
 const order = {
   change: 2000,
@@ -18,7 +15,7 @@ const order = {
   serviceCharge: 0,
   serviceChargeRate: 0,
   subtotal: 70_000,
-  tax: 7_700,
+  tax: 7700,
   taxRate: 0.11,
   total: 77_700,
 } as unknown as CompletedOrder;
@@ -26,6 +23,8 @@ const order = {
 describe("formatReceiptText", () => {
   test("contains items, totals, payment and change", () => {
     const text = formatReceiptText(order);
+    expect(text).toContain("UMKM Smart");
+    expect(text).toContain("Terima kasih!");
     expect(text).toContain("2x Kopi Susu");
     expect(text).toContain("1x Roti Bakar");
     expect(text).toContain("Subtotal");
@@ -53,10 +52,9 @@ describe("formatReceiptText", () => {
     const text = formatReceiptText(order);
     for (const line of text.split("\n")) {
       // Markup tags are stripped by the printer before rendering.
-      const visible = line.replace(/\[\/?[A-Za-z]+\]/g, "").replace(
-        /<\/?b>/g,
-        ""
-      );
+      const visible = line
+        .replace(/\[\/?[A-Za-z]+\]/g, "")
+        .replace(/<\/?b>/g, "");
       expect(visible.length).toBeLessThanOrEqual(32);
     }
   });

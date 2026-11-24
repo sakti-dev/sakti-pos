@@ -66,7 +66,9 @@ export function FormInput(props: {
   readonly max?: string;
   readonly step?: string;
   readonly disabled?: boolean;
-  readonly onInput?: (e: InputEvent) => void;
+  readonly onInput?: (
+    e: Event & { currentTarget: HTMLInputElement; target: HTMLInputElement }
+  ) => void;
 }) {
   return (
     <input

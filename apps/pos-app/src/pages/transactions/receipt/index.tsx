@@ -170,7 +170,7 @@ export default function Receipt() {
               </div>
               <div>
                 <div class="font-bold font-display text-body-lg text-foreground">
-                  Nata POS
+                  UMKM Smart
                 </div>
                 <div class="mt-0.5 text-caption text-muted-foreground tracking-wide">
                   Tantri Cafe

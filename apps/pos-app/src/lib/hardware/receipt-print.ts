@@ -1,8 +1,10 @@
 import type { CompletedOrder } from "~/lib/sales/types";
 import { createLogger } from "~/lib/utils";
 import { getSavedPrinters, printReceipt } from "./printer";
+import { getReceiptSettings, type ReceiptSettings } from "./receipt-settings";
 
 const log = createLogger({ domain: "PRINTER", module: "receipt-print" });
+const BRAND = "UMKM Smart";
 
 /** 58 mm thermal paper ≈ 32 monospace columns. */
 const WIDTH = 32;
@@ -39,19 +41,21 @@ const stamp = (order: CompletedOrder): string => {
 };
 
 /** ESC/POS-markup text for the customer receipt (58 mm). */
-export function formatReceiptText(order: CompletedOrder): string {
-  const lines: string[] = [
-    "[C]<b>NATA POS</b>",
-    `[C]${stamp(order)}`,
-    `No: ${order.id}`,
-    divider,
-  ];
+export function formatReceiptText(
+  order: CompletedOrder,
+  settings: ReceiptSettings = getReceiptSettings()
+): string {
+  const lines: string[] = [`[C]<b>${BRAND}</b>`, `[C]${stamp(order)}`];
+  if (settings.headerText.trim()) {
+    lines.push(`[C]${settings.headerText.trim()}`);
+  }
+  lines.push(`No: ${order.id}`, divider);
   for (const line of order.lines) {
     lines.push(row(`${line.qty}x ${line.name}`, rupiah(line.qty * line.price)));
   }
   lines.push(divider);
   lines.push(row("Subtotal", rupiah(order.subtotal)));
-  if (order.serviceCharge > 0) {
+  if (settings.showTax && order.serviceCharge > 0) {
     lines.push(
       row(
         `Servis ${Math.round(order.serviceChargeRate * 100)}%`,
@@ -59,7 +63,7 @@ export function formatReceiptText(order: CompletedOrder): string {
       )
     );
   }
-  if (order.tax > 0) {
+  if (settings.showTax && order.tax > 0) {
     lines.push(
       row(`Pajak ${Math.round(order.taxRate * 100)}%`, rupiah(order.tax))
     );
@@ -72,7 +76,7 @@ export function formatReceiptText(order: CompletedOrder): string {
     lines.push(row("Kembali", rupiah(order.change)));
   }
   lines.push("");
-  lines.push("[C]Terima kasih!");
+  lines.push(`[C]${settings.footerText.trim() || "Terima kasih!"}`);
   return lines.join("\n");
 }
 
@@ -93,12 +97,16 @@ export function formatKitchenTicketText(order: CompletedOrder): string {
   return lines.join("\n");
 }
 
-export type AutoPrintResult = "failed" | "no-printer" | "printed";
+export type AutoPrintResult = "disabled" | "failed" | "no-printer" | "printed";
 
-/** Fire-and-forget safe: never throws, never blocks the payment flow. */
+/** Fire-and-forget safe: never throws, never blocks the payment flow.
+    Respects the Cetak Otomatis receipt setting. */
 export async function autoPrintReceipt(
   order: CompletedOrder
 ): Promise<AutoPrintResult> {
+  if (!getReceiptSettings().autoPrint) {
+    return "disabled";
+  }
   const printer = getSavedPrinters().receipt;
   if (!printer) {
     return "no-printer";
