@@ -23,7 +23,7 @@ export default function Wizard() {
   const [tunnelServer, setTunnelServer] = createSignal("");
   const [tunnelUser, setTunnelUser] = createSignal("");
   const [tunnelPassword, setTunnelPassword] = createSignal("");
-  const [restPort, setRestPort] = createSignal("");
+  const [restBaseUrl, setRestBaseUrl] = createSignal("");
   const [romon, setRomon] = createSignal(true);
   const [wanBandwidth, setWanBandwidth] = createSignal("");
   const [error, setError] = createSignal("");
@@ -98,10 +98,11 @@ export default function Wizard() {
           apiPassword: apiPassword(),
           knobs: knobsFromForm(),
           name: name(),
-          restBaseUrl:
-            tunnelServer().trim() && restPort().trim()
-              ? `https://${tunnelServer().trim()}:${restPort().trim()}`
-              : undefined,
+          restBaseUrl: (() => {
+            const ra = restBaseUrl().trim();
+            if (!ra) return "";
+            return /^https?:\/\//.test(ra) ? ra : `https://${ra}`;
+          })(),
         });
     setBusy(false);
     if (outcome.error || !outcome.tenant) {
@@ -215,7 +216,7 @@ export default function Wizard() {
                 di router saat customer klaim. Kredensialnya dari provider
                 SSTP yang dipakai warung (Tunnel.id atau lainnya).
               </p>
-              <label for="w-tunnel-server">Server SSTP (connect-to)</label>
+              <label for="w-tunnel-server">Server Hostname</label>
               <input
                 id="w-tunnel-server"
                 required
@@ -239,22 +240,14 @@ export default function Wizard() {
                 value={tunnelPassword()}
                 onInput={(e) => setTunnelPassword(e.currentTarget.value)}
               />
-              <label for="w-resturl">Port REST (di server yang sama)</label>
+              <label for="w-resturl">Remote Address</label>
               <input
                 id="w-resturl"
                 required
-                inputmode="numeric"
-                placeholder="mis. 8443"
-                value={restPort()}
-                onInput={(e) => setRestPort(e.currentTarget.value)}
+                placeholder="mis. sin18.tunnel.id:8443"
+                value={restBaseUrl()}
+                onInput={(e) => setRestBaseUrl(e.currentTarget.value)}
               />
-              <p class="hint">
-                Server menghubungi router di
-                {" "}
-                {tunnelServer().trim() && restPort().trim()
-                  ? `https://${tunnelServer().trim()}:${restPort().trim()}`
-                  : "https://<server>:<port>"}
-              </p>
             </div>
 
             <label
