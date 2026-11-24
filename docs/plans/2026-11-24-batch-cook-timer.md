@@ -227,6 +227,28 @@ logger `[COOK_TIMER:DB]`, uuidv7 ids).
 **Step 2: Implement `parseTargetMs`** in `src/lib/cooking/parse-target.ts`
 (neighbors: existing cooking lib modules).
 
+**Step 2b: Setup form = valibot + formisch (first use in this repo)**
+
+The setup form MUST use `@formisch/solid` + `valibot` (already in root
+deps, unused until now) so typing mistakes are visible live:
+
+```ts
+const TimerSchema = v.object({
+  dishName: v.optional(v.string()),
+  target: v.pipe(
+    v.string(),
+    v.nonEmpty("Isi target dulu — mis. 9, 50s, atau 1h30m"),
+    v.transform(parseTargetMs),
+    v.notNull("Format ngaco — contoh yang bener: 9, 50s, 1h30m"),
+    v.check((ms) => ms !== null && ms > 0, "Format ngaco — contoh yang bener: 9, 50s, 1h30m"),
+  ),
+});
+```
+
+Formisch renders the field error under the input as the user types —
+`1g` shows the red inline message immediately, `Mulai` stays disabled.
+Follow the formisch docs' Solid `Form`/`Field` components.
+
 **Step 3: Failing page tests** (mirror `assistant/__test__` patterns):
 - setup form renders; submit with empty minutes disabled ("Mulai" disabled
   until valid) — INPUT-ONLY during setup, no timer preview until started.
