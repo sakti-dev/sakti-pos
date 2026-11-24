@@ -2,7 +2,7 @@ import {
   cookingRecipes,
   ingredients,
   products,
-} from "@sync-contract/generated/2026-11-07/api-synced-schema";
+} from "@sync-contract/generated/2026-11-24/api-synced-schema";
 import { and, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import type { AiDb, ToolContext } from "./context";
 import type { FtsMode } from "./fts-schema";

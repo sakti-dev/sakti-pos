@@ -608,7 +608,15 @@ export const stockAdjustments = sqliteTable(
     targetId: text("target_id").notNull(),
     qtyDelta: real("qty_delta").notNull(),
     reason: text("reason", {
-      enum: ["rusak", "hilang", "expired", "hadiah", "sample", "dimasak", "lainnya"],
+      enum: [
+        "rusak",
+        "hilang",
+        "expired",
+        "hadiah",
+        "sample",
+        "dimasak",
+        "lainnya",
+      ],
     }).notNull(),
     note: text("note"),
     ...localSyncColumns(),

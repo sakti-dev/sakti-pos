@@ -2,7 +2,7 @@ import {
   cashShifts,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-07/api-synced-schema";
+} from "@sync-contract/generated/2026-11-24/api-synced-schema";
 import { and, between, desc, inArray, isNull } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
 import { scopedOutletIds } from "./scope";

@@ -334,7 +334,9 @@ export const orders = sqliteTable(
     serviceChargePercentage: integer("service_charge_percentage")
       .notNull()
       .default(0),
-    status: text("status", { enum: ["completed", "cancelled"] }).notNull(),
+    status: text("status", {
+      enum: ["preparing", "completed", "cancelled"],
+    }).notNull(),
     /** Soft-ref to `wallets.id` — wallet the sale deposited into (resolved at checkout). */
     walletId: text("wallet_id"),
     /** Soft-ref to `staff.id` — staff who cancelled the order. */
@@ -654,7 +656,15 @@ export const stockAdjustments = sqliteTable(
     targetId: text("target_id").notNull(),
     qtyDelta: real("qty_delta").notNull(),
     reason: text("reason", {
-      enum: ["rusak", "hilang", "expired", "hadiah", "sample", "dimasak", "lainnya"],
+      enum: [
+        "rusak",
+        "hilang",
+        "expired",
+        "hadiah",
+        "sample",
+        "dimasak",
+        "lainnya",
+      ],
     }).notNull(),
     note: text("note"),
     ...apiSyncColumns(),
