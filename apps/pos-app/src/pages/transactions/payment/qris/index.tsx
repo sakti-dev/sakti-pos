@@ -12,6 +12,10 @@ import { BellIcon, CheckCircleIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { Button } from "~/components/ui/button";
 import { getPaymentSettings } from "~/db/payment-settings";
+import {
+  autoPrintKitchenTicket,
+  autoPrintReceipt,
+} from "~/lib/hardware/receipt-print";
 import { toDynamic } from "~/lib/qris";
 import {
   type EventMatch,
@@ -109,6 +113,10 @@ export default function QrisPayScreen() {
     try {
       const order = await sale.commit();
       logger.info("PAYMENT_CONFIRMED", { source, total: total() });
+      // Payment approved — auto-print struk + kitchen ticket (fire-and-forget;
+      // print failures never block or fail the payment).
+      void autoPrintReceipt(order);
+      void autoPrintKitchenTicket(order);
       endPaymentSession();
       navigate("/transactions/receipt", {
         replace: true,

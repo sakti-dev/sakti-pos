@@ -10,6 +10,10 @@ import { CheckCircleIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { Button } from "~/components/ui/button";
 import { getPaymentSettings } from "~/db/payment-settings";
+import {
+  autoPrintKitchenTicket,
+  autoPrintReceipt,
+} from "~/lib/hardware/receipt-print";
 import { beginPaymentSession } from "~/lib/qris/detection";
 import * as sale from "~/lib/sales/sale-session";
 import { createLogger } from "~/lib/utils";
@@ -95,6 +99,10 @@ export default function PaymentPage() {
     setCommitError(false);
     try {
       const order = await sale.commit();
+      // Payment approved — auto-print struk + kitchen ticket (fire-and-forget;
+      // print failures never block or fail the payment).
+      void autoPrintReceipt(order);
+      void autoPrintKitchenTicket(order);
       navigate("/transactions/receipt", {
         replace: true,
         state: { orderId: order.id },

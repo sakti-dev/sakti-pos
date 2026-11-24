@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createResource, For, Show } from "solid-js";
+import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
 import {
   BanknoteIcon,
@@ -11,10 +11,12 @@ import {
 } from "~/assets";
 import { SafeAreaShell } from "~/components/layout/safe-area-shell";
 import { Button } from "~/components/ui/button";
+import { getSavedPrinters, printReceipt } from "~/lib/hardware/printer";
+import { formatReceiptText } from "~/lib/hardware/receipt-print";
 import { orderRepository } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { CompletedOrder } from "~/lib/sales/types";
-import { cn, formatRupiah } from "~/lib/utils";
+import { cn, createLogger, formatRupiah } from "~/lib/utils";
 
 const BARCODE_PATTERN = [
   2, 1, 3, 1, 2, 3, 1, 1, 2, 1, 3, 2, 1, 1, 3, 2, 1, 2, 1, 3, 1, 2, 1, 1, 3, 2,
@@ -98,6 +100,37 @@ export default function Receipt() {
   const timeStr = formatReceiptTime(placedAt);
 
   const meta = METHOD_META[method] ?? METHOD_META.cash;
+
+  const [printing, setPrinting] = createSignal(false);
+  const printLogger = createLogger({
+    domain: "PRINTER",
+    module: "receipt-page",
+  });
+  const onPrint = async () => {
+    if (!order) {
+      toast.error("Tidak ada data struk");
+      return;
+    }
+    const printer = getSavedPrinters().receipt;
+    if (!printer) {
+      toast.error("Belum ada printer struk — atur di Pengaturan → Perangkat");
+      return;
+    }
+    setPrinting(true);
+    try {
+      await printReceipt(printer.address, formatReceiptText(order));
+      printLogger.info("receipt_printed", { order_id: order.id });
+      toast.success("Struk tercetak");
+    } catch (error) {
+      printLogger.warn("receipt_print_failed", {
+        error: String(error),
+        order_id: order.id,
+      });
+      toast.error("Gagal mencetak — pastikan printer menyala");
+    } finally {
+      setPrinting(false);
+    }
+  };
   return (
     <SafeAreaShell
       class="bg-muted"
@@ -328,13 +361,16 @@ export default function Receipt() {
         <div class="grid grid-cols-2 gap-2.5 sm:flex">
           <Button
             class={secondaryActionClass}
+            disabled={printing()}
             look="outline"
-            onClick={() => toast.info("Mencetak struk\u2026")}
+            onClick={() => {
+              void onPrint();
+            }}
             tone="neutral"
             type="button"
           >
             <PrinterIcon class="size-5" />
-            Cetak
+            {printing() ? "Mencetak…" : "Cetak"}
           </Button>
           <Button
             class={secondaryActionClass}

@@ -2,7 +2,12 @@ import { A } from "@solidjs/router";
 import dayjs from "dayjs";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
-import { BanknoteIcon, QrCodeIcon, WalletIcon } from "~/assets";
+import {
+  BanknoteIcon,
+  ChevronDownIcon,
+  QrCodeIcon,
+  WalletIcon,
+} from "~/assets";
 import { Numpad, PinDots } from "~/components/pin";
 import { SearchBar } from "~/components/search-bar";
 import { Button } from "~/components/ui/button";
@@ -15,11 +20,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { FadeIn } from "~/components/ui/fade-in";
-import {
-  cancelOrder,
-  fulfillOrder,
-  listRecentOrderEntries,
-} from "~/db/orders";
+import { cancelOrder, fulfillOrder, listRecentOrderEntries } from "~/db/orders";
 import { getStaff, verifySupervisorPin } from "~/db/staff";
 import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
 import { currentUser, currentUserRole } from "~/lib/auth/session";
@@ -79,9 +80,10 @@ export default function Transactions() {
   const [approvalPin, setApprovalPin] = createSignal("");
   const [approvalError, setApprovalError] = createSignal("");
   const [cancelling, setCancelling] = createSignal(false);
-  const [statusFilter, setStatusFilter] =
-    createSignal<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = createSignal<StatusFilter>("all");
   const [fulfillingId, setFulfillingId] = createSignal("");
+  /** Accordion: one expanded card at a time ("" = none). */
+  const [expandedId, setExpandedId] = createSignal("");
 
   const fulfill = async (order: {
     readonly id: string;
@@ -272,74 +274,171 @@ export default function Transactions() {
                 METHOD_META[entry.order.paymentMethod] ?? METHOD_META.cash;
               const isCancelled = entry.order.status === "cancelled";
               const approver = approverName(entry.order.approvedByStaffId);
+              const expanded = () => expandedId() === entry.order.id;
+              const toggle = () =>
+                setExpandedId(expanded() ? "" : entry.order.id);
               return (
                 <FadeIn
-                  class="flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-card"
+                  class="flex flex-col rounded-2xl border bg-card shadow-card"
                   delay={0.1 + i() * 0.03}
                   duration={0.35}
                   enable={enable()}
                   y={12}
                 >
-                  {/* Icon */}
+                  {/* Clickable header */}
                   <div
-                    class={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                      isCancelled
-                        ? "bg-danger/10"
-                        : "bg-accent/10 dark:bg-accent"
-                    }`}
+                    aria-expanded={expanded()}
+                    class="flex cursor-pointer select-none items-start gap-3 p-4"
+                    data-testid={`tx-card-${entry.order.id}`}
+                    onClick={() => toggle()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggle();
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
                   >
-                    <meta.Icon
-                      class={`h-5 w-5 ${isCancelled ? "text-danger" : "text-primary"}`}
-                    />
-                  </div>
-
-                  {/* Body */}
-                  <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <div class="flex items-center justify-between gap-2">
-                      <span
-                        class={`truncate font-semibold text-sm ${
-                          isCancelled
-                            ? "text-faint-foreground line-through"
-                            : "text-foreground"
-                        }`}
-                      >
-                        {entry.order.orderNumber}
-                      </span>
-                      <span
-                        class={`shrink-0 font-semibold text-sm ${
-                          isCancelled
-                            ? "text-faint-foreground line-through"
-                            : "text-foreground"
-                        }`}
-                      >
-                        {formatRupiah(entry.order.totalMinorUnits / 100)}
-                      </span>
+                    {/* Icon */}
+                    <div
+                      class={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                        isCancelled
+                          ? "bg-danger/10"
+                          : "bg-accent/10 dark:bg-accent"
+                      }`}
+                    >
+                      <meta.Icon
+                        class={`h-5 w-5 ${isCancelled ? "text-danger" : "text-primary"}`}
+                      />
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="truncate text-faint-foreground text-xs">
-                        {formatItems(entry.items.map((i) => i.productName))} ·{" "}
-                        {dayjs(entry.order.createdAt).format("HH:mm")}
-                      </span>
-                      <span class="flex shrink-0 items-center gap-1.5">
-                        <Show when={entry.order.status === "preparing"}>
-                          <span
-                            class="rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-caption-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200"
-                            data-testid={`preparing-badge-${entry.order.id}`}
-                          >
-                            Belum dibuat
-                          </span>
-                        </Show>
+
+                    {/* Body */}
+                    <div class="flex min-w-0 flex-1 flex-col gap-1">
+                      <div class="flex items-center justify-between gap-2">
                         <span
-                          class={`rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
+                          class={`truncate font-semibold text-sm ${
                             isCancelled
-                              ? "bg-danger/10 text-danger"
-                              : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
+                              ? "text-faint-foreground line-through"
+                              : "text-foreground"
                           }`}
                         >
-                          {isCancelled ? "Dibatalkan" : meta.label}
+                          {entry.order.orderNumber}
                         </span>
-                      </span>
+                        <span class="flex shrink-0 items-center gap-2">
+                          <span
+                            class={`font-semibold text-sm ${
+                              isCancelled
+                                ? "text-faint-foreground line-through"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {formatRupiah(entry.order.totalMinorUnits / 100)}
+                          </span>
+                          <ChevronDownIcon
+                            class={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
+                              expanded() ? "rotate-180" : ""
+                            }`}
+                          />
+                        </span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="truncate text-faint-foreground text-xs">
+                          {formatItems(entry.items.map((i) => i.productName))} ·{" "}
+                          {dayjs(entry.order.createdAt).format("HH:mm")}
+                        </span>
+                        <span class="flex shrink-0 items-center gap-1.5">
+                          <Show when={entry.order.status === "preparing"}>
+                            <span
+                              class="rounded-full bg-amber-100 px-2.5 py-0.5 font-medium text-amber-800 text-caption-sm dark:bg-amber-950 dark:text-amber-200"
+                              data-testid={`preparing-badge-${entry.order.id}`}
+                            >
+                              Belum dibuat
+                            </span>
+                          </Show>
+                          <span
+                            class={`rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
+                              isCancelled
+                                ? "bg-danger/10 text-danger"
+                                : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
+                            }`}
+                          >
+                            {isCancelled ? "Dibatalkan" : meta.label}
+                          </span>
+                        </span>
+                      </div>
                     </div>
+                  </div>
+
+                  {/* Expanded detail — items as a table */}
+                  <Show when={expanded()}>
+                    <div
+                      class="border-border border-t px-4 pt-3 pb-1"
+                      data-testid={`detail-${entry.order.id}`}
+                    >
+                      <div class="overflow-x-auto rounded-xl border border-border">
+                        <table class="w-full min-w-max border-collapse text-sm">
+                          <thead>
+                            <tr class="border-border border-b text-left text-muted-foreground text-xs">
+                              <th class="px-3 py-2 font-medium">Item</th>
+                              <th class="px-3 py-2 text-right font-medium">
+                                Qty
+                              </th>
+                              <th class="px-3 py-2 text-right font-medium">
+                                Harga
+                              </th>
+                              <th class="px-3 py-2 text-right font-medium">
+                                Subtotal
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-border">
+                            <For each={entry.items}>
+                              {(item) => (
+                                <tr>
+                                  <td class="whitespace-nowrap px-3 py-2">
+                                    {item.productName}
+                                  </td>
+                                  <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                    {item.quantity}
+                                  </td>
+                                  <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                    {formatRupiah(
+                                      item.unitPriceMinorUnits / 100
+                                    )}
+                                  </td>
+                                  <td class="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
+                                    {formatRupiah(
+                                      item.subtotalMinorUnits / 100
+                                    )}
+                                  </td>
+                                </tr>
+                              )}
+                            </For>
+                          </tbody>
+                        </table>
+                      </div>
+                      <p class="py-2 text-muted-foreground text-xs">
+                        Bayar{" "}
+                        {formatRupiah(
+                          (entry.order.amountPaidMinorUnits ??
+                            entry.order.totalMinorUnits) / 100
+                        )}
+                        <Show
+                          when={(entry.order.changeAmountMinorUnits ?? 0) > 0}
+                        >
+                          {" "}
+                          · kembali{" "}
+                          {formatRupiah(
+                            (entry.order.changeAmountMinorUnits ?? 0) / 100
+                          )}
+                        </Show>
+                      </p>
+                    </div>
+                  </Show>
+
+                  {/* Actions — always visible, never part of the toggle */}
+                  <div class="flex items-center gap-2 px-4 pb-4">
                     <Show when={isCancelled}>
                       <div class="text-caption text-faint-foreground">
                         Dibatalkan oleh{" "}
@@ -348,7 +447,7 @@ export default function Transactions() {
                       </div>
                     </Show>
                     <Show when={!isCancelled && me}>
-                      <div class="flex items-center gap-2">
+                      <>
                         <Show when={entry.order.status === "preparing"}>
                           <Button
                             data-testid={`fulfill-${entry.order.id}`}
@@ -368,6 +467,7 @@ export default function Transactions() {
                           </Button>
                         </Show>
                         <Button
+                          class="ml-auto"
                           disabled={cancelling()}
                           look="ghost"
                           onClick={() =>
@@ -382,7 +482,7 @@ export default function Transactions() {
                         >
                           Batalkan
                         </Button>
-                      </div>
+                      </>
                     </Show>
                   </div>
                 </FadeIn>

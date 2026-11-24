@@ -7,7 +7,7 @@ import {
   Show,
 } from "solid-js";
 import { toast } from "solid-sonner";
-import { ArrowLeftIcon, CartShoppingIcon } from "~/assets";
+import { ArrowLeftIcon, CartShoppingIcon, GridIcon } from "~/assets";
 import { SafeAreaShell } from "~/components/layout/safe-area-shell";
 import { SearchBar } from "~/components/search-bar";
 import {
@@ -196,12 +196,12 @@ export default function CashRegisterPage() {
                   <TabsList class="scrollbar-none flex gap-2.5 overflow-x-auto pb-1">
                     <TabsTrigger
                       aria-label="Semua"
-                      class="px-8 py-4 text-body"
+                      class="size-12 shrink-0 justify-center p-0"
                       shape="rounded"
                       value="all"
                       variant="pill"
                     >
-                      Semua
+                      <GridIcon class="size-5" />
                     </TabsTrigger>
                     <For each={categories() ?? []}>
                       {(cat) => (
