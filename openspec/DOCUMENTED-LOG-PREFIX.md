@@ -16,7 +16,7 @@ Format:
 Rules:
 
 - `ORIGIN` is `JS` or `RUST`.
-- `DOMAIN` is one of `ASSET`, `AUTH`, `COOKING`, `DB`, `PHOTO`, `POS`, `PRINTER`, `REPORT`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`, `AI`.
+- `DOMAIN` is one of `ASSET`, `AUTH`, `COOKING`, `COOK_TIMER`, `DB`, `PHOTO`, `POS`, `PRINTER`, `REPORT`, `SETTINGS`, `SHIFT`, `SYNC`, `TEAM`, `UI`, `WALLET`, `INVENTORY`, `QRIS`, `AI`.
 - Put variable data at the end as `snake_case=value`.
 - JS actions come from `apps/pos-app/src/lib/logger.ts`; `load_printers:failed` becomes `LOAD_PRINTERS_FAILED`.
 
@@ -181,6 +181,21 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [COOKING:RECIPE_DELETED]` | `lib/cooking/batch-store.ts` — saved cooking recipe soft-deleted (`rowId`) |
 | `[JS] [COOKING:BATCH_COOKED]` | `lib/cooking/batch-store.ts` — "Sudah Dimasak" ad-hoc deduction recorded (`lines`) |
 | `[JS] [COOKING:PRODUCT_STOCK_BUMPED]` | `lib/cooking/batch-store.ts` — finished-output stock added to a tagged product (`productId`, `delta`) |
+
+### COOK_TIMER — batch cooking timer (`pages/cooking-recipe/timer`, `db/cook-timer.ts`, `CookTimerPlugin`)
+
+| Prefix | Source & meaning |
+|---|---|
+| `[JS] [COOK_TIMER:SESSION_STARTED]` | `db/cook-timer.ts` — timer session started (`dishName`, `targetMillis`, `batchId`) |
+| `[JS] [COOK_TIMER:BATCH_ADDED]` | `db/cook-timer.ts` — new batch entered (`batchId`, `label`) |
+| `[JS] [COOK_TIMER:BATCH_LIFTED]` | `db/cook-timer.ts` — batch marked lifted (`batchId`) |
+| `[JS] [COOK_TIMER:SESSION_ENDED]` | `db/cook-timer.ts` — session wiped via "Sesi selesai" |
+| `[JS] [COOK_TIMER:STALE_SWEPT]` | `db/cook-timer.ts` — startup sweep removed abandoned sessions (`count`) |
+| `[JS] [COOK_TIMER:PAGE]` errors | `pages/cooking-recipe/timer` — schedule/drain failures |
+| `[KOTLIN] [COOK_TIMER:SCHEDULED]` / `[COOK_TIMER:CANCELLED]` | `CookTimerPlugin.kt` — alarm set/cancelled per batch |
+| `[KOTLIN] [COOK_TIMER:ALARM_SHOWN]` | `CookTimerPlugin.kt` — heads-up notification fired |
+| `[KOTLIN] [COOK_TIMER:LIFT_QUEUED]` / `[COOK_TIMER:LIFTS_DRAINED]` | notification lift action while the app was dead, and the JS drain |
+| `[KOTLIN] [COOK_TIMER:SCHEDULE_FALLBACK]` / `[COOK_TIMER:SCHEDULE_FAILED]` | exact-alarm permission missing (inexact fallback) / scheduling failure |
 | `[JS] [SETTINGS:CHARGE_CONFIG_SAVED]` | `db/outlets.ts` and `pages/setting/components/section-tax.tsx` |
 
 ### QRIS detection (domain `QRIS`)
