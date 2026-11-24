@@ -23,7 +23,7 @@ export default function Wizard() {
   const [tunnelServer, setTunnelServer] = createSignal("");
   const [tunnelUser, setTunnelUser] = createSignal("");
   const [tunnelPassword, setTunnelPassword] = createSignal("");
-  const [restBaseUrl, setRestBaseUrl] = createSignal("");
+  const [restPort, setRestPort] = createSignal("");
   const [romon, setRomon] = createSignal(true);
   const [wanBandwidth, setWanBandwidth] = createSignal("");
   const [error, setError] = createSignal("");
@@ -98,7 +98,10 @@ export default function Wizard() {
           apiPassword: apiPassword(),
           knobs: knobsFromForm(),
           name: name(),
-          restBaseUrl: restBaseUrl().trim(),
+          restBaseUrl:
+            tunnelServer().trim() && restPort().trim()
+              ? `https://${tunnelServer().trim()}:${restPort().trim()}`
+              : undefined,
         });
     setBusy(false);
     if (outcome.error || !outcome.tenant) {
@@ -236,14 +239,22 @@ export default function Wizard() {
                 value={tunnelPassword()}
                 onInput={(e) => setTunnelPassword(e.currentTarget.value)}
               />
-              <label for="w-resturl">URL REST publik (dipakai server)</label>
+              <label for="w-resturl">Port REST (di server yang sama)</label>
               <input
                 id="w-resturl"
                 required
-                placeholder="https://host-provider:port"
-                value={restBaseUrl()}
-                onInput={(e) => setRestBaseUrl(e.currentTarget.value)}
+                inputmode="numeric"
+                placeholder="mis. 8443"
+                value={restPort()}
+                onInput={(e) => setRestPort(e.currentTarget.value)}
               />
+              <p class="hint">
+                Server menghubungi router di
+                {" "}
+                {tunnelServer().trim() && restPort().trim()
+                  ? `https://${tunnelServer().trim()}:${restPort().trim()}`
+                  : "https://<server>:<port>"}
+              </p>
             </div>
 
             <label
