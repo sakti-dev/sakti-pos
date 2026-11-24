@@ -9,7 +9,6 @@ import {
   activeSession,
   addBatch,
   type CookTimerBatchRow,
-  type CookTimerSession,
   endSession,
   liftBatch,
   remainingMs,
@@ -17,6 +16,7 @@ import {
   sweepStale,
 } from "~/db/cook-timer";
 import { parseTargetMs } from "~/lib/cooking/parse-target";
+import { createTimerStore } from "~/lib/cooking/timer-store";
 import { createLogger } from "~/lib/utils/logger";
 
 const log = createLogger({ domain: "COOK_TIMER", module: "page" });
@@ -52,8 +52,108 @@ function fmtRemaining(ms: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/**
+ * One batch card. ALL state reads go through accessors called inside the JSX
+ * expressions — the per-second `now` tick re-evaluates exactly these text
+ * nodes without remounting the card. Never hoist a signal read into a plain
+ * const here: a const captured before JSX kills the reactivity (that was the
+ * "static countdown" bug).
+ */
+function BatchCard(props: {
+  batch: CookTimerBatchRow;
+  now: () => number;
+  onLift: (batchId: string) => void;
+}) {
+  const remaining = () => remainingMs(props.batch, props.now());
+  const isLifted = () => props.batch.status !== "active";
+  const fired = () => !isLifted() && remaining() <= 0;
+  const state = () => {
+    const progress = remaining() / props.batch.targetMillis;
+    if (fired()) {
+      return "waktunya angkat";
+    }
+    if (progress <= 0.15) {
+      return "hampir";
+    }
+    if (progress <= 0.5) {
+      return "separuh";
+    }
+    return "baru masuk";
+  };
+  const chipClass = () => {
+    if (fired()) {
+      return "bg-red-100 text-red-700 font-semibold";
+    }
+    if (isLifted()) {
+      return "bg-muted text-muted-foreground";
+    }
+    const progress = remaining() / props.batch.targetMillis;
+    if (progress <= 0.15) {
+      return "bg-orange-100 text-orange-700";
+    }
+    if (progress <= 0.5) {
+      return "bg-amber-100 text-amber-700";
+    }
+    return "bg-emerald-100 text-emerald-700";
+  };
+
+  return (
+    <div
+      class="flex items-center gap-3.5 rounded-2xl border border-border p-3.5"
+      classList={{
+        "border-red-200 bg-red-50": fired(),
+        "opacity-70": isLifted(),
+      }}
+      data-testid={`timer-batch-${props.batch.id}`}
+    >
+      <div
+        class="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full font-bold text-sm tabular-nums"
+        classList={{
+          "text-red-700": fired(),
+          "text-amber-700": !(fired() || isLifted()),
+          "text-muted-foreground": isLifted(),
+        }}
+        data-testid={`timer-countdown-${props.batch.id}`}
+      >
+        {isLifted() ? "✓" : fmtRemaining(remaining())}
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="font-bold text-sm">{props.batch.label}</p>
+        <p class="mt-0.5 text-muted-foreground text-xs">
+          <Show
+            fallback={<>masuk {dayjs(props.batch.enteredAt).format("HH:mm")}</>}
+            when={isLifted()}
+          >
+            diangkat {dayjs(props.batch.liftedAt ?? Date.now()).format("HH:mm")}
+          </Show>
+        </p>
+      </div>
+      <Show
+        fallback={
+          <span
+            class={`rounded-full px-2.5 py-1 font-semibold text-xs ${chipClass()}`}
+            data-testid={`timer-state-${props.batch.id}`}
+          >
+            {isLifted() ? "selesai" : state()}
+          </span>
+        }
+        when={fired()}
+      >
+        <button
+          class="rounded-xl bg-red-600 px-3.5 py-2 font-bold text-white text-xs shadow-md shadow-red-600/25"
+          data-testid={`timer-lift-${props.batch.id}`}
+          onClick={() => props.onLift(props.batch.id)}
+          type="button"
+        >
+          ✓ Diangkat
+        </button>
+      </Show>
+    </div>
+  );
+}
+
 export default function CookTimerPage() {
-  const [session, setSession] = createSignal<CookTimerSession | null>(null);
+  const timer = createTimerStore();
   const [now, setNow] = createSignal(Date.now());
   const [confirmingEnd, setConfirmingEnd] = createSignal(false);
   const [targetDraft, setTargetDraft] = createSignal("");
@@ -65,24 +165,26 @@ export default function CookTimerPage() {
     revalidate: "input",
   });
 
-  const refresh = async (): Promise<CookTimerSession | null> => {
-    const current = await activeSession();
-    setSession(current);
-    syncCountdownNotif(current);
-    return current;
-  };
+  const running = () => timer.state.meta !== null;
+  const activeBatches = () =>
+    timer.state.batches.filter((batch) => batch.status === "active");
+  const liftedBatches = () =>
+    timer.state.batches
+      .filter((batch) => batch.status !== "active")
+      .sort((a, b) => (a.liftedAt ?? 0) - (b.liftedAt ?? 0));
 
   /** One silent sticky notification whose chronometer ticks to the nearest batch. */
-  const syncCountdownNotif = (current: CookTimerSession | null): void => {
-    const nearest = current?.batches.find((batch) => batch.status === "active");
-    if (!(current && nearest)) {
+  const syncCountdownNotif = (): void => {
+    const meta = timer.state.meta;
+    const nearest = activeBatches().at(0);
+    if (!(meta && nearest)) {
       invoke("plugin:cook-timer|clearCountdown").catch(() => {});
       return;
     }
     invoke("plugin:cook-timer|showCountdown", {
       nearestFireAtMillis: nearest.enteredAt + nearest.targetMillis,
-      dishName: current.dishName,
-      chipsJson: `${current.activeCount} batch aktif · target ${formatTarget(current.targetMillis)}`,
+      dishName: meta.dishName,
+      chipsJson: `${activeBatches().length} batch aktif · target ${formatTarget(meta.targetMillis)}`,
     }).catch(() => {});
   };
 
@@ -111,13 +213,22 @@ export default function CookTimerPage() {
       } catch (error) {
         log.warn("drain_lifts_failed", { error: String(error) });
       }
-      await refresh();
+      const session = await activeSession();
+      if (session) {
+        timer.actions.restore(
+          { dishName: session.dishName, targetMillis: session.targetMillis },
+          session.batches
+        );
+        syncCountdownNotif();
+        log.info("session_restored", { dishName: session.dishName });
+      }
       const unlisten = await addPluginListener<{ batchId: string }>(
         "cook-timer",
         "lifted",
         (event) => {
           liftBatch(event.batchId).then(() => {
-            refresh().catch(() => {});
+            timer.actions.markLifted(event.batchId, Date.now());
+            syncCountdownNotif();
           });
         }
       );
@@ -135,31 +246,34 @@ export default function CookTimerPage() {
       return;
     }
     const dishName = output.dishName?.trim() || "Masakan";
-    (async () => {
-      const batch = await startSession({ dishName, targetMillis });
-      scheduleBatch(batch);
-      await refresh();
-      log.info("session_started", { dishName, targetMillis });
-    })();
+    // No DB write here — the oil is still heating. Batch 1 only exists once
+    // the cook taps Tambah batch.
+    timer.actions.prepareSession({ dishName, targetMillis });
+    log.info("session_prepared", { dishName, targetMillis });
   };
 
   const handleAddBatch = (): void => {
-    const current = session();
-    if (!current) {
+    const meta = timer.state.meta;
+    if (!meta) {
       return;
     }
     (async () => {
-      const batch = await addBatch();
+      // First batch creates the session rows; later batches append.
+      const hasRows = timer.state.batches.length > 0;
+      const batch = hasRows ? await addBatch() : await startSession(meta);
       scheduleBatch(batch);
-      await refresh();
+      timer.actions.addBatch(batch);
+      syncCountdownNotif();
     })();
   };
 
   const handleLift = (batchId: string): void => {
     (async () => {
-      await liftBatch(batchId);
+      const liftedAt = Date.now();
+      await liftBatch(batchId, liftedAt);
       invoke("plugin:cook-timer|cancel", { batchId }).catch(() => {});
-      await refresh();
+      timer.actions.markLifted(batchId, liftedAt);
+      syncCountdownNotif();
     })();
   };
 
@@ -169,53 +283,13 @@ export default function CookTimerPage() {
       return;
     }
     (async () => {
+      const total = timer.state.batches.length;
       await endSession();
       invoke("plugin:cook-timer|clearCountdown").catch(() => {});
       setConfirmingEnd(false);
-      setSession(null);
-      log.info("session_ended_by_user");
+      timer.actions.clearSession();
+      log.info("session_ended_by_user", { total });
     })();
-  };
-
-  const batchState = (batch: CookTimerBatchRow): string => {
-    const remaining = remainingMs(batch, now());
-    if (remaining <= 0) {
-      return "fired";
-    }
-    const progress = remaining / batch.targetMillis;
-    if (progress <= 0.15) {
-      return "near";
-    }
-    if (progress <= 0.5) {
-      return "mid";
-    }
-    return "fresh";
-  };
-
-  const stateChip = (state: string): string => {
-    if (state === "fired") {
-      return "waktunya angkat";
-    }
-    if (state === "near") {
-      return "hampir";
-    }
-    if (state === "mid") {
-      return "separuh";
-    }
-    return "baru masuk";
-  };
-
-  const chipClass = (state: string): string => {
-    if (state === "fired") {
-      return "bg-red-100 text-red-700 font-semibold";
-    }
-    if (state === "near") {
-      return "bg-orange-100 text-orange-700";
-    }
-    if (state === "mid") {
-      return "bg-amber-100 text-amber-700";
-    }
-    return "bg-emerald-100 text-emerald-700";
   };
 
   return (
@@ -257,6 +331,11 @@ export default function CookTimerPage() {
                   <input
                     {...field.props}
                     class="rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none focus:border-primary"
+                    classList={{
+                      "border-destructive bg-destructive/5": Boolean(
+                        field.errors
+                      ),
+                    }}
                     data-testid="timer-target"
                     onInput={(event) => {
                       field.props.onInput(event);
@@ -289,132 +368,77 @@ export default function CookTimerPage() {
             </Button>
           </Form>
         }
-        when={session()}
+        when={running()}
       >
-        {(sessionData) => (
-          <div class="flex flex-col gap-3 p-4">
-            <div
-              class="rounded-2xl border border-border bg-card p-4"
-              data-testid="timer-session-card"
-            >
-              <div class="flex items-center justify-between">
-                <span class="font-bold text-base">
-                  🍳 {sessionData().dishName}
-                </span>
-                <span class="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700 text-xs">
-                  {formatTarget(sessionData().targetMillis)} / batch
-                </span>
-              </div>
-              <p class="mt-1 text-muted-foreground text-xs">
-                {sessionData().activeCount} batch dimasak
-                <Show when={sessionData().liftedCount > 0}>
-                  <span> · {sessionData().liftedCount} sudah diangkat</span>
-                </Show>
-              </p>
+        <div class="flex flex-col gap-3 p-4">
+          <div
+            class="rounded-2xl border border-border bg-card p-4"
+            data-testid="timer-session-card"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-base">
+                🍳 {timer.state.meta?.dishName}
+              </span>
+              <span class="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700 text-xs">
+                {formatTarget(timer.state.meta?.targetMillis ?? 0)} / batch
+              </span>
             </div>
+            <p class="mt-1 text-muted-foreground text-xs">
+              {activeBatches().length} batch dimasak
+              <Show when={liftedBatches().length > 0}>
+                <span> · {liftedBatches().length} sudah diangkat</span>
+              </Show>
+            </p>
+          </div>
 
-            <button
-              class="rounded-2xl border-2 border-primary border-dashed bg-primary/5 py-4 font-bold text-primary text-sm"
-              data-testid="timer-add-batch"
-              onClick={handleAddBatch}
-              type="button"
-            >
-              ＋ Tambah batch
-            </button>
+          <button
+            class="rounded-2xl border-2 border-primary border-dashed bg-primary/5 py-4 font-bold text-primary text-sm"
+            data-testid="timer-add-batch"
+            onClick={handleAddBatch}
+            type="button"
+          >
+            ＋ Tambah batch
+          </button>
 
-            <div class="flex flex-col gap-2.5">
-              <For each={sessionData().batches}>
-                {(batch) => {
-                  const state = batchState(batch);
-                  const isLifted = batch.status !== "active";
-                  const remaining = remainingMs(batch, now());
-                  return (
-                    <div
-                      class="flex items-center gap-3.5 rounded-2xl border border-border p-3.5"
-                      classList={{
-                        "border-red-200 bg-red-50": state === "fired",
-                        "opacity-70": isLifted,
-                      }}
-                      data-testid={`timer-batch-${batch.id}`}
-                    >
-                      <div
-                        class="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full font-bold text-sm tabular-nums"
-                        classList={{
-                          "text-red-700": state === "fired",
-                          "text-amber-700": state !== "fired" && !isLifted,
-                          "text-muted-foreground": isLifted,
-                        }}
-                        data-testid={`timer-countdown-${batch.id}`}
-                      >
-                        {isLifted ? "✓" : fmtRemaining(remaining)}
-                      </div>
-                      <div class="min-w-0 flex-1">
-                        <p class="font-bold text-sm">{batch.label}</p>
-                        <p class="mt-0.5 text-muted-foreground text-xs">
-                          <Show
-                            fallback={
-                              <>
-                                masuk {dayjs(batch.enteredAt).format("HH:mm")}
-                              </>
-                            }
-                            when={isLifted}
-                          >
-                            diangkat{" "}
-                            {dayjs(batch.liftedAt ?? Date.now()).format(
-                              "HH:mm"
-                            )}
-                          </Show>
-                        </p>
-                      </div>
-                      <Show
-                        fallback={
-                          <span
-                            class={`rounded-full px-2.5 py-1 font-semibold text-xs ${isLifted ? "bg-muted text-muted-foreground" : chipClass(state)}`}
-                            data-testid={`timer-state-${batch.id}`}
-                          >
-                            {isLifted ? "selesai" : stateChip(state)}
-                          </span>
-                        }
-                        when={state === "fired" && !isLifted}
-                      >
-                        <button
-                          class="rounded-xl bg-red-600 px-3.5 py-2 font-bold text-white text-xs shadow-md shadow-red-600/25"
-                          data-testid={`timer-lift-${batch.id}`}
-                          onClick={() => handleLift(batch.id)}
-                          type="button"
-                        >
-                          ✓ Diangkat
-                        </button>
-                      </Show>
-                    </div>
-                  );
-                }}
-              </For>
-            </div>
-
-            <Show when={confirmingEnd()}>
+          <div class="flex flex-col gap-2.5">
+            <For each={[...activeBatches(), ...liftedBatches()]}>
+              {(batch) => (
+                <BatchCard batch={batch} now={now} onLift={handleLift} />
+              )}
+            </For>
+            <Show when={activeBatches().length === 0}>
               <p
                 class="text-center text-muted-foreground text-xs"
-                data-testid="timer-end-summary"
+                data-testid="timer-empty-hint"
               >
-                Selesai memasak {sessionData().dishName} —{" "}
-                {sessionData().batches.length} batch total. Tap lagi untuk
-                konfirmasi.
+                Belum ada batch di {timer.state.meta?.dishName.toLowerCase()}.
+                Tap Tambah batch saat siap.
               </p>
             </Show>
-
-            <button
-              class="rounded-2xl border border-border bg-background py-3.5 font-semibold text-muted-foreground text-sm"
-              data-testid="timer-end-session"
-              onClick={handleEndSession}
-              type="button"
-            >
-              {confirmingEnd()
-                ? "Tap lagi: hapus semua data sesi"
-                : "Sesi selesai"}
-            </button>
           </div>
-        )}
+
+          <Show when={confirmingEnd()}>
+            <p
+              class="text-center text-muted-foreground text-xs"
+              data-testid="timer-end-summary"
+            >
+              Selesai memasak {timer.state.meta?.dishName} —{" "}
+              {timer.state.batches.length} batch total. Tap lagi untuk
+              konfirmasi.
+            </p>
+          </Show>
+
+          <button
+            class="rounded-2xl border border-border bg-background py-3.5 font-semibold text-muted-foreground text-sm"
+            data-testid="timer-end-session"
+            onClick={handleEndSession}
+            type="button"
+          >
+            {confirmingEnd()
+              ? "Tap lagi: hapus semua data sesi"
+              : "Sesi selesai"}
+          </button>
+        </div>
       </Show>
     </SubPageShell>
   );

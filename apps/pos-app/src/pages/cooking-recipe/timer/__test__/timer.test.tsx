@@ -5,11 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Timer Batch page contract: free-unit target validated live by formisch +
- * valibot (typo = inline error, Mulai disabled), running UI with add-batch /
- * lift / always-available "Sesi selesai", and session restore on mount.
+ * valibot (typo = inline error, Mulai disabled), store-driven running UI with
+ * add-batch / lift / always-available "Sesi selesai", and session restore on
+ * mount. Starting a session does NOT touch the DB — Batch 1 exists only after
+ * the cook taps Tambah batch (the oil is still heating).
  */
 const FORMAT_ERROR_PATTERN = /Format salah\. Contoh: 9, 50s, 1h30m/;
 const DISH_NAME_PATTERN = /Goreng Ayam/;
+const BATCH_ID_PATTERN = /timer-batch-/;
+const COUNTDOWN_9M_PATTERN = /09:00/;
 
 const mocks = vi.hoisted(() => ({
   db: {
@@ -25,7 +29,9 @@ const mocks = vi.hoisted(() => ({
     ) => batch.enteredAt + batch.targetMillis - now,
   },
   invoke: vi.fn(async () => ({ batchIds: [] })),
-  addPluginListener: vi.fn(async () => () => {}),
+  addPluginListener: vi.fn(async () => ({
+    unregister: async () => {},
+  })),
 }));
 
 vi.mock("~/db/cook-timer", async (importOriginal) => {
@@ -90,26 +96,37 @@ describe("Timer Batch — setup", () => {
     expect(screen.getByTestId("timer-start")).toHaveProperty("disabled", true);
   });
 
-  it("enables Mulai for a valid value and starts a session on submit", async () => {
-    mocks.db.startSession.mockResolvedValue(batch({ label: "Batch 1" }));
-    mocks.db.activeSession.mockResolvedValueOnce(null).mockResolvedValue({
-      dishName: "Goreng Ayam",
-      targetMillis: 540_000,
-      batches: [batch()],
-      activeCount: 1,
-      liftedCount: 0,
-    });
+  it("Mulai is enabled for a valid value", async () => {
     renderPage();
     await typeTarget("9");
     expect(screen.getByTestId("timer-start")).toHaveProperty("disabled", false);
+  });
+
+  it("starting a session does NOT create a batch — the oil is still heating", async () => {
+    renderPage();
+    await typeTarget("9");
     await userEvent.click(screen.getByTestId("timer-start"));
+    expect(await screen.findByTestId("timer-add-batch")).toBeTruthy();
+    expect(mocks.db.startSession).not.toHaveBeenCalled();
+    expect(screen.queryByTestId(BATCH_ID_PATTERN)).toBeNull();
+    expect(screen.getByTestId("timer-empty-hint")).toBeTruthy();
+  });
+
+  it("Batch 1 is created by the FIRST Tambah batch", async () => {
+    mocks.db.startSession.mockResolvedValue(batch());
+    renderPage();
+    await typeTarget("9");
+    await userEvent.click(screen.getByTestId("timer-start"));
+    await userEvent.click(await screen.findByTestId("timer-add-batch"));
     await waitFor(() => {
       expect(mocks.db.startSession).toHaveBeenCalledWith({
         dishName: "Masakan",
         targetMillis: 540_000,
       });
     });
-    expect(await screen.findByTestId("timer-add-batch")).toBeTruthy();
+    expect(await screen.findByTestId("timer-countdown-b-1")).toHaveTextContent(
+      COUNTDOWN_9M_PATTERN
+    );
   });
 });
 
@@ -146,11 +163,14 @@ describe("Timer Batch — running", () => {
     expect(lift).toBeTruthy();
     await userEvent.click(lift);
     await waitFor(() => {
-      expect(mocks.db.liftBatch).toHaveBeenCalledWith("b-done");
+      expect(mocks.db.liftBatch).toHaveBeenCalledWith(
+        "b-done",
+        expect.any(Number)
+      );
     });
   });
 
-  it("adds a batch via the Tambah batch button", async () => {
+  it("adds a second batch via the Tambah batch button", async () => {
     mocks.db.activeSession.mockResolvedValue({
       dishName: "Goreng Ayam",
       targetMillis: 540_000,
