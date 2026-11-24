@@ -23,6 +23,8 @@ tercapai — bahkan saat app ditutup atau layar mati.
 | Pertanyaan | Keputusan |
 |---|---|
 | Terikat apa? | **Standalone** — target menit diset manual, tanpa wiring resep |
+| Input target | **Format bebas ber-satuan**: `9` = 9 menit (default), `50s` = detik, `9m` = menit, `1h` = jam, compound `1h30m` valid; invalid = Mulai disabled |
+| Nama masakan | Polos tanpa list/saran riwayat (YAGNI) |
 | Alarm saat app mati? | **HARUS bunyi** — AlarmManager exact di sisi Android |
 | Saat timer habis? | Bunyi sekali + tandai "waktunya angkat" → tap untuk konfirmasi diangkat |
 | Multi-target? | **Tidak** — satu sesi satu target, simpel dulu |

@@ -195,9 +195,26 @@ logger `[COOK_TIMER:DB]`, uuidv7 ids).
 
 **Files:**
 - Create: `apps/pos-app/src/pages/cooking-recipe/timer/index.tsx`
+- Create: `apps/pos-app/src/lib/cooking/parse-target.ts`
 - Test: `apps/pos-app/src/pages/cooking-recipe/timer/__test__/timer.test.tsx`
+- Test: `apps/pos-app/src/lib/cooking/__test__/parse-target.test.ts`
 
-**Step 1: Failing page tests** (mirror `assistant/__test__` patterns):
+**Step 1: Failing parse-target tests** (pure function, TDD first):
+- `parseTargetMinutes("9") === 9` (bare number = minutes)
+- `parseTargetMinutes("50s") === 50/60` — return type is MILLISECONDS:
+  `parseTargetMs("50s") === 50_000`, `parseTargetMs("9") === 540_000`,
+  `parseTargetMs("9m") === 540_000`, `parseTargetMs("1h") === 3_600_000`,
+  `parseTargetMs("1h30m") === 5_400_000`
+- invalid: `parseTargetMs("abc")`, `parseTargetMs("9x")`, `parseTargetMs("")`,
+  `"0"`, negative → `null`
+- whitespace-tolerant: `" 9m "` ok
+- regex: repeated `(\d+)\s*([smh])` groups; a bare `\d+` group (no suffix)
+  defaults to minutes; anything unmatched → null
+
+**Step 2: Implement `parseTargetMs`** in `src/lib/cooking/parse-target.ts`
+(neighbors: existing cooking lib modules).
+
+**Step 3: Failing page tests** (mirror `assistant/__test__` patterns):
 - setup form renders; submit with empty minutes disabled ("Mulai" disabled
   until valid) — INPUT-ONLY during setup, no timer preview until started.
 - started: renders "Tambah batch" button; clicking appends Batch N with live
