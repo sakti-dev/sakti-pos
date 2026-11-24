@@ -57,9 +57,9 @@ Commands (mirror `@Command` style from `app/tauri/plugin/Plugin.kt` base):
 - `clearCountdown(invoke)`.
 
 `AlarmReceiver` (BroadcastReceiver, registered in manifest):
-- on `ALARM_FIRED`: read `batchId` extra; fire the heads-up notification on
+- on `ALARM_FIRED`: read `batchId` extra; fire the  heads-up notification on
   the alarm channel — title `"⏰ Waktunya angkat {batchLabel}!"`, text
-  `"Sudah {targetMinutes} menit di minyak (masuk {HH:mm})"`, actions:
+  `"Sudah {targetMinutes} menit dimasak (masuk {HH:mm})"`, actions:
   `"✓ Sudah diangkat"` broadcast (`ACTION_LIFT`, extra `batchId`) and
   `"Buka timer"` (MainActivity intent). Update the countdown notification to
   the next-nearest batch (query via the JS→plugin `showCountdown` call from
