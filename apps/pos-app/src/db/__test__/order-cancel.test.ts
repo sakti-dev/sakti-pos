@@ -44,7 +44,7 @@ const tx = {
   update: () => updateChain,
 };
 
-const { cancelOrder } = await import("../orders");
+const { cancelOrder, fulfillOrder } = await import("../orders");
 
 describe("cancelOrder", () => {
   afterEach(() => {
@@ -140,6 +140,45 @@ describe("cancelOrder", () => {
       })
     ).rejects.toThrow("not found or already cancelled");
 
+    expect(enqueueChange).not.toHaveBeenCalled();
+  });
+
+  test("fulfillOrder transitions a preparing order to completed", async () => {
+    mockUpdateSetWhere([{ id: "order-1" }]);
+    writeTransaction.mockImplementation(
+      async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
+        await fn(tx)
+    );
+
+    await fulfillOrder({
+      fulfilledByStaffId: "kasir-1",
+      orderId: "order-1",
+    });
+
+    const setArg = updateChain.set.mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(setArg.status).toBe("completed");
+    expect(setArg.approvedByStaffId).toBe("kasir-1");
+    expect(setArg.isSynced).toBe(false);
+
+    expect(enqueueChange).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ operation: "update", rowId: "order-1" })
+    );
+  });
+
+  test("fulfillOrder refuses unknown or already-completed orders", async () => {
+    mockUpdateSetWhere([]);
+    writeTransaction.mockImplementation(
+      async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
+        await fn(tx)
+    );
+
+    await expect(
+      fulfillOrder({ fulfilledByStaffId: "kasir-1", orderId: "order-9" })
+    ).rejects.toThrow("not found or already fulfilled");
     expect(enqueueChange).not.toHaveBeenCalled();
   });
 

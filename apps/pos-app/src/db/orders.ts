@@ -266,6 +266,45 @@ export async function cancelOrder(input: {
 }
 
 /**
+ * Fulfill a preparing order: the kitchen finished and the customer received
+ * it. Attribution rides the sync outbox like any other order update.
+ */
+export async function fulfillOrder(input: {
+  readonly fulfilledByStaffId: string;
+  readonly orderId: string;
+}): Promise<void> {
+  const now = dayjs().toISOString();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const updated = await tx
+      .update(TABLE.orders)
+      .set({
+        status: "completed",
+        approvedByStaffId: input.fulfilledByStaffId,
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(TABLE.orders.id, input.orderId),
+          eq(TABLE.orders.status, "preparing")
+        )
+      )
+      .returning({ id: TABLE.orders.id });
+
+    const row = updated[0];
+    if (!row) {
+      throw new Error("Order not found or already fulfilled");
+    }
+
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: row.id,
+      table: TABLE.orders,
+    });
+  });
+}
+
+/**
  * Repository adapter persisting committed orders to the synced database.
  * `commit` is the path that matters in production; `get`/`list` map rows
  * back to the in-memory shape (category/image snapshots degrade).
