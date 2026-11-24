@@ -9,7 +9,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -273,7 +272,9 @@ private fun alarmBuilder(context: Context, batchId: String): NotificationCompat.
     val builder = NotificationCompat.Builder(context, CookTimerPlugin.ALARM_CHANNEL_ID)
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         // Pre-O devices take the sound on the notification, not the channel.
-        builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+        builder.setSound(
+            android.net.Uri.parse("android.resource://${context.packageName}/raw/timer"),
+        )
     }
     return builder
 }
@@ -292,7 +293,10 @@ private fun ensureChannels(context: Context) {
     }
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (manager.getNotificationChannel(CookTimerPlugin.ALARM_CHANNEL_ID) == null) {
-        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        // The custom alarm tone ships as an Android raw resource (res/raw/timer.mp3).
+        val alarmSound = android.net.Uri.parse(
+            "android.resource://${context.packageName}/raw/timer",
+        )
         val alarm = NotificationChannel(
             CookTimerPlugin.ALARM_CHANNEL_ID,
             "Alarm timer masak",
