@@ -17,11 +17,11 @@ const DOH_SERVERS = [
     label: "Cloudflare — Family Friendly",
     url: "https://family.cloudflare-dns.com/dns-query",
   },
-  { label: "Google", url: "https://dns.google/resolve" },
   { label: "Control D — Malware", url: "https://freedns.controld.com/p1" },
   { label: "Control D — Ads & Tracking", url: "https://freedns.controld.com/p2" },
   { label: "Control D — Social", url: "https://freedns.controld.com/p3" },
   { label: "Control D — Family Friendly", url: "https://freedns.controld.com/family" },
+  { label: "Google", url: "https://dns.google/resolve" },
 ];
 
 const SUBNET_PATTERN = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.0\/24$/u;
