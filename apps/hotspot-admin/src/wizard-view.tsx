@@ -25,7 +25,7 @@ export default function Wizard() {
   const [tunnelPassword, setTunnelPassword] = createSignal("");
   const [restBaseUrl, setRestBaseUrl] = createSignal("");
   const [romon, setRomon] = createSignal(true);
-  const [wanBandwidth, setWanBandwidth] = createSignal("");
+  const [wanBandwidth, setWanBandwidth] = createSignal("50");
   const [error, setError] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [result, setResult] = createSignal<{ scriptUrl: string | null } | null>(null);
@@ -77,12 +77,10 @@ export default function Wizard() {
       tunnelPassword: tunnelPassword(),
       tunnelServer: tunnelServer(),
       tunnelUser: tunnelUser().trim(),
+      wanBandwidthMbps: wanBandwidth().trim(),
     };
     if (lanSubnet().trim()) {
       knobs.lanSubnet = lanSubnet().trim();
-    }
-    if (wanBandwidth().trim()) {
-      knobs.wanBandwidthMbps = wanBandwidth().trim();
     }
     return knobs;
   };
@@ -195,9 +193,12 @@ export default function Wizard() {
               subnet itu sudah dipakai jaringan lain.
             </p>
 
-            <label for="w-wan">Kecepatan internet warung (Mbps) — opsional</label>
+            <label for="w-wan">Kecepatan internet warung (Mbps)</label>
             <input
               id="w-wan"
+              required
+              inputmode="numeric"
+              pattern="[0-9]+"
               placeholder="50"
               value={wanBandwidth()}
               onInput={(e) => setWanBandwidth(e.currentTarget.value)}
