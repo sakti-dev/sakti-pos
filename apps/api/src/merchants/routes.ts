@@ -1,4 +1,4 @@
-import { merchants, userMerchants } from "@sync-contract/api-schema";
+import { merchants, userMerchants, users } from "@sync-contract/api-schema";
 import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { db } from "../db";
@@ -30,10 +30,19 @@ export const merchantsRoutes = new Elysia({ prefix: "/api/v1/merchants" })
 
       const now = new Date().toISOString();
       const merchant = await db.transaction(async (tx) => {
+        // Seed the business email from the registering account — works for
+        // both email-password and Google auth signups.
+        const [user] = await tx
+          .select({ email: users.email })
+          .from(users)
+          .where(eq(users.id, session.userId))
+          .limit(1);
+
         const [created] = await tx
           .insert(merchants)
           .values({
             name,
+            email: user?.email ?? null,
             syncUpdatedAt: Date.now(),
             createdAt: now,
             updatedAt: now,
