@@ -23,3 +23,15 @@
 # R8 fails to complete while shrinking app.tauri.* classes.
 -keep class app.tauri.** { *; }
 -dontwarn app.tauri.**
+
+# App-local plugin data classes cross the Rust<->Kotlin bridge by FIELD NAME
+# (Gson reflection + serde deserialization). R8 renames those fields, which
+# breaks every bridge payload (e.g. "missing field `address`" from
+# listPrinters) — keep the whole plugin packages.
+-keep class com.sakti_dev.umkmsmart.auth.** { *; }
+-keep class com.sakti_dev.umkmsmart.cooktimer.** { *; }
+-keep class com.sakti_dev.umkmsmart.photo.** { *; }
+-keep class com.sakti_dev.umkmsmart.printer.** { *; }
+-keep class com.sakti_dev.umkmsmart.qris.** { *; }
+-keep class com.sakti_dev.umkmsmart.share.** { *; }
+-keep class com.sakti_dev.umkmsmart.theme.** { *; }
