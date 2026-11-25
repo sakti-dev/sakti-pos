@@ -12,9 +12,71 @@
  */
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { env } from "./env";
 
 const buildApk = process.argv.includes("--apk");
+
+interface Scope {
+  readonly ai: boolean;
+  readonly api: boolean;
+  readonly hotspot: boolean;
+  readonly migrations: boolean;
+  readonly web: boolean;
+}
+
+const FULL_SCOPE: Scope = {
+  ai: true,
+  api: true,
+  hotspot: true,
+  migrations: true,
+  web: true,
+};
+
+const MENU = `[deploy] apa yang mau di-deploy?
+[1] Semua (migrations + api + ai + web + hotspot)
+[2] Business DB migrations saja
+[3] API worker saja
+[4] AI worker saja
+[5] Web site saja
+[6] Hotspot worker saja
+Pilih nomor [1]: `;
+
+/** Interactive scope picker — empty enter deploys everything. */
+async function askScope(): Promise<Scope> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question(MENU)).trim();
+  rl.close();
+  const none: Scope = {
+    ai: false,
+    api: false,
+    hotspot: false,
+    migrations: false,
+    web: false,
+  };
+  switch (answer) {
+    case "":
+    case "1":
+      return FULL_SCOPE;
+    case "2":
+      return { ...none, migrations: true };
+    case "3":
+      return { ...none, api: true };
+    case "4":
+      return { ...none, ai: true };
+    case "5":
+      return { ...none, web: true };
+    case "6":
+      return { ...none, hotspot: true };
+    default:
+      console.log(
+        `[deploy] pilihan tidak dikenal: "${answer}" — deploy semua.`
+      );
+      return FULL_SCOPE;
+  }
+}
+
+const scope: Scope = await askScope();
 
 const root = join(import.meta.dir, "..", "..");
 const apiDir = join(root, "apps", "api");
@@ -90,18 +152,21 @@ if (who.code !== 0 || !/logged in|You are logged in|@/.test(who.stdout)) {
 }
 
 // ── 2. Business DB migrations (non-destructive, tracked) ────────────
-log("business DB migrations");
-process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
-  env.BUSINESS_TURSO_DATABASE_URL
-);
-if (run(["bun", "apps/api/scripts/db-migrate.ts"]) !== 0) {
-  die("business DB migration failed");
+if (scope.migrations) {
+  log("business DB migrations");
+  process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
+    env.BUSINESS_TURSO_DATABASE_URL
+  );
+  if (run(["bun", "apps/api/scripts/db-migrate.ts"]) !== 0) {
+    die("business DB migration failed");
+  }
 }
 
 // ── 2b. Hotspot worker (umkm-hotspot-api @ hotspot.hieka.id) ────────
 // Same business Turso (migration above created hotspot_* + claims).
 // Seed first (idempotent upsert), then secrets, deploy, smoke.
 
+if (scope.hotspot) {
 // Tenant seed — key names mirror apps/hotspot-api/.dev.vars
 // (scripts/seed-tenant.ts). api_password = the Tunnel/router REST pass.
 log("hotspot tenant seed (hotspot_tenants)");
@@ -173,147 +238,181 @@ log(
 if (hotspotSmoke.status !== 200) {
   die("hotspot smoke check failed — tenant config endpoint not healthy");
 }
+}
 
 // ── 3. FTS bootstrap on the business DB ─────────────────────────────
-log("FTS bootstrap (FTS_MODE=turso)");
-process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
-  env.BUSINESS_TURSO_DATABASE_URL
-);
-process.env.BUSINESS_TURSO_AUTH_TOKEN = env.BUSINESS_TURSO_AUTH_TOKEN;
-process.env.FTS_MODE = "turso";
-if (
-  run(["bun", join(aiDir, "scripts", "ensure-fts.ts")], { cwd: aiDir }) !== 0
-) {
-  die("FTS bootstrap failed");
+if (scope.migrations) {
+  log("FTS bootstrap (FTS_MODE=turso)");
+  process.env.BUSINESS_TURSO_DATABASE_URL = libsqlUrl(
+    env.BUSINESS_TURSO_DATABASE_URL
+  );
+  process.env.BUSINESS_TURSO_AUTH_TOKEN = env.BUSINESS_TURSO_AUTH_TOKEN;
+  process.env.FTS_MODE = "turso";
+  if (
+    run(["bun", join(aiDir, "scripts", "ensure-fts.ts")], { cwd: aiDir }) !== 0
+  ) {
+    die("FTS bootstrap failed");
+  }
 }
 
 // ── 3b. AI DB schema (Mastra chat/OM tables — lazy otherwise) ───────
-log("AI DB schema (Mastra)");
-process.env.AI_TURSO_DATABASE_URL = libsqlUrl(env.AI_TURSO_DATABASE_URL);
-process.env.AI_TURSO_AUTH_TOKEN = env.AI_TURSO_AUTH_TOKEN;
-if (
-  run(["bun", join(aiDir, "scripts", "init-ai-db.ts")], { cwd: aiDir }) !== 0
-) {
-  die("AI DB schema init failed");
+if (scope.migrations) {
+  log("AI DB schema (Mastra)");
+  process.env.AI_TURSO_DATABASE_URL = libsqlUrl(env.AI_TURSO_DATABASE_URL);
+  process.env.AI_TURSO_AUTH_TOKEN = env.AI_TURSO_AUTH_TOKEN;
+  if (
+    run(["bun", join(aiDir, "scripts", "init-ai-db.ts")], { cwd: aiDir }) !== 0
+  ) {
+    die("AI DB schema init failed");
+  }
 }
 
 // ── 3b. Web site (SolidStart on workers, route umkm-smart.hieka.id/*) ─
-log("building web site (nitro preset cloudflare_module)");
-process.env.NITRO_PRESET = "cloudflare_module";
-if (run(["pnpm", "build"], { cwd: join(root, "apps", "web") }) !== 0) {
-  die("web site build failed");
+if (scope.web) {
+  log("building web site (nitro preset cloudflare_module)");
+  process.env.NITRO_PRESET = "cloudflare_module";
+  if (run(["pnpm", "build"], { cwd: join(root, "apps", "web") }) !== 0) {
+    die("web site build failed");
+  }
+  log("deploying web worker");
+  if (
+    run(["bunx", "wrangler", "deploy"], { cwd: join(root, "apps", "web") }) !==
+    0
+  ) {
+    die("web worker deploy failed");
+  }
+  log("web worker live at https://umkm-smart.hieka.id");
 }
-log("deploying web worker");
-if (
-  run(["bunx", "wrangler", "deploy"], { cwd: join(root, "apps", "web") }) !== 0
-) {
-  die("web worker deploy failed");
-}
-log("web worker live at https://umkm-smart.hieka.id");
+
+// Canonical URLs — used as-is when a worker wasn't deployed this run.
+let apiUrl = "https://umkm-smart.hieka.id";
+let aiUrl = "https://umkm-smart.hieka.id/ai";
 
 // ── 4. API worker secrets ───────────────────────────────────────────
-log("api worker secrets");
-const apiSecrets: [string, string][] = [
-  ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
-  ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
-  ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
-  ["INTERNAL_KEY", env.INTERNAL_KEY],
-  ["ASSET_S3_BUCKET", env.ASSET_S3_BUCKET],
-  ["ASSET_S3_ENDPOINT", env.ASSET_S3_ENDPOINT],
-  ["ASSET_S3_ACCESS_KEY_ID", env.ASSET_S3_ACCESS_KEY_ID],
-  ["ASSET_S3_SECRET_ACCESS_KEY", env.ASSET_S3_SECRET_ACCESS_KEY],
-];
-for (const [name, value] of apiSecrets) {
-  putSecret(apiDir, name, value);
+if (scope.api) {
+  log("api worker secrets");
+  const apiSecrets: [string, string][] = [
+    ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
+    ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
+    ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
+    ["INTERNAL_KEY", env.INTERNAL_KEY],
+    ["ASSET_S3_BUCKET", env.ASSET_S3_BUCKET],
+    ["ASSET_S3_ENDPOINT", env.ASSET_S3_ENDPOINT],
+    ["ASSET_S3_ACCESS_KEY_ID", env.ASSET_S3_ACCESS_KEY_ID],
+    ["ASSET_S3_SECRET_ACCESS_KEY", env.ASSET_S3_SECRET_ACCESS_KEY],
+  ];
+  for (const [name, value] of apiSecrets) {
+    putSecret(apiDir, name, value);
+  }
 }
 
 // ── 5. Deploy api worker ────────────────────────────────────────────
-log("deploying api worker");
-const apiDeploy = spawnSync("bunx", ["wrangler", "deploy"], {
-  cwd: apiDir,
-  encoding: "utf8",
-  stdio: ["pipe", "pipe", "inherit"],
-  env: process.env,
-});
-if (apiDeploy.status !== 0) {
-  die("api worker deploy failed");
-}
-// Custom routes are declared in wrangler.jsonc — wrangler disables the
-// workers.dev trigger when routes exist, so the canonical base is the
-// domain (api serves /api/*). Keep any parsed URL for the log line.
-const apiUrl =
-  (apiDeploy.stdout ?? "").match(
-    /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
-  )?.[0] ?? "https://umkm-smart.hieka.id";
-log(`api worker live at ${apiUrl}`);
-
-// ── 6. AI worker secrets (worker-to-worker calls go through the API
-// service binding; API_URL stays a local-only jsonc var)
-log("ai worker secrets");
-const aiSecrets: [string, string][] = [
-  ["ZHIPU_API_KEY", env.ZHIPU_API_KEY],
-  ["SUBQ_API_KEY", env.SUBQ_API_KEY],
-  ["INTERNAL_KEY", env.INTERNAL_KEY],
-  ["AI_TURSO_DATABASE_URL", libsqlUrl(env.AI_TURSO_DATABASE_URL)],
-  ["AI_TURSO_AUTH_TOKEN", env.AI_TURSO_AUTH_TOKEN],
-  ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
-  ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
-];
-for (const [name, value] of aiSecrets) {
-  putSecret(aiDir, name, value);
-}
-
-// ── 7. Deploy ai worker ─────────────────────────────────────────────
-log("deploying ai worker");
-const aiDeploy = spawnSync(
-  "bunx",
-  ["wrangler", "deploy", "--var", `API_URL:${apiUrl}`],
-  {
-    cwd: aiDir,
+if (scope.api) {
+  log("deploying api worker");
+  const apiDeploy = spawnSync("bunx", ["wrangler", "deploy"], {
+    cwd: apiDir,
     encoding: "utf8",
     stdio: ["pipe", "pipe", "inherit"],
     env: process.env,
+  });
+  if (apiDeploy.status !== 0) {
+    die("api worker deploy failed");
   }
-);
-if (aiDeploy.status !== 0) {
-  die("ai worker deploy failed");
+  // Custom routes are declared in wrangler.jsonc — wrangler disables the
+  // workers.dev trigger when routes exist, so the canonical base is the
+  // domain (api serves /api/*). Keep any parsed URL for the log line.
+  apiUrl =
+    (apiDeploy.stdout ?? "").match(
+      /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
+    )?.[0] ?? apiUrl;
+  log(`api worker live at ${apiUrl}`);
 }
-// ai serves its app under the /ai mount on the domain route.
-const aiUrl =
-  (aiDeploy.stdout ?? "").match(
-    /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
-  )?.[0] ?? "https://umkm-smart.hieka.id/ai";
-log(`ai worker live at ${aiUrl}`);
+
+// ── 6. AI worker secrets (worker-to-worker calls go through the API
+// service binding; API_URL stays a local-only jsonc var)
+if (scope.ai) {
+  log("ai worker secrets");
+  const aiSecrets: [string, string][] = [
+    ["ZHIPU_API_KEY", env.ZHIPU_API_KEY],
+    ["SUBQ_API_KEY", env.SUBQ_API_KEY],
+    ["INTERNAL_KEY", env.INTERNAL_KEY],
+    ["AI_TURSO_DATABASE_URL", libsqlUrl(env.AI_TURSO_DATABASE_URL)],
+    ["AI_TURSO_AUTH_TOKEN", env.AI_TURSO_AUTH_TOKEN],
+    ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
+    ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
+  ];
+  for (const [name, value] of aiSecrets) {
+    putSecret(aiDir, name, value);
+  }
+}
+
+// ── 7. Deploy ai worker ─────────────────────────────────────────────
+if (scope.ai) {
+  log("deploying ai worker");
+  const aiDeploy = spawnSync(
+    "bunx",
+    ["wrangler", "deploy", "--var", `API_URL:${apiUrl}`],
+    {
+      cwd: aiDir,
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "inherit"],
+      env: process.env,
+    }
+  );
+  if (aiDeploy.status !== 0) {
+    die("ai worker deploy failed");
+  }
+  // ai serves its app under the /ai mount on the domain route.
+  aiUrl =
+    (aiDeploy.stdout ?? "").match(
+      /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|hieka\.id)/
+    )?.[0] ?? aiUrl;
+  log(`ai worker live at ${aiUrl}`);
+}
 
 // ── 8. Smoke check (reachable + auth gates wired) ───────────────────
-log("smoke check");
-// Wrong internal key -> the api gate answers 401 before any DB work.
-const apiSmoke = await fetch(`${apiUrl}/api/v1/ai/authorize`, {
-  method: "POST",
-  headers: {
-    "x-internal-key": "wrong",
-    authorization: "Bearer probe",
-    "content-type": "application/json",
-  },
-  body: "{}",
-});
-// Bogus bearer through the ai gate -> 401 propagated from the api
-// (via the service binding) — also proves the api<->ai wiring works.
-const aiSmoke = await fetch(`${aiUrl}/v1/me`, {
-  headers: { authorization: "Bearer probe" },
-});
-log(`api /api/v1/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`);
-log(`ai /v1/me (bogus bearer) -> ${aiSmoke.status} (expect 401)`);
-if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
-  die("smoke check failed — unexpected status from the auth gates");
+// Only meaningful when a worker was (re)deployed this run.
+if (scope.api || scope.ai) {
+  log("smoke check");
+  // Wrong internal key -> the api gate answers 401 before any DB work.
+  const apiSmoke = await fetch(`${apiUrl}/api/v1/ai/authorize`, {
+    method: "POST",
+    headers: {
+      "x-internal-key": "wrong",
+      authorization: "Bearer probe",
+      "content-type": "application/json",
+    },
+    body: "{}",
+  });
+  // Bogus bearer through the ai gate -> 401 propagated from the api
+  // (via the service binding) — also proves the api<->ai wiring works.
+  const aiSmoke = await fetch(`${aiUrl}/v1/me`, {
+    headers: { authorization: "Bearer probe" },
+  });
+  log(
+    `api /api/v1/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`
+  );
+  log(`ai /v1/me (bogus bearer) -> ${aiSmoke.status} (expect 401)`);
+  if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
+    die("smoke check failed — unexpected status from the auth gates");
+  }
 }
 
 // ── Done ─────────────────────────────────────────────────────────────
-console.log(`\n[deploy] ✅ done.
+const deployed = [
+  scope.migrations && "migrations",
+  scope.api && "api",
+  scope.ai && "ai",
+  scope.web && "web",
+  scope.hotspot && "hotspot",
+].filter(Boolean);
+console.log(
+  `\n[deploy] ✅ done (${deployed.join(", ") || "nothing selected"}).
   site:    https://umkm-smart.hieka.id
   api:     ${apiUrl}
   ai:      ${aiUrl}/v1/chat
-  hotspot: ${hotspotUrl}`);
+  hotspot: ${hotspotUrl}`
+);
 
 if (buildApk) {
   log("building release APK against the deployed workers...");
