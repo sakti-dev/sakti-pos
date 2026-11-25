@@ -1,4 +1,10 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import {
+  createEffect,
+  createResource,
+  createSignal,
+  For,
+  Show,
+} from "solid-js";
 import { toast } from "solid-sonner";
 import { Button } from "~/components/ui/button";
 import {
@@ -194,6 +200,15 @@ export function SectionBranches() {
   const [branches, { refetch }] = createResource(() => listOutletDetails());
   const activeOutletId = currentOutletId();
 
+  // Query failure lands here — without logging it, the section silently
+  // renders the empty state and looks like a data problem.
+  createEffect(() => {
+    const error = branches.error;
+    if (error) {
+      log.warn("list_failed", { error: String(error) });
+    }
+  });
+
   if (role !== "owner") {
     return null;
   }
@@ -219,7 +234,7 @@ export function SectionBranches() {
                   Belum ada cabang aktif.
                 </p>
               }
-              when={list.length > 0}
+              when={list().length > 0}
             >
               <For each={list()}>
                 {(branch) => (
