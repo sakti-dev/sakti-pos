@@ -94,6 +94,16 @@ describe("POST /api/v1/merchants/create", () => {
       userId: "user-1",
     });
 
+    // The create handler resolves the registering user's email first.
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: () =>
+            Promise.resolve([{ email: "owner-1@example.id" }]),
+        }),
+      }),
+    }));
+
     mockInsert.mockImplementation(() => ({
       values: vi.fn().mockImplementation((vals: unknown) => ({
         returning: vi.fn().mockResolvedValue([vals]),
@@ -120,6 +130,14 @@ describe("POST /api/v1/merchants/create", () => {
       userId: "user-1",
     });
 
+    mockSelect.mockImplementation(() => ({
+      from: () => ({
+        where: () => ({
+          limit: () => Promise.resolve([{ email: "owner-1@example.id" }]),
+        }),
+      }),
+    }));
+
     const insertedValues: unknown[] = [];
     mockInsert.mockImplementation(() => ({
       values: vi.fn().mockImplementation((vals: unknown) => {
@@ -141,6 +159,9 @@ describe("POST /api/v1/merchants/create", () => {
     });
 
     expect(response.status).toBe(200);
+    expect(insertedValues[0]).toEqual(
+      expect.objectContaining({ email: "owner-1@example.id" })
+    );
     expect(insertedValues[1]).toEqual(
       expect.objectContaining({
         merchantId: "merchant-1",
