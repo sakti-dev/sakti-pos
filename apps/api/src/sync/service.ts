@@ -27,7 +27,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-24/api-synced-schema";
+} from "@sync-contract/generated/2026-11-25/api-synced-schema";
 import { createDrizzleSyncRepository } from "baresync/server/drizzle";
 import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
 import { db } from "../db";
@@ -110,6 +110,8 @@ export const repository = createDrizzleSyncRepository({
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
         id: requiredString(row.id, "merchants.id"),
         name: requiredString(row.name, "merchants.name"),
+        email: optionalString(row.email),
+        phone: optionalString(row.phone),
         businessType: requiredString(
           row.businessType,
           "merchants.businessType"

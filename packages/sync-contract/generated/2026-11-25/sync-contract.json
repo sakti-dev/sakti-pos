@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-24",
+  "version": "2026-11-25",
   "generatorVersion": "0.1.0",
   "upsertOrder": [
     "merchants",
@@ -66,6 +66,8 @@
       "columns": [
         "id",
         "name",
+        "email",
+        "phone",
         "business_type",
         "deleted_at",
         "is_synced",

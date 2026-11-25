@@ -1,4 +1,4 @@
-import contract from "@sync-contract/generated/2026-11-24/sync-contract.json";
+import contract from "@sync-contract/generated/2026-11-25/sync-contract.json";
 import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../../db", () => ({ db: {} }));

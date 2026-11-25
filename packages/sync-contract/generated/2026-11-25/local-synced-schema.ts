@@ -16,6 +16,8 @@ export const merchants = sqliteTable(
       .primaryKey()
       .$defaultFn(() => uuidv7()),
     name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
     businessType: text("business_type", {
       enum: ["fnb", "retail", "hybrid"],
     })

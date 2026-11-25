@@ -1,21 +1,25 @@
 {
-  "contractVersion": "2026-11-24",
+  "contractVersion": "2026-11-25",
   "generatorVersion": "0.1.0",
   "tables": [
     {
       "fieldNumbers": {
         "id": 1,
         "name": 2,
-        "business_type": 3,
-        "deleted_at": 4,
-        "is_synced": 5,
-        "created_at": 6,
-        "updated_at": 7
+        "email": 3,
+        "phone": 4,
+        "business_type": 5,
+        "deleted_at": 6,
+        "is_synced": 7,
+        "created_at": 8,
+        "updated_at": 9
       },
       "name": "merchants",
       "fields": [
         "id",
         "name",
+        "email",
+        "phone",
         "business_type",
         "deleted_at",
         "is_synced",
