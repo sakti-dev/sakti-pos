@@ -11,9 +11,11 @@ import {
 } from "~/assets";
 import { SafeAreaShell } from "~/components/layout/safe-area-shell";
 import { Button } from "~/components/ui/button";
+import { getOutletReceiptHeader } from "~/db/outlets";
+import { currentUser } from "~/lib/auth/session";
 import { getSavedPrinters, printReceipt } from "~/lib/hardware/printer";
 import { formatReceiptText } from "~/lib/hardware/receipt-print";
-import { getOutletReceiptHeader } from "~/db/outlets";
+import { getReceiptSettings } from "~/lib/hardware/receipt-settings";
 import { orderRepository } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { CompletedOrder } from "~/lib/sales/types";
@@ -102,6 +104,12 @@ export default function Receipt() {
 
   const meta = METHOD_META[method] ?? METHOD_META.cash;
 
+  // Live identity — same sources the printed struk uses.
+  const [header] = createResource(() => getOutletReceiptHeader());
+  const cashier = () => currentUser()?.name ?? "—";
+  const footerLines = () =>
+    (getReceiptSettings().footerText.trim() || "Terima kasih!").split("\n");
+
   const [printing, setPrinting] = createSignal(false);
   const printLogger = createLogger({
     domain: "PRINTER",
@@ -162,11 +170,11 @@ export default function Receipt() {
           <div class="pointer-events-none absolute -top-10 -right-10 hidden h-40 w-40 rounded-full bg-accent-soft opacity-25 blur-[50px] sm:block" />
 
           {/* Header */}
-          <div class="flex items-center justify-between border-border border-b border-dashed px-4 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
+          <div class="flex items-center justify-between gap-6 border-border border-b border-dashed px-4 pt-5 pb-4 sm:px-6 sm:pt-6 sm:pb-5">
             <div class="flex items-center gap-3">
               <div class="grid h-10 w-10 place-items-center overflow-hidden rounded-md bg-primary/5">
                 <img
-                  alt="Nata POS"
+                  alt="UMKM Smart"
                   class="h-full w-full object-contain"
                   height={40}
                   src="/logo.png"
@@ -175,14 +183,14 @@ export default function Receipt() {
               </div>
               <div>
                 <div class="font-bold font-display text-body-lg text-foreground">
-                  UMKM Smart
+                  {header()?.name ?? ""}
                 </div>
-                <div class="mt-0.5 text-caption text-muted-foreground tracking-wide">
-                  Tantri Cafe
+                <div class="mt-0.5 line-clamp-2 text-caption text-muted-foreground tracking-wide">
+                  {header()?.address ?? ""}
                 </div>
               </div>
             </div>
-            <div class="rounded-full bg-muted px-2.5 py-1 font-semibold text-caption-sm text-muted-foreground uppercase tracking-wider">
+            <div class="shrink-0 rounded-full bg-muted px-2.5 py-1 font-semibold text-caption-sm text-muted-foreground uppercase whitespace-nowrap tracking-wider">
               {txNum}
             </div>
           </div>
@@ -193,7 +201,7 @@ export default function Receipt() {
               <span class="font-medium text-caption-sm text-muted-foreground uppercase tracking-wider">
                 Tanggal
               </span>
-              <span class="font-medium text-body-sm text-foreground">
+              <span class="font-medium whitespace-nowrap text-body-sm text-foreground">
                 {dateStr}
               </span>
             </div>
@@ -210,7 +218,7 @@ export default function Receipt() {
                 Kasir
               </span>
               <span class="font-medium text-body-sm text-foreground">
-                Yos Bb
+                {cashier()}
               </span>
             </div>
           </div>
@@ -337,12 +345,10 @@ export default function Receipt() {
             </div>
           </div>
 
-          {/* Footer */}
+          {/* Footer — same text the printed struk uses */}
           <div class="border-border border-t border-dashed px-4 pt-4 pb-5 text-center sm:px-6">
-            <div class="text-caption text-muted-foreground leading-relaxed tracking-wide">
-              Terima kasih atas kunjungan Anda!
-              <br />
-              Jl. Banda No.30, Citarum, Bandung
+            <div class="whitespace-pre-line text-caption text-muted-foreground leading-relaxed tracking-wide">
+              {footerLines().join("\n")}
             </div>
             {/* Barcode */}
             <div class="mx-auto mt-3 flex w-fit justify-center gap-0.5">

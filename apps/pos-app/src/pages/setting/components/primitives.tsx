@@ -99,6 +99,7 @@ export function FormTextarea(props: {
   return (
     <textarea
       class="min-h-[80px] resize-y rounded-xl border border-border bg-card px-3.5 py-2.5 font-[inherit] text-body-sm text-foreground leading-relaxed outline-none transition-colors transition-shadow duration-200 focus:border-primary/30 focus:ring-2 focus:ring-primary/10"
+      onInput={(e) => props.onInput?.(e)}
       placeholder={props.placeholder}
       rows={props.rows ?? 3}
       value={props.value}

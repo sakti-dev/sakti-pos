@@ -53,6 +53,22 @@ describe("formatReceiptText", () => {
     expect(text).not.toContain("Pajak");
   });
 
+  test("multiline footer prints each line centered", () => {
+    const text = formatReceiptText(order, {
+      headerText: "",
+      footerText: "Terima kasih!\n\nSampai jumpa",
+      autoPrint: true,
+      showTax: true,
+    });
+    expect(text).toContain("[C]Terima kasih!");
+    expect(text).toContain("[C]");
+    expect(text).toContain("[C]Sampai jumpa");
+    const footerIdx = text.indexOf("[C]Terima kasih!");
+    const blankIdx = text.indexOf("[C]", footerIdx + 1);
+    expect(text.slice(blankIdx, blankIdx + 3)).toBe("[C]");
+    expect(text.slice(blankIdx + 3)).toMatch(/^\n/);
+  });
+
   test("rows fit the 32-column thermal width", () => {
     const text = formatReceiptText(order);
     for (const line of text.split("\n")) {

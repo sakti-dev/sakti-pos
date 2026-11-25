@@ -1,5 +1,5 @@
-import type { CompletedOrder } from "~/lib/sales/types";
 import { getOutletReceiptHeader } from "~/db/outlets";
+import type { CompletedOrder } from "~/lib/sales/types";
 import { createLogger } from "~/lib/utils";
 import { getSavedPrinters, printReceipt } from "./printer";
 import { getReceiptSettings, type ReceiptSettings } from "./receipt-settings";
@@ -19,6 +19,14 @@ const row = (left: string, right: string): string => {
 };
 
 const divider = "-".repeat(WIDTH);
+
+/** Multiline free text (header/footer) → one centered ESC/POS line per
+    source line, blank lines included so spacing survives printing. */
+const centeredLines = (text: string): readonly string[] =>
+  text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => `[C]${line.trimEnd()}`);
 
 const METHOD_LABELS: Record<string, string> = {
   cash: "Tunai",
@@ -72,7 +80,7 @@ export function formatReceiptText(
   }
   lines.push(`[C]${stamp(order)}`);
   if (settings.headerText.trim()) {
-    lines.push(`[C]${settings.headerText.trim()}`);
+    lines.push(...centeredLines(settings.headerText));
   }
   lines.push(`No: ${order.id}`, divider);
   for (const line of order.lines) {
@@ -101,8 +109,15 @@ export function formatReceiptText(
     lines.push(row("Kembali", rupiah(order.change)));
   }
   lines.push("");
-  lines.push(`[C]${settings.footerText.trim() || "Terima kasih!"}`);
+  lines.push(
+    ...(settings.footerText.trim()
+      ? centeredLines(settings.footerText)
+      : ["[C]Terima kasih!"])
+  );
   lines.push(`[C]${BRAND}`);
+  // Bottom feed — the bridge trims blank lines, so end with a single
+  // dot row to force real paper feed below the brand line.
+  lines.push("", "[C].");
   return lines.join("\n");
 }
 
@@ -139,7 +154,10 @@ export async function autoPrintReceipt(
   }
   try {
     const header = await getOutletReceiptHeader();
-    await printReceipt(printer.address, formatReceiptText(order, undefined, header));
+    await printReceipt(
+      printer.address,
+      formatReceiptText(order, undefined, header)
+    );
     log.info("receipt_auto_printed", { order_id: order.id });
     return "printed";
   } catch (error) {
