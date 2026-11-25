@@ -89,6 +89,12 @@ export function FormTextarea(props: {
   readonly value?: string;
   readonly placeholder?: string;
   readonly rows?: number;
+  readonly onInput?: (
+    e: Event & {
+      currentTarget: HTMLTextAreaElement;
+      target: HTMLTextAreaElement;
+    }
+  ) => void;
 }) {
   return (
     <textarea

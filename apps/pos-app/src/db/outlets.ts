@@ -33,31 +33,71 @@ export async function getOutletName(): Promise<string | null> {
 }
 
 export interface OutletReceiptHeader {
+  /** Derived print header: receiptName, else "Merchant - Outlet". */
   readonly address: string | null;
-  readonly name: string | null;
+  readonly merchantName: string;
+  readonly name: string;
+  readonly outletAddress: string | null;
+  readonly outletId: string;
+  readonly outletName: string;
+  readonly receiptAddress: string | null;
+  readonly receiptName: string | null;
 }
 
-/** Header for the printed struk: receiptName falls back to the outlet
-    name, plus the receipt address — both synced outlet fields. */
+/** Header for the printed struk: receiptName falls back to
+    "Merchant - Outlet" (e.g. "Warmindo Titik Temu - Pusat"); address
+    falls back to the outlet address. All synced outlet fields. */
 export async function getOutletReceiptHeader(): Promise<OutletReceiptHeader> {
   const outletId = currentOutletId();
   if (!outletId) {
-    return { address: null, name: null };
+    return {
+      address: null,
+      merchantName: "",
+      name: "",
+      outletAddress: null,
+      outletId: "",
+      outletName: "",
+      receiptAddress: null,
+      receiptName: null,
+    };
   }
   const rows = await db
     .select({
-      address: TABLE.outlets.receiptAddress,
-      name: TABLE.outlets.receiptName,
-      outletName: TABLE.outlets.name,
+      address: TABLE.outlets.address,
+      id: TABLE.outlets.id,
+      merchantName: TABLE.merchants.name,
+      name: TABLE.outlets.name,
+      receiptAddress: TABLE.outlets.receiptAddress,
+      receiptName: TABLE.outlets.receiptName,
     })
     .from(TABLE.outlets)
+    .innerJoin(
+      TABLE.merchants,
+      eq(TABLE.outlets.merchantId, TABLE.merchants.id)
+    )
     .where(eq(TABLE.outlets.id, outletId));
   const row = rows[0];
+  if (!row) {
+    return {
+      address: null,
+      merchantName: "",
+      name: "",
+      outletAddress: null,
+      outletId: "",
+      outletName: "",
+      receiptAddress: null,
+      receiptName: null,
+    };
+  }
   return {
-    address: row?.address ?? null,
-    // receiptName ("Warung Bu Tanti — Cabang Sukajadi") falls back to the
-    // plain outlet name when the receipt-specific one is unset.
-    name: row?.name || row?.outletName || null,
+    address: row.receiptAddress || row.address,
+    merchantName: row.merchantName,
+    name: row.receiptName || `${row.merchantName} - ${row.name}`,
+    outletAddress: row.address,
+    outletId: row.id,
+    outletName: row.name,
+    receiptAddress: row.receiptAddress,
+    receiptName: row.receiptName,
   };
 }
 
@@ -89,9 +129,10 @@ export interface OutletDetails {
 export async function listOutletDetails(): Promise<readonly OutletDetails[]> {
   const merchantId = currentMerchantId();
   if (!merchantId) {
+    outletLogger.warn("list_skipped_no_merchant");
     return [];
   }
-  return await db
+  const rows = await db
     .select({
       id: TABLE.outlets.id,
       name: TABLE.outlets.name,
@@ -107,6 +148,11 @@ export async function listOutletDetails(): Promise<readonly OutletDetails[]> {
       )
     )
     .orderBy(asc(TABLE.outlets.name));
+  outletLogger.info("list_loaded", {
+    count: rows.length,
+    merchant_id: merchantId,
+  });
+  return rows;
 }
 
 /** Edit one outlet's identity + struk fields; rides the sync outbox. */

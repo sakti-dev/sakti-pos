@@ -1,6 +1,7 @@
-import { createSignal } from "solid-js";
+import { createResource, createSignal } from "solid-js";
 import { toast } from "solid-sonner";
 import { Button } from "~/components/ui/button";
+import { getOutletReceiptHeader, saveOutletDetails } from "~/db/outlets";
 import {
   getReceiptSettings,
   type ReceiptSettings,
@@ -15,6 +16,7 @@ import {
   FormGroup,
   FormInput,
   FormLabel,
+  FormTextarea,
   SectionCard,
   ToggleRow,
 } from "./primitives";
@@ -22,13 +24,16 @@ import {
 const log = createLogger({ domain: "PRINTER", module: "receipt-settings" });
 
 /**
- * Pengaturan Struk — REAL settings persisted on this device
- * (localStorage `umkm:receipt-settings`) and read by the thermal-print
- * formatters. Header/footer shape the printed struk; Cetak Otomatis
- * gates the auto-print after a payment is approved.
+ * Pengaturan Struk — header/footer text + print toggles persisted on this
+ * device (localStorage), plus the struk identity of the ACTIVE cabang
+ * (nama/alamat di struk — synced outlet fields, prefilled with
+ * "Nama Bisnis - Cabang", e.g. "Warmindo Titik Temu - Pusat").
  */
 export function SectionReceipt() {
   const [settings, setSettings] = createSignal(getReceiptSettings());
+  const [header, { refetch: refetchHeader }] = createResource(() =>
+    getOutletReceiptHeader()
+  );
   const [saving, setSaving] = createSignal(false);
 
   const update = (patch: Partial<ReceiptSettings>): void => {
@@ -37,12 +42,47 @@ export function SectionReceipt() {
     saveReceiptSettings(next);
   };
 
-  const save = () => {
+  const [receiptNameDraft, setReceiptNameDraft] = createSignal<string>();
+  const [receiptAddressDraft, setReceiptAddressDraft] = createSignal<string>();
+
+  const save = async () => {
     setSaving(true);
     try {
       saveReceiptSettings(settings());
+      // Struk identity — per ACTIVE cabang (synced outlet fields). Only
+      // written when the user actually changed them from the derived default.
+      const headerData = header();
+      if (headerData?.outletName) {
+        const nameDraft = receiptNameDraft();
+        const addressDraft = receiptAddressDraft();
+        const nameChanged =
+          nameDraft !== undefined &&
+          nameDraft.trim() !== headerData.name.trim();
+        const addressChanged =
+          addressDraft !== undefined &&
+          addressDraft.trim() !== (headerData.address ?? "").trim();
+        if (nameChanged || addressChanged) {
+          await saveOutletDetails({
+            address: headerData.outletAddress ?? "",
+            id: headerData.outletId,
+            name: headerData.outletName,
+            receiptAddress:
+              addressChanged && addressDraft
+                ? addressDraft.trim()
+                : headerData.receiptAddress,
+            receiptName:
+              nameChanged && nameDraft
+                ? nameDraft.trim()
+                : headerData.receiptName,
+          });
+          log.info("receipt_identity_saved", {
+            outlet_id: headerData.outletId,
+          });
+        }
+      }
       log.info("receipt_settings_saved");
       toast.success("Pengaturan struk tersimpan");
+      await refetchHeader();
     } catch (error) {
       log.warn("receipt_settings_save_failed", { error: String(error) });
       toast.error("Gagal menyimpan pengaturan struk");
@@ -60,6 +100,27 @@ export function SectionReceipt() {
         </CardDesc>
       </div>
       <FormGrid>
+        <FormGroup fullWidth>
+          <FormLabel>Nama di Struk</FormLabel>
+          <FormInput
+            onInput={(e) => setReceiptNameDraft(e.currentTarget.value)}
+            placeholder={
+              header()
+                ? `${header()?.merchantName} - ${header()?.outletName}`
+                : "Nama Bisnis - Cabang"
+            }
+            value={receiptNameDraft() ?? header()?.name ?? ""}
+          />
+        </FormGroup>
+        <FormGroup fullWidth>
+          <FormLabel>Alamat di Struk</FormLabel>
+          <FormTextarea
+            onInput={(e) => setReceiptAddressDraft(e.currentTarget.value)}
+            placeholder="Alamat cabang"
+            rows={2}
+            value={receiptAddressDraft() ?? header()?.address ?? ""}
+          />
+        </FormGroup>
         <FormGroup fullWidth>
           <FormLabel>Teks Header Struk</FormLabel>
           <FormInput
@@ -94,14 +155,18 @@ export function SectionReceipt() {
         <Button
           disabled={saving()}
           look="outline"
-          onClick={() => update(getReceiptSettings())}
+          onClick={() => {
+            setReceiptNameDraft(undefined);
+            setReceiptAddressDraft(undefined);
+            update(getReceiptSettings());
+          }}
           tone="neutral"
           type="button"
         >
           Batal
         </Button>
-        <Button disabled={saving()} onClick={() => save()} type="button">
-          Simpan Perubahan
+        <Button disabled={saving()} onClick={() => void save()} type="button">
+          {saving() ? "Menyimpan…" : "Simpan Perubahan"}
         </Button>
       </BtnRow>
     </SectionCard>

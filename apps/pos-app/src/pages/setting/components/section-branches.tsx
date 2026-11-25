@@ -152,33 +152,6 @@ function BranchEditor(props: {
               value={draft().address}
             />
           </label>
-          <p class="font-semibold text-caption-sm text-muted-foreground uppercase">
-            Struk
-          </p>
-          <label class="flex flex-col gap-1">
-            <span class="text-caption text-muted-foreground">
-              Nama di struk (kosong = nama cabang)
-            </span>
-            <input
-              class="h-[42px] rounded-xl border border-border bg-card px-3.5 font-[inherit] text-body-sm text-foreground outline-none transition-shadow duration-200 focus:border-primary/30 focus:ring-2 focus:ring-primary/10"
-              data-testid={`branch-receipt-name-${props.branch.id}`}
-              onInput={(e) => set({ receiptName: e.currentTarget.value })}
-              placeholder="mis. Bu Tanti — Sukajadi"
-              value={draft().receiptName}
-            />
-          </label>
-          <label class="flex flex-col gap-1">
-            <span class="text-caption text-muted-foreground">
-              Alamat di struk (kosong = alamat cabang)
-            </span>
-            <textarea
-              class="rounded-xl border border-border bg-card px-3.5 py-2 font-[inherit] text-body-sm text-foreground outline-none transition-shadow duration-200 focus:border-primary/30 focus:ring-2 focus:ring-primary/10"
-              data-testid={`branch-receipt-address-${props.branch.id}`}
-              onInput={(e) => set({ receiptAddress: e.currentTarget.value })}
-              rows={2}
-              value={draft().receiptAddress}
-            />
-          </label>
           <Button
             data-testid={`branch-save-${props.branch.id}`}
             disabled={!dirty() || saving()}
