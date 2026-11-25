@@ -60,14 +60,28 @@ case "$TARGET" in
     ;;
 esac
 
-# Optional: build against a specific API (e.g. first deploy):
-#   API_URL=https://nata-pos.hieka.id ./scripts/build-apk
-# Leaves dev defaults (http://192.168.1.2:3001) unset otherwise.
+# API target: defaults to the production API. For LAN development pass an
+# explicit DEV=1 (any value), optionally with API_URL:
+#   ./scripts/build-apk                              -> prod API (default)
+#   DEV=1 ./scripts/build-apk                        -> http://192.168.1.2:3001
+#   DEV=1 API_URL=http://192.168.9.9:3001 ./scripts/build-apk
+PROD_API_URL="https://umkm-smart.hieka.id"
+DEV_FALLBACK_API_URL="http://192.168.1.2:3001"
 if [ -n "${API_URL:-}" ]; then
-  export VITE_API_URL="$API_URL"
-  export SAKTI_API_URL="$API_URL"
+  : # explicit override wins (DEV=1 not needed)
+elif [ -n "${DEV:-}" ]; then
+  API_URL="${DEV_API_URL:-$DEV_FALLBACK_API_URL}"
+else
+  API_URL="$PROD_API_URL"
+fi
+export VITE_API_URL="$API_URL"
+export SAKTI_API_URL="$API_URL"
+if [ "$API_URL" = "$PROD_API_URL" ]; then
   APK_NAME="sakti-pos-prod"
-  echo "==> Building against API: $API_URL"
+  echo "==> Building against PROD API: $API_URL"
+else
+  APK_NAME="sakti-pos"
+  echo "==> Building against DEV API: $API_URL"
 fi
 
 echo "==> Building release APK ($TARGET)..."

@@ -432,8 +432,8 @@ if (buildApk) {
   }
   log("APK ready (sakti-pos-prod-*.apk)");
 } else {
-  console.log(`\nDevice (APK) build — pass --apk or set before building:
-  VITE_API_URL=${apiUrl}
-  VITE_AI_URL=${aiUrl}
+  console.log(`\nDevice (APK) build — pass --apk, or build manually:
+  bash scripts/build-apk --target aarch64 --install   # prod API is the default
+  DEV=1 bash scripts/build-apk                        # LAN dev API instead
 `);
 }
