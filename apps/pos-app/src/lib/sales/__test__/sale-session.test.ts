@@ -190,13 +190,13 @@ describe("sale session", () => {
     expect(order.payment.method).toBe("qris_static");
   });
 
-  it("commit for a QRIS Dinamis method pays exactly the total", async () => {
+  it("commit for a QRIS method pays exactly the total", async () => {
     addToCart(product({ id: "prod-1", price: 100_000 }), "minuman");
-    setPayment({ method: "qris_dynamic" });
+    setPayment({ method: "qris_static" });
     const order = await commit();
     expect(order.paid).toBe(order.total);
     expect(order.change).toBe(0);
-    expect(order.payment.method).toBe("qris_dynamic");
+    expect(order.payment.method).toBe("qris_static");
   });
 
   it("commit throws on an empty cart", async () => {
@@ -213,7 +213,7 @@ describe("sale session", () => {
 
   it("clearCart resets both cart and payment", () => {
     addToCart(product(), "minuman");
-    setPayment({ method: "qris_dynamic", customerName: "Budi" });
+    setPayment({ method: "qris_static", customerName: "Budi" });
     clearCart();
     expect(getCart()).toHaveLength(0);
     expect(getPayment().customerName).toBeUndefined();

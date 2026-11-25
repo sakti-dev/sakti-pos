@@ -52,12 +52,8 @@ export default function PaymentPage() {
   const qrisPayload = () => settings()?.qrisStaticPayload ?? null;
   const availableMethods = (): readonly PayMethod[] => {
     const methods: PayMethod[] = ["cash"];
-    const payload = qrisPayload();
-    if (payload && settings()?.qrisStatisEnabled) {
+    if (qrisPayload() && settings()?.qrisStatisEnabled) {
       methods.push("qris_static");
-    }
-    if (payload && settings()?.qrisDinamisEnabled) {
-      methods.push("qris_dynamic");
     }
     return methods;
   };
@@ -72,8 +68,7 @@ export default function PaymentPage() {
     cart().length > 0 &&
     (method() === "cash" ? cashNum() >= total() && cashNum() > 0 : true);
 
-  const isQris = () =>
-    method() === "qris_static" || method() === "qris_dynamic";
+  const isQris = () => method() === "qris_static";
   const confirmLabel = () =>
     method() === "cash" ? "Konfirmasi Pembayaran" : "Tampilkan QR";
 

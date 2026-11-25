@@ -66,8 +66,7 @@ const formatDayLabel = (iso: string): string => {
 const METHOD_LABELS: Record<string, string> = {
   cash: "Tunai",
   qris: "QRIS",
-  qris_static: "QRIS Statis",
-  qris_dynamic: "QRIS Dinamis",
+  qris_static: "QRIS",
 };
 
 /** Theme-aware chart palette — reactive to the color-mode signal. */

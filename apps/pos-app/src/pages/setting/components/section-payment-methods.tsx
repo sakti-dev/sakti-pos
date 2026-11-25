@@ -41,18 +41,14 @@ export function SectionPaymentMethods() {
     return `${count} aplikasi dipantau${granted ? " · aktif" : ""}`;
   };
 
-  const handleToggle = async (mode: QRISTargetMode, next: boolean) => {
+  const handleToggle = async (next: boolean) => {
     if (next && !hasPayload()) {
-      setWalkthrough({ initialStep: 1, target: mode });
+      setWalkthrough({ initialStep: 1, target: "qris_statis" });
       return;
     }
     try {
-      await upsertPaymentSettings(
-        mode === "qris_statis"
-          ? { qrisStatisEnabled: next }
-          : { qrisDinamisEnabled: next }
-      );
-      logger.info("PAYMENT_METHOD_TOGGLED", { mode, next });
+      await upsertPaymentSettings({ qrisStatisEnabled: next });
+      logger.info("PAYMENT_METHOD_TOGGLED", { next });
       await refetch();
     } catch (error) {
       logger.error("PAYMENT_METHOD_TOGGLE_FAILED", { error: String(error) });
@@ -77,15 +73,9 @@ export function SectionPaymentMethods() {
       />
       <ToggleRow
         checked={settings()?.qrisStatisEnabled ?? false}
-        desc="Tampilkan QRIS cetakan Anda; pelanggan pindai lalu kasir konfirmasi."
-        onChange={(next) => handleToggle("qris_statis", next)}
-        title="QRIS Statis"
-      />
-      <ToggleRow
-        checked={settings()?.qrisDinamisEnabled ?? false}
-        desc="QR dengan total belanja tersemat, dibuat otomatis dari QRIS Statis Anda."
-        onChange={(next) => handleToggle("qris_dinamis", next)}
-        title="QRIS Dinamis"
+        desc="QR dari QRIS Statis Anda dengan total belanja tersemat; pelanggan pindai lalu kasir konfirmasi."
+        onChange={(next) => handleToggle(next)}
+        title="QRIS"
       />
 
       <Show

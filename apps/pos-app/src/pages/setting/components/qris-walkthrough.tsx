@@ -153,12 +153,7 @@ export function QRISWalkthrough(props: QRISWalkthroughProps) {
     setSaving(true);
     try {
       await upsertPaymentSettings({
-        ...(props.targetMode === "qris_statis"
-          ? { qrisStatisEnabled: true }
-          : {}),
-        ...(props.targetMode === "qris_dinamis"
-          ? { qrisDinamisEnabled: true }
-          : {}),
+        qrisStatisEnabled: true,
         qrisStaticPayload: current,
       });
       logger.info("QRIS_WALKTHROUGH_SAVED", { target: props.targetMode });
@@ -195,7 +190,7 @@ export function QRISWalkthrough(props: QRISWalkthroughProps) {
           onBack={props.onClose}
           onNext={() => setStep(2)}
           step={1}
-          subtitle="Satu pemindaian QRIS Statis mengaktifkan dua metode pembayaran."
+          subtitle="QR dari QRIS Statis Anda dengan total belanja tersemat."
           title="Pindai QRIS Statis Anda"
           total={4}
         >
@@ -217,11 +212,10 @@ export function QRISWalkthrough(props: QRISWalkthroughProps) {
               <ScannerIcon class="size-10 shrink-0 text-primary" />
               <div>
                 <p class="font-medium text-body-sm text-foreground">
-                  Sekali pindai, dua metode aktif
+                  Total otomatis tersemat
                 </p>
                 <p class="mt-1 text-body-sm text-muted-foreground leading-relaxed">
-                  QRIS Statis menampilkan QR Anda apa adanya. QRIS Dinamis
-                  otomatis menyematkan total belanja ke QR — pelanggan cukup
+                  Total belanja disematkan otomatis ke QR — pelanggan cukup
                   pindai dan bayar sesuai jumlahnya.
                 </p>
               </div>

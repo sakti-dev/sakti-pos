@@ -30,7 +30,6 @@ import {
 } from "~/lib/qris/detection";
 import * as sale from "~/lib/sales/sale-session";
 import { cn, createLogger, formatRupiah } from "~/lib/utils";
-import type { PayMethod } from "../components/payment-method";
 import { QRisQR } from "../components/qris-qr";
 
 const logger = createLogger({ domain: "QRIS", module: "pay-screen" });
@@ -53,20 +52,17 @@ export default function QrisPayScreen() {
   const [committing, setCommitting] = createSignal(false);
   const [commitError, setCommitError] = createSignal(false);
 
-  const method = () => sale.getPayment().method as PayMethod;
-
   const payload = () => {
     const base = settings()?.qrisStaticPayload ?? null;
     if (!base) {
       return null;
     }
-    if (method() === "qris_dynamic") {
-      if (!Number.isInteger(total()) || total() <= 0) {
-        return null;
-      }
-      return toDynamic(base, total());
+    // Single QRIS method: total embedded into the static payload
+    // (client-side EMV conversion, see lib/qris/converter).
+    if (!Number.isInteger(total()) || total() <= 0) {
+      return null;
     }
-    return base;
+    return toDynamic(base, total());
   };
 
   onMount(() => {
@@ -150,12 +146,7 @@ export default function QrisPayScreen() {
         </div>
 
         <p class="max-w-sm text-center text-body-sm text-faint-foreground">
-          <Show
-            fallback="Minta pelanggan pindai QRIS Anda, lalu konfirmasi setelah dibayar."
-            when={method() === "qris_dynamic"}
-          >
-            Total sudah tersemat di QR — pelanggan cukup pindai dan bayar.
-          </Show>
+          Total sudah tersemat di QR — pelanggan cukup pindai dan bayar.
         </p>
 
         <Show

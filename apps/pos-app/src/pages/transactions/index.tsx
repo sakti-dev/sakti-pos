@@ -27,12 +27,14 @@ import { currentUser, currentUserRole } from "~/lib/auth/session";
 import { useOrientation } from "~/lib/ui/use-orientation";
 import { createLogger, formatItems, formatRupiah } from "~/lib/utils";
 
-const METHOD_META = {
+const METHOD_META: Record<
+  string,
+  { Icon: typeof BanknoteIcon; label: string }
+> = {
   cash: { Icon: BanknoteIcon, label: "Tunai" },
   qris: { Icon: QrCodeIcon, label: "QRIS" },
-  qris_static: { Icon: QrCodeIcon, label: "QRIS Statis" },
-  qris_dynamic: { Icon: QrCodeIcon, label: "QRIS Dinamis" },
-} as const;
+  qris_static: { Icon: QrCodeIcon, label: "QRIS" },
+};
 
 const cancelLogger = createLogger({
   domain: "POS",

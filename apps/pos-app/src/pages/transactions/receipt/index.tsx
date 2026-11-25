@@ -31,8 +31,7 @@ const METHOD_META: Record<
   { Icon: typeof BanknoteIcon; label: string }
 > = {
   cash: { Icon: BanknoteIcon, label: "Tunai" },
-  qris_static: { Icon: QrCodeIcon, label: "QRIS Statis" },
-  qris_dynamic: { Icon: QrCodeIcon, label: "QRIS Dinamis" },
+  qris_static: { Icon: QrCodeIcon, label: "QRIS" },
 };
 
 /* ── formatting helpers ── */
@@ -190,7 +189,7 @@ export default function Receipt() {
                 </div>
               </div>
             </div>
-            <div class="shrink-0 rounded-full bg-muted px-2.5 py-1 font-semibold text-caption-sm text-muted-foreground uppercase whitespace-nowrap tracking-wider">
+            <div class="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 font-semibold text-caption-sm text-muted-foreground uppercase tracking-wider">
               {txNum}
             </div>
           </div>
@@ -201,7 +200,7 @@ export default function Receipt() {
               <span class="font-medium text-caption-sm text-muted-foreground uppercase tracking-wider">
                 Tanggal
               </span>
-              <span class="font-medium whitespace-nowrap text-body-sm text-foreground">
+              <span class="whitespace-nowrap font-medium text-body-sm text-foreground">
                 {dateStr}
               </span>
             </div>

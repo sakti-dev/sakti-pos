@@ -1,6 +1,6 @@
 import type { Component } from "solid-js";
 import { createEffect, For, Show } from "solid-js";
-import { BanknoteIcon, QrCodeIcon, ScannerIcon } from "~/assets";
+import { BanknoteIcon, QrCodeIcon } from "~/assets";
 import { Button } from "~/components/ui/button";
 import { Numpad } from "~/components/ui/numpad";
 import { TabButton } from "~/components/ui/tabs";
@@ -88,8 +88,7 @@ const methodOptions: readonly {
   label: string;
 }[] = [
   { key: "cash", Icon: BanknoteIcon, label: "Tunai" },
-  { key: "qris_static", Icon: QrCodeIcon, label: "QRIS Statis" },
-  { key: "qris_dynamic", Icon: ScannerIcon, label: "QRIS Dinamis" },
+  { key: "qris_static", Icon: QrCodeIcon, label: "QRIS" },
 ] as const;
 
 interface PaymentMethodProps {
@@ -362,19 +361,12 @@ export const PaymentMethod = (props: PaymentMethodProps) => {
         </div>
       </Show>
 
-      {/* QRIS Statis / Dinamis */}
-      <Show
-        when={props.method === "qris_static" || props.method === "qris_dynamic"}
-      >
+      {/* QRIS */}
+      <Show when={props.method === "qris_static"}>
         <div class="mt-5 flex flex-col items-center py-6">
           <div class="text-center text-body-sm text-faint-foreground">
-            <Show
-              fallback="Tekan Tampilkan QR di bawah untuk layar pindai pelanggan."
-              when={props.method === "qris_dynamic"}
-            >
-              Total {formatRupiah(props.total)} akan tersemat di QR — pelanggan
-              cukup pindai dan bayar.
-            </Show>
+            Total {formatRupiah(props.total)} akan tersemat di QR — pelanggan
+            cukup pindai dan bayar.
           </div>
         </div>
       </Show>

@@ -372,13 +372,7 @@ export class DrizzleOrderRepository implements OrderRepository {
 }
 
 function toPayMethod(value: string): CompletedOrder["payment"]["method"] {
-  if (value === "qris_static" || value === "qris_dynamic") {
-    return value;
-  }
-  if (value === "qris") {
-    return "qris_static";
-  }
-  return "cash";
+  return value === "qris_static" ? "qris_static" : "cash";
 }
 
 function rowToCompletedOrder(

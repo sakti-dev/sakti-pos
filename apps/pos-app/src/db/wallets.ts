@@ -511,7 +511,7 @@ export async function executeWalletTransfer(
 
 /**
  * Resolve the wallet a sale deposits into: cash → the outlet's default cash
- * wallet; qris_static/qris_dynamic → the QRIS wallet. Read-only — default
+ * wallet; qris_static → the QRIS wallet. Read-only — default
  * wallets are the server's startup concern; a miss skips the deposit with
  * a loud log (the sale itself is never blocked).
  */

@@ -31,8 +31,7 @@ const centeredLines = (text: string): readonly string[] =>
 const METHOD_LABELS: Record<string, string> = {
   cash: "Tunai",
   qris: "QRIS",
-  qris_static: "QRIS Statis",
-  qris_dynamic: "QRIS Dinamis",
+  qris_static: "QRIS",
 };
 
 const stamp = (order: CompletedOrder): string => {

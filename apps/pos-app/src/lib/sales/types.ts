@@ -51,7 +51,7 @@ export interface CartLine {
   qty: number;
 }
 
-export type PayMethod = "cash" | "qris_static" | "qris_dynamic";
+export type PayMethod = "cash" | "qris_static";
 
 /** Payment details collected on the payment screen. */
 export interface PaymentDetails {

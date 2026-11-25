@@ -17,10 +17,7 @@ export const MoneyHero = () => {
   const stats = () => statsQuery.data();
   const amount = () => formatRupiah((stats()?.totalMinorUnits ?? 0) / 100);
   const cashCount = () => stats()?.byMethod.cash ?? 0;
-  const qrisCount = () =>
-    (stats()?.byMethod.qris_static ?? 0) +
-    (stats()?.byMethod.qris_dynamic ?? 0) +
-    (stats()?.byMethod.qris ?? 0);
+  const qrisCount = () => stats()?.byMethod.qris_static ?? 0;
   const orderCount = () => stats()?.count ?? 0;
 
   return (
