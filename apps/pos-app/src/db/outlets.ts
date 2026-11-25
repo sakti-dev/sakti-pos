@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import { and, asc, eq } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import {
+  currentMerchantId,
   currentOutletId,
   DEFAULT_CHARGE_CONFIG,
   type OutletChargeConfig,
@@ -74,6 +75,74 @@ export async function listActiveOutlets(
       )
     )
     .orderBy(asc(TABLE.outlets.name));
+}
+
+export interface OutletDetails {
+  readonly address: string | null;
+  readonly id: string;
+  readonly name: string;
+  readonly receiptAddress: string | null;
+  readonly receiptName: string | null;
+}
+
+/** All active outlets with their editable details (Cabang section). */
+export async function listOutletDetails(): Promise<readonly OutletDetails[]> {
+  const merchantId = currentMerchantId();
+  if (!merchantId) {
+    return [];
+  }
+  return await db
+    .select({
+      id: TABLE.outlets.id,
+      name: TABLE.outlets.name,
+      address: TABLE.outlets.address,
+      receiptAddress: TABLE.outlets.receiptAddress,
+      receiptName: TABLE.outlets.receiptName,
+    })
+    .from(TABLE.outlets)
+    .where(
+      and(
+        eq(TABLE.outlets.merchantId, merchantId),
+        eq(TABLE.outlets.isActive, true)
+      )
+    )
+    .orderBy(asc(TABLE.outlets.name));
+}
+
+/** Edit one outlet's identity + struk fields; rides the sync outbox. */
+export async function saveOutletDetails(input: {
+  readonly address: string;
+  readonly id: string;
+  readonly name: string;
+  readonly receiptAddress: string | null;
+  readonly receiptName: string | null;
+}): Promise<void> {
+  const now = new Date().toISOString();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const updated = await tx
+      .update(TABLE.outlets)
+      .set({
+        address: input.address,
+        isSynced: false,
+        name: input.name,
+        receiptAddress: input.receiptAddress,
+        receiptName: input.receiptName,
+        updatedAt: now,
+      })
+      .where(eq(TABLE.outlets.id, input.id))
+      .returning({ id: TABLE.outlets.id });
+
+    const row = updated[0];
+    if (!row) {
+      throw new Error("outlets: update matched no row");
+    }
+
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: row.id,
+      table: TABLE.outlets,
+    });
+  });
 }
 
 export function isValidPercent(value: unknown): value is number {

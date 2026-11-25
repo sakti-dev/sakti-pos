@@ -35,6 +35,7 @@ import OnboardingPage from "./pages/onboarding";
 import SettingPage from "./pages/setting";
 import AddMemberPage from "./pages/setting/add-member";
 import { SectionAbout } from "./pages/setting/components/section-about";
+import { SectionBranches } from "./pages/setting/components/section-branches";
 import { SectionBusiness } from "./pages/setting/components/section-business";
 import { SectionDevices } from "./pages/setting/components/section-devices";
 import { SectionDompet } from "./pages/setting/components/section-dompet";
@@ -99,8 +100,24 @@ export default function AppRoutes() {
       <Route component={ExperimentPage} path="/experiment" />
       <Route component={Transactions} path="/transactions" />
       <Route component={SettingPage} path="/setting">
-        <Route component={SectionBusiness} path="/" />
-        <Route component={SectionBusiness} path="/business" />
+        <Route
+          component={() => (
+            <>
+              <SectionBusiness />
+              <SectionBranches />
+            </>
+          )}
+          path="/"
+        />
+        <Route
+          component={() => (
+            <>
+              <SectionBusiness />
+              <SectionBranches />
+            </>
+          )}
+          path="/business"
+        />
         <Route component={SectionGeneral} path="/general" />
         <Route component={SectionDompet} path="/dompet" />
         <Route component={SectionTax} path="/tax" />
