@@ -1,4 +1,5 @@
 import type { CompletedOrder } from "~/lib/sales/types";
+import { getOutletReceiptHeader } from "~/db/outlets";
 import { createLogger } from "~/lib/utils";
 import { getSavedPrinters, printReceipt } from "./printer";
 import { getReceiptSettings, type ReceiptSettings } from "./receipt-settings";
@@ -40,12 +41,36 @@ const stamp = (order: CompletedOrder): string => {
   return `${date} ${time}`;
 };
 
-/** ESC/POS-markup text for the customer receipt (58 mm). */
+/** ESC/POS-markup text for the customer receipt (58 mm). Header = the
+    outlet (nama toko/cabang + alamat); footer = receipt footer text +
+    the UMKM Smart brand line. */
 export function formatReceiptText(
   order: CompletedOrder,
-  settings: ReceiptSettings = getReceiptSettings()
+  settings: ReceiptSettings = getReceiptSettings(),
+  header: { address?: string | null; name?: string | null } = {}
 ): string {
-  const lines: string[] = [`[C]<b>${BRAND}</b>`, `[C]${stamp(order)}`];
+  const lines: string[] = [];
+  if (header.name?.trim()) {
+    lines.push(`[C]<b>${header.name.trim()}</b>`);
+  }
+  if (header.address?.trim()) {
+    // Wrap long addresses into centered 32-column lines.
+    const words = header.address.trim().split(/\s+/);
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (candidate.length > WIDTH) {
+        lines.push(`[C]${current}`);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) {
+      lines.push(`[C]${current}`);
+    }
+  }
+  lines.push(`[C]${stamp(order)}`);
   if (settings.headerText.trim()) {
     lines.push(`[C]${settings.headerText.trim()}`);
   }
@@ -77,6 +102,7 @@ export function formatReceiptText(
   }
   lines.push("");
   lines.push(`[C]${settings.footerText.trim() || "Terima kasih!"}`);
+  lines.push(`[C]${BRAND}`);
   return lines.join("\n");
 }
 
@@ -112,7 +138,8 @@ export async function autoPrintReceipt(
     return "no-printer";
   }
   try {
-    await printReceipt(printer.address, formatReceiptText(order));
+    const header = await getOutletReceiptHeader();
+    await printReceipt(printer.address, formatReceiptText(order, undefined, header));
     log.info("receipt_auto_printed", { order_id: order.id });
     return "printed";
   } catch (error) {

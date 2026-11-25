@@ -13,6 +13,7 @@ import { SafeAreaShell } from "~/components/layout/safe-area-shell";
 import { Button } from "~/components/ui/button";
 import { getSavedPrinters, printReceipt } from "~/lib/hardware/printer";
 import { formatReceiptText } from "~/lib/hardware/receipt-print";
+import { getOutletReceiptHeader } from "~/db/outlets";
 import { orderRepository } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { CompletedOrder } from "~/lib/sales/types";
@@ -118,7 +119,11 @@ export default function Receipt() {
     }
     setPrinting(true);
     try {
-      await printReceipt(printer.address, formatReceiptText(order));
+      const header = await getOutletReceiptHeader();
+      await printReceipt(
+        printer.address,
+        formatReceiptText(order, undefined, header)
+      );
       printLogger.info("receipt_printed", { order_id: order.id });
       toast.success("Struk tercetak");
     } catch (error) {

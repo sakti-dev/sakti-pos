@@ -22,7 +22,12 @@ const order = {
 
 describe("formatReceiptText", () => {
   test("contains items, totals, payment and change", () => {
-    const text = formatReceiptText(order);
+    const text = formatReceiptText(order, undefined, {
+      address: "Jl. Merdeka No. 10, Sukajadi",
+      name: "Warung Bu Tanti",
+    });
+    expect(text).toContain("Warung Bu Tanti");
+    expect(text).toContain("Jl. Merdeka No. 10, Sukajadi");
     expect(text).toContain("UMKM Smart");
     expect(text).toContain("Terima kasih!");
     expect(text).toContain("2x Kopi Susu");

@@ -31,6 +31,35 @@ export async function getOutletName(): Promise<string | null> {
   return rows[0]?.name ?? null;
 }
 
+export interface OutletReceiptHeader {
+  readonly address: string | null;
+  readonly name: string | null;
+}
+
+/** Header for the printed struk: receiptName falls back to the outlet
+    name, plus the receipt address — both synced outlet fields. */
+export async function getOutletReceiptHeader(): Promise<OutletReceiptHeader> {
+  const outletId = currentOutletId();
+  if (!outletId) {
+    return { address: null, name: null };
+  }
+  const rows = await db
+    .select({
+      address: TABLE.outlets.receiptAddress,
+      name: TABLE.outlets.receiptName,
+      outletName: TABLE.outlets.name,
+    })
+    .from(TABLE.outlets)
+    .where(eq(TABLE.outlets.id, outletId));
+  const row = rows[0];
+  return {
+    address: row?.address ?? null,
+    // receiptName ("Warung Bu Tanti — Cabang Sukajadi") falls back to the
+    // plain outlet name when the receipt-specific one is unset.
+    name: row?.name || row?.outletName || null,
+  };
+}
+
 /** Active outlets of the merchant — the switcher's list (owner/supervisor). */
 export async function listActiveOutlets(
   merchantId: string
