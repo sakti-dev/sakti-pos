@@ -79,7 +79,7 @@ export default function LaporanPage() {
   );
 
   return (
-    <SubPageShell backHref="/" title="Laporan">
+    <SubPageShell backHref="/" backTo="/" title="Laporan">
       <div class="flex flex-1 flex-col overflow-hidden">
         {/* Period control hugs the right at a sensible size. */}
         <div class="flex shrink-0 justify-end px-4 pt-4 lg:px-6">

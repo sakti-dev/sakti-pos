@@ -129,7 +129,7 @@ export const Sidebar = (props: SidebarProps) => {
           look="ghost"
           onClick={() => {
             logout();
-            navigate("/auth/pin");
+            navigate("/auth/pin", { replace: true });
           }}
           size="none"
           tone="danger"

@@ -19,6 +19,7 @@ import {
 import type { StaffRole } from "~/lib/auth/pin";
 import { ROLE_LABELS } from "~/lib/auth/roles";
 import { currentMerchantId, currentUserRole } from "~/lib/auth/session";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { shareHandover } from "~/lib/share";
 import { createLogger, describeError } from "~/lib/utils";
 
@@ -188,6 +189,7 @@ export default function AddMemberPage() {
   return (
     <SubPageShell
       backHref="/setting/teams"
+      backTo="/setting/teams"
       data-ssgoi-transition="/setting/teams/new"
       title={created() ? "Karyawan Terdaftar" : "Tambah Karyawan"}
     >
@@ -301,7 +303,7 @@ export default function AddMemberPage() {
                 <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
                   <Button
                     look="outline"
-                    onClick={() => navigate("/setting/teams")}
+                    onClick={() => goBackTo("/setting/teams")}
                     tone="neutral"
                     type="button"
                   >

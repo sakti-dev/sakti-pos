@@ -316,7 +316,11 @@ export default function CookTimerPage() {
   };
 
   return (
-    <SubPageShell backHref="/cooking-recipe" title="Timer Batch">
+    <SubPageShell
+      backHref="/cooking-recipe"
+      backTo="/cooking-recipe"
+      title="Timer Batch"
+    >
       <Show
         fallback={
           <Form

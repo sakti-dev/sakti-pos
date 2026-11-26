@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "@solidjs/router";
+import { useParams } from "@solidjs/router";
 import { FiShare2, FiUserX } from "solid-icons/fi";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
@@ -35,6 +35,7 @@ import {
   currentUserRole,
   setStaffPinLocal,
 } from "~/lib/auth/session";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { shareHandover } from "~/lib/share";
 import { createLogger, describeError } from "~/lib/utils";
 
@@ -75,7 +76,6 @@ function initialsOf(name: string): string {
 }
 
 export default function MemberDetailPage() {
-  const navigate = useNavigate();
   const params = useParams();
   const merchantId = currentMerchantId();
   const viewerRole = currentUserRole();
@@ -327,7 +327,7 @@ export default function MemberDetailPage() {
         toast.success(`${member()?.name ?? "Anggota"} dinonaktifkan`);
         detailLogger.info("member_deactivated", { staffId: params.id ?? "" });
         setDeactivateOpen(false);
-        navigate("/setting/teams");
+        goBackTo("/setting/teams");
       });
     } catch (err) {
       detailLogger.error("deactivate_failed", err, {
@@ -342,6 +342,7 @@ export default function MemberDetailPage() {
   return (
     <SubPageShell
       backHref="/setting/teams"
+      backTo="/setting/teams"
       data-ssgoi-transition="/setting/teams"
       title={member()?.name ?? "Detail Anggota"}
     >

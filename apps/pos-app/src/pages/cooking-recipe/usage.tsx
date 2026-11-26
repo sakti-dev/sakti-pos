@@ -166,7 +166,11 @@ export default function CookingRecipeUsagePage() {
   };
 
   return (
-    <SubPageShell backHref="/cooking-recipe" title={recipe()?.name ?? "Resep"}>
+    <SubPageShell
+      backHref="/cooking-recipe"
+      backTo="/cooking-recipe"
+      title={recipe()?.name ?? "Resep"}
+    >
       <div class="flex h-full flex-col overflow-hidden">
         <div class="flex-1 overflow-y-auto">
           <div class="flex flex-col gap-4 p-4">

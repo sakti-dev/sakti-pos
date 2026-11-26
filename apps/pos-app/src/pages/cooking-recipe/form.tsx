@@ -205,6 +205,7 @@ export default function CookingRecipeFormPage() {
   return (
     <SubPageShell
       backHref="/cooking-recipe"
+      onBack={() => navigate(-1)}
       title={formMode() === "update" ? "Update Resep" : "Buat Resep"}
     >
       <div class="flex h-full flex-col overflow-hidden">

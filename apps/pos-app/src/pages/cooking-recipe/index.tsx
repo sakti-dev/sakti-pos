@@ -50,7 +50,7 @@ export default function CookingRecipeListPage() {
   };
 
   return (
-    <SubPageShell backHref="/" title="Kalkulator Resep">
+    <SubPageShell backHref="/" backTo="/" title="Kalkulator Resep">
       <div class="flex min-h-dvh flex-col gap-4 p-4">
         <Button
           class="w-full"

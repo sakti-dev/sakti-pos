@@ -79,6 +79,7 @@ export default function SettingPage(props: RouteSectionProps) {
       {/* ── Mobile section route → full-screen SubPageShell ── */}
       <SubPageShell
         backHref="/setting"
+        backTo="/setting"
         data-ssgoi-transition={location.pathname}
         title={sectionTitle()}
       >

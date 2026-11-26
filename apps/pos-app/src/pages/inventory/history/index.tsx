@@ -92,6 +92,7 @@ export default function HistoryPage() {
   return (
     <SubPageShell
       backHref="/inventory"
+      backTo="/inventory"
       data-ssgoi-transition="/inventory/history"
       title="Riwayat Stok"
     >

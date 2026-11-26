@@ -128,6 +128,7 @@ export default function QrisPayScreen() {
   return (
     <SubPageShell
       backHref="/transactions/payment"
+      backTo="/transactions/payment"
       data-ssgoi-transition="/transactions/payment/qris"
       title="QRIS"
     >

@@ -155,6 +155,7 @@ export default function WalletRiwayatPage() {
   return (
     <SubPageShell
       backHref="/transactions/dompet"
+      backTo="/transactions/dompet"
       data-ssgoi-transition="/transactions/dompet/riwayat"
       title="Riwayat Dompet"
     >

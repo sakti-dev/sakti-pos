@@ -213,7 +213,7 @@ export default function AssistantPage() {
     online() && !busy() && !!threadId() && draft().trim().length > 0;
 
   return (
-    <SubPageShell backHref="/" title="Asisten AI">
+    <SubPageShell backHref="/" backTo="/" title="Asisten AI">
       <div class="flex flex-1 flex-col overflow-hidden">
         <Show when={!online()}>
           <div

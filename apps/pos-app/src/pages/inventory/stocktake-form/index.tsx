@@ -1,9 +1,9 @@
-import { useNavigate, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { StocktakeCount } from "./components/stocktake-count";
 
 export default function StocktakePage() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const scope = () =>
     params.scope === "ingredient" || params.scope === "retail"
@@ -18,12 +18,13 @@ export default function StocktakePage() {
   return (
     <SubPageShell
       backHref={backHref()}
+      backTo="/inventory"
       data-ssgoi-transition="/inventory/stocktake/new"
       title={title()}
     >
       <StocktakeCount
-        onCancel={() => navigate(backHref())}
-        onDone={() => navigate(backHref())}
+        onCancel={() => goBackTo("/inventory")}
+        onDone={() => goBackTo("/inventory")}
         scope={scope()}
       />
     </SubPageShell>

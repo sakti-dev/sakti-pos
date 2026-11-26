@@ -6,6 +6,7 @@ import {
   type StockTargetType,
 } from "~/db/inventory";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { goBackTo } from "~/lib/nav/history-stack";
 import type { EmptyState } from "./empty-state";
 import { varianceRows, varianceValue } from "./utils";
 
@@ -162,7 +163,7 @@ export function useStocktake(scope: StocktakeScope) {
     }
     if (kind === "empty") {
       if (isRetailScope()) {
-        navigate("/inventory?tab=retail");
+        goBackTo("/inventory");
         return;
       }
       navigate("/inventory/ingredient/new");

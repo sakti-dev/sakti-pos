@@ -120,6 +120,7 @@ export default function PaymentPage() {
   return (
     <SubPageShell
       backHref="/transactions/cash-register"
+      backTo="/transactions/cash-register"
       data-ssgoi-transition="/transactions/payment"
       title="Pembayaran"
     >

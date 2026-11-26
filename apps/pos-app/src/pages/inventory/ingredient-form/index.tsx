@@ -1,9 +1,4 @@
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "@solidjs/router";
+import { useLocation, useParams, useSearchParams } from "@solidjs/router";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
@@ -28,6 +23,7 @@ import {
   stopTracking,
 } from "~/db/inventory";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { normalizeUnit, unitLabel } from "~/lib/units";
 
 // Preset units: DB stores short codes; chips show friendly labels.
@@ -37,7 +33,6 @@ const UNIT_OPTIONS = ["g", "kg", "ml", "l", "pcs"] as const;
 export const PENDING_RECEIPT_ADD_KEY = "sakti:pending-receipt-add";
 
 export default function IngredientFormPage() {
-  const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
   const [searchParams] = useSearchParams();
@@ -159,7 +154,7 @@ export default function IngredientFormPage() {
       .then(() => stopTracking("ingredient", id))
       .then(() => {
         toast.success("Bahan dinonaktifkan — riwayat tetap tersimpan");
-        navigate("/inventory?tab=ingredient");
+        goBackTo("/inventory");
       })
       .catch((error: unknown) => {
         toast.error(
@@ -182,12 +177,12 @@ export default function IngredientFormPage() {
           PENDING_RECEIPT_ADD_KEY,
           JSON.stringify({ id, name: name().trim(), unit: unit() })
         );
-        navigate("/inventory/goods-receipt/new");
+        goBackTo("/inventory/goods-receipt/new");
         return;
       }
       await applyOpeningQty(id);
       toast.success(`Bahan ${name().trim()} ditambahkan`);
-      navigate("/inventory?tab=ingredient");
+      goBackTo("/inventory");
     };
 
     if (isEditing() && params.id) {
@@ -201,7 +196,7 @@ export default function IngredientFormPage() {
         .then(() => applyThreshold(editId))
         .then(() => {
           toast.success("Bahan diperbarui");
-          navigate("/inventory?tab=ingredient");
+          goBackTo("/inventory");
         })
         .catch((error: unknown) => {
           toast.error(
@@ -234,6 +229,7 @@ export default function IngredientFormPage() {
           ? "/inventory/goods-receipt/new"
           : "/inventory?tab=ingredient"
       }
+      backTo={fromReceipt() ? "/inventory/goods-receipt/new" : "/inventory"}
       data-ssgoi-transition={location.pathname}
       title={isEditing() ? "Ubah Bahan Baku" : "Bahan Baku Baru"}
     >
@@ -362,11 +358,9 @@ export default function IngredientFormPage() {
           <Button
             look="outline"
             onClick={() =>
-              navigate(
-                fromReceipt()
-                  ? "/inventory/goods-receipt/new"
-                  : "/inventory?tab=ingredient"
-              )
+              fromReceipt()
+                ? goBackTo("/inventory/goods-receipt/new")
+                : goBackTo("/inventory")
             }
             tone="neutral"
             type="button"

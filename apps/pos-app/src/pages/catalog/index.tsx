@@ -13,7 +13,7 @@ import { VariantTab } from "./components/variant-tab";
 
 export default function CatalogPage() {
   return (
-    <SubPageShell backHref="/" data-ssgoi-transition="/catalog" title="Katalog">
+    <SubPageShell backHref="/" backTo="/" data-ssgoi-transition="/catalog" title="Katalog">
       <div class="flex flex-1 flex-col overflow-hidden">
         <Tabs
           class="flex flex-1 flex-col overflow-hidden"
