@@ -161,6 +161,32 @@ export async function getDrawerSnapshot(): Promise<{
 }
 
 /**
+ * Home dashboard shift card: the shift plus its LIVE WINDOW SALES —
+ * cash and QRIS deposited within [openedAt, now), the same numbers the
+ * shift-close flow reconciles against. Wallet BALANCES are deliberately
+ * not shown here: they are cumulative drawer state (float, movements,
+ * reconciliation), a different quantity than per-method sales.
+ */
+export async function getShiftCardData(): Promise<{
+  cashMinorUnits: number;
+  expectedInDrawerMinorUnits: number;
+  qrisMinorUnits: number;
+  shift: CashShiftRow | null;
+}> {
+  const shift = await getOpenShift();
+  if (!shift) {
+    return {
+      cashMinorUnits: 0,
+      expectedInDrawerMinorUnits: 0,
+      qrisMinorUnits: 0,
+      shift: null,
+    };
+  }
+  const totals = await getShiftWindowTotals(shift);
+  return { ...totals, shift };
+}
+
+/**
  * Live totals for a shift's window [openedAt, now): cash sales and
  * informational QRIS sales come from the sale ledger; expected-in-drawer
  * is the Tunai wallet balance.

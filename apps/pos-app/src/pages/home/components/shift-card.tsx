@@ -1,8 +1,8 @@
 import { useNavigate } from "@solidjs/router";
 import dayjs from "dayjs";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import { WalletIcon } from "~/assets";
-import { getDrawerSnapshot } from "~/db/cash-shifts";
+import { getShiftCardData } from "~/db/cash-shifts";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { cn, formatRupiah } from "~/lib/utils";
 
@@ -10,22 +10,31 @@ import { cn, formatRupiah } from "~/lib/utils";
  * Toko open/close control on the home dashboard. Mirrors the cash-shift
  * state and routes to the register, which owns the open gate and the
  * setoran close flow (?closing=1) — one flow, two doorways.
+ *
+ * The strip shows SHIFT-WINDOW SALES (deposits since openedAt, cancelled
+ * orders net out via reversal entries) — the same numbers the close flow
+ * reconciles. Wallet balances are drawer state, not sales, and live in
+ * the close flow instead.
  */
 export const ShiftCard = () => {
   const navigate = useNavigate();
   const snapshotQuery = useDrizzleQuery(
-    ["drizzle", "cash-shifts", "drawer"],
-    () => getDrawerSnapshot()
+    ["drizzle", "cash-shifts", "card"],
+    () => getShiftCardData()
   );
   const snapshot = () => snapshotQuery.data();
   const shift = () => snapshot()?.shift ?? null;
   const open = () => shift() != null;
   const drawerLabel = () =>
     formatRupiah((snapshot()?.expectedInDrawerMinorUnits ?? 0) / 100);
-  const walletStrip = () => snapshot()?.wallets ?? [];
+  const cashLabel = () =>
+    formatRupiah((snapshot()?.cashMinorUnits ?? 0) / 100);
+  const qrisLabel = () =>
+    formatRupiah((snapshot()?.qrisMinorUnits ?? 0) / 100);
   const totalLabel = () =>
     formatRupiah(
-      walletStrip().reduce((sum, w) => sum + w.balanceMinorUnits, 0) / 100
+      ((snapshot()?.cashMinorUnits ?? 0) + (snapshot()?.qrisMinorUnits ?? 0)) /
+        100
     );
 
   const openedSince = () => {
@@ -82,19 +91,10 @@ export const ShiftCard = () => {
                   : "Mulai jualan untuk menerima transaksi"}
               </p>
             }
-            when={open() && walletStrip().length > 0}
+            when={open()}
           >
             <p class="mt-0.5 truncate text-caption text-muted-foreground">
-              <For each={walletStrip()}>
-                {(wallet, i) => (
-                  <>
-                    <Show when={i() > 0}> · </Show>
-                    {wallet.name} {formatRupiah(wallet.balanceMinorUnits / 100)}
-                  </>
-                )}
-              </For>
-              {" · Total "}
-              {totalLabel()}
+              Tunai {cashLabel()} · QRIS {qrisLabel()} · Total {totalLabel()}
             </p>
           </Show>
         </div>

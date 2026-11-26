@@ -262,6 +262,71 @@ export async function cancelOrder(input: {
       rowId: row.id,
       table: TABLE.orders,
     });
+
+    // Reverse the sale's wallet deposits — a cancellation hands the money
+    // back to the customer, so the drawer/wallets must not keep it. Mirror
+    // entries are negative "sale" ledger rows: they net the shift-window
+    // totals and the wallet balances without a new ledger type.
+    const deposits = await tx
+      .select({
+        amountMinorUnits: TABLE.walletTransactions.amountMinorUnits,
+        outletId: TABLE.walletTransactions.outletId,
+        walletId: TABLE.walletTransactions.walletId,
+      })
+      .from(TABLE.walletTransactions)
+      .where(
+        and(
+          eq(TABLE.walletTransactions.referenceId, input.orderId),
+          eq(TABLE.walletTransactions.type, "sale")
+        )
+      );
+
+    for (const deposit of deposits) {
+      const reversalAmount = deposit.amountMinorUnits * -1;
+      const [ledgerRow] = await tx
+        .insert(TABLE.walletTransactions)
+        .values({
+          id: crypto.randomUUID(),
+          outletId: deposit.outletId,
+          walletId: deposit.walletId,
+          type: "sale",
+          amountMinorUnits: reversalAmount,
+          category: null,
+          referenceId: input.orderId,
+          notes: "Pembatalan pesanan",
+          createdByStaffId: input.cancelledByStaffId,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      await getSyncClient().enqueueChange(tx, {
+        operation: "insert",
+        rowId: ledgerRow.id,
+        table: TABLE.walletTransactions,
+      });
+
+      const [wallet] = await tx
+        .select({
+          currentBalanceMinorUnits: TABLE.wallets.currentBalanceMinorUnits,
+        })
+        .from(TABLE.wallets)
+        .where(eq(TABLE.wallets.id, deposit.walletId));
+
+      await tx
+        .update(TABLE.wallets)
+        .set({
+          currentBalanceMinorUnits:
+            (wallet?.currentBalanceMinorUnits ?? 0) + reversalAmount,
+          isSynced: false,
+          updatedAt: now,
+        })
+        .where(eq(TABLE.wallets.id, deposit.walletId));
+      await getSyncClient().enqueueChange(tx, {
+        operation: "update",
+        rowId: deposit.walletId,
+        table: TABLE.wallets,
+      });
+    }
   });
 }
 
