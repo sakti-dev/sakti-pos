@@ -109,7 +109,7 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
                 </button>
               </>
             }
-            when={!holding()}
+            when={holding()}
           >
             <TextField onChange={setCustomerName} value={customerName()}>
               <TextFieldLabel>
