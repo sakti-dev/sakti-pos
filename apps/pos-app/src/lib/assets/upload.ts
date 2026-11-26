@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { fetch as httpFetch } from "@tauri-apps/plugin-http";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, TABLE } from "~/db/index";
 import { API_URL } from "~/lib/api/eden";
 import { getSyncClient } from "~/lib/api/sync";
@@ -35,10 +35,15 @@ export async function uploadSingleAsset(
   }
 
   const asset = rows[0];
-  if (asset.status !== "compressed") {
+  if (asset.status === "ready") {
+    // Already uploaded and marked — nothing to do.
     logger.warn("upload:wrong_status", { assetId, status: asset.status });
     return false;
   }
+  // "pending" and "failed"-recovered rows are uploadable too when their
+  // compressed file exists locally: baresync's server-wins pull can revert
+  // a freshly-marked-ready row to an older server state (the upload race),
+  // and the next queue pass must heal it instead of skipping forever.
 
   // Step 1: Get presigned upload URL (API does NOT write to DB)
   const presignRes = await httpFetch(
@@ -145,13 +150,17 @@ export async function uploadPendingAssets(
   merchantId: string,
   sessionToken: string
 ): Promise<number> {
+  // Any non-ready row is a candidate: "compressed" (compressed locally,
+  // upload pending) and "pending" (upload race — the local compressed file
+  // may exist even though the row state was reverted by a server-wins
+  // pull). uploadSingleAsset re-verifies the local file per asset.
   const pending = await db
     .select({ id: TABLE.assets.id })
     .from(TABLE.assets)
     .where(
       and(
         eq(TABLE.assets.merchantId, merchantId),
-        eq(TABLE.assets.status, "compressed")
+        inArray(TABLE.assets.status, ["pending", "compressed"])
       )
     );
 
