@@ -66,6 +66,48 @@ function optionalString(value: unknown): string | null {
   return null;
 }
 
+/** Enum whitelist — nullable variant (draft orders have no payment method). */
+function optionalEnum<T extends readonly string[]>(
+  value: unknown,
+  allowed: T,
+  field: string
+): T[number] | null {
+  const s = optionalString(value);
+  if (s === null) {
+    return null;
+  }
+  if (!(allowed as readonly string[]).includes(s)) {
+    throw new Error(`${field} must be one of: ${allowed.join(", ")}`);
+  }
+  return s as T[number];
+}
+
+/** Enum whitelist — required variant. */
+function requiredEnum<T extends readonly string[]>(
+  value: unknown,
+  allowed: T,
+  field: string
+): T[number] {
+  const s = requiredString(value, field);
+  if (!(allowed as readonly string[]).includes(s)) {
+    throw new Error(`${field} must be one of: ${allowed.join(", ")}`);
+  }
+  return s as T[number];
+}
+
+const ORDER_STATUSES = [
+  "draft",
+  "preparing",
+  "completed",
+  "cancelled",
+] as const;
+const PAYMENT_METHODS = [
+  "cash",
+  "qris",
+  "qris_static",
+  "qris_dynamic",
+] as const;
+
 function requiredNumber(value: unknown, field: string): number {
   if (typeof value === "number" && Number.isFinite(value)) {
     return value;
@@ -847,10 +889,12 @@ export const repository = createDrizzleSyncRepository({
           row.totalMinorUnits,
           "orders.totalMinorUnits"
         ),
-        paymentMethod: requiredString(
+        paymentMethod: optionalEnum(
           row.paymentMethod,
+          PAYMENT_METHODS,
           "orders.paymentMethod"
         ),
+        customerName: optionalString(row.customerName),
         amountPaidMinorUnits: optionalNumber(row.amountPaidMinorUnits),
         changeAmountMinorUnits: optionalNumber(row.changeAmountMinorUnits),
         taxMinorUnits: optionalNumber(row.taxMinorUnits) ?? 0,
@@ -859,7 +903,7 @@ export const repository = createDrizzleSyncRepository({
         taxPercentage: optionalNumber(row.taxPercentage) ?? 0,
         serviceChargePercentage:
           optionalNumber(row.serviceChargePercentage) ?? 0,
-        status: requiredString(row.status, "orders.status"),
+        status: requiredEnum(row.status, ORDER_STATUSES, "orders.status"),
         cancelledByStaffId: optionalString(row.cancelledByStaffId),
         approvedByStaffId: optionalString(row.approvedByStaffId),
         deletedAt: optionalString(row.deletedAt),
@@ -907,6 +951,7 @@ export const repository = createDrizzleSyncRepository({
               orderNumber: sql.raw("excluded.order_number"),
               totalMinorUnits: sql.raw("excluded.total_minor_units"),
               paymentMethod: sql.raw("excluded.payment_method"),
+              customerName: sql.raw("excluded.customer_name"),
               amountPaidMinorUnits: sql.raw("excluded.amount_paid_minor_units"),
               changeAmountMinorUnits: sql.raw(
                 "excluded.change_amount_minor_units"
