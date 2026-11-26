@@ -77,19 +77,29 @@ export function formatSyncSuccessMessage(result: SyncNowResult): string {
 // `recoverAssets` is imported from `~/lib/assets/recovery`.
 
 /** Download `ready` assets that lack a local cache file (uploaded by
-    another device) and store them in the image-pipeline cache. */
+    another device) and store them in the image-pipeline cache.
+    `HYDRATE_MAX_PER_PASS` spreads large backlogs across sync passes. */
+const HYDRATE_MAX_PER_PASS = 40;
+
 async function hydrateMissingAssets(): Promise<number> {
   const credential = await getSyncCredential();
   if (!credential) {
+    syncLogger.warn("asset_hydrate_skipped_no_credential");
     return 0;
   }
   const rows = await db
-    .select({ id: TABLE.assets.id })
+    .select({ id: TABLE.assets.id, contentHash: TABLE.assets.contentHash })
     .from(TABLE.assets)
     .where(eq(TABLE.assets.status, "ready"));
 
   let hydrated = 0;
+  let missing = 0;
   for (const row of rows) {
+    // Per-pass cap: a fresh device with hundreds of missing files must not
+    // stall one sync pass for minutes — the rest hydrate on later passes.
+    if (hydrated >= HYDRATE_MAX_PER_PASS) {
+      break;
+    }
     try {
       const local = await invoke<{ localPath: string } | null>(
         "plugin:image-pipeline|get_asset_path",
@@ -98,6 +108,7 @@ async function hydrateMissingAssets(): Promise<number> {
       if (local) {
         continue;
       }
+      missing++;
       const presignRes = await httpFetch(
         `${API_URL}/api/v1/assets/presign-download`,
         {
@@ -110,22 +121,34 @@ async function hydrateMissingAssets(): Promise<number> {
         }
       );
       if (!presignRes.ok) {
+        syncLogger.warn("asset_hydrate_presign_failed", {
+          assetId: row.id,
+          status: presignRes.status,
+        });
         continue;
       }
       const { downloadUrl } = (await presignRes.json()) as {
         downloadUrl?: string;
       };
       if (!downloadUrl) {
+        syncLogger.warn("asset_hydrate_no_download_url", {
+          assetId: row.id,
+        });
         continue;
       }
       const binRes = await httpFetch(downloadUrl);
       if (!binRes.ok) {
+        syncLogger.warn("asset_hydrate_download_failed", {
+          assetId: row.id,
+          status: binRes.status,
+        });
         continue;
       }
       const bytes = new Uint8Array(await binRes.arrayBuffer());
       await invoke("plugin:image-pipeline|store_asset", {
         assetId: row.id,
         bytes,
+        contentHash: row.contentHash ?? null,
       });
       hydrated++;
     } catch (error) {
@@ -135,6 +158,11 @@ async function hydrateMissingAssets(): Promise<number> {
       });
     }
   }
+  syncLogger.info("asset_hydrate_scan", {
+    ready_rows: rows.length,
+    missing_files: missing,
+    hydrated,
+  });
   return hydrated;
 }
 
