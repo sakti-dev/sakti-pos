@@ -47,7 +47,9 @@ export interface CartLine {
   readonly modifiers: readonly LineModifier[];
   readonly name: string;
   readonly price: number;
-  readonly productId: string;
+  /** Null for custom "Item Bebas" lines — a price typed at the register,
+   *  not a catalog product (no stock decrement, no recipe). */
+  readonly productId: string | null;
   qty: number;
 }
 

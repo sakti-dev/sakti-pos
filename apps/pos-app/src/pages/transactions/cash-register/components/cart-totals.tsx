@@ -1,10 +1,13 @@
-import { CreditCardIcon, FileIcon } from "~/assets";
+import { Show } from "solid-js";
+import { CreditCardIcon, FileIcon, PlusIcon } from "~/assets";
 import { Button } from "~/components/ui/button";
 import type { OrderTotals } from "~/lib/sales/types";
 import { formatRupiah } from "~/lib/utils";
 
 interface CartTotalsProps {
   readonly disabled: boolean;
+  /** Opens the "Item Bebas" dialog — a free-form line typed at the register. */
+  readonly onCustom?: () => void;
   readonly onPay: () => void;
   readonly onProcess: () => void;
   readonly totals: OrderTotals;
@@ -46,6 +49,19 @@ export const CartTotals = (props: CartTotalsProps) => (
     </div>
 
     <div class="flex flex-col gap-2">
+      <Show when={props.onCustom}>
+        <Button
+          aria-label="Item Bebas"
+          class="rounded-2xl"
+          look="outline"
+          onClick={() => props.onCustom?.()}
+          tone="neutral"
+          type="button"
+        >
+          <PlusIcon class="size-4" />
+          Item Bebas
+        </Button>
+      </Show>
       <Button
         aria-label="Bayar"
         class="rounded-2xl shadow-card hover:shadow-card-hover active:scale-[0.98] active:shadow-card disabled:opacity-40 disabled:shadow-none"

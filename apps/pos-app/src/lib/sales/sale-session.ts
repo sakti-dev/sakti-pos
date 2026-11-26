@@ -67,9 +67,10 @@ export function totals(): OrderTotals {
 
 let lineSeq = 0;
 
-/** Merge key: same product + same modifier picks = same line. */
+/** Merge key: same product + same modifier picks = same line. Custom
+ *  lines (null product) never merge — each gets its own line. */
 function signatureOf(
-  productId: string,
+  productId: string | null,
   modifiers: readonly LineModifier[]
 ): string {
   const optionIds = modifiers
@@ -106,6 +107,27 @@ export function addToCart(
         imageAssetId: product.imageAssetId,
         lineId: `line-${Date.now()}-${lineSeq++}`,
         modifiers,
+        qty: 1,
+      });
+    })
+  );
+}
+
+/** Add a free-form "Item Bebas" line: a name and price typed at the
+ *  register for something the catalog doesn't cover (custom portions,
+ *  ad-hoc orders). Always its own line — never merged, no stock, no
+ *  recipe, no modifiers. Counts as revenue like any other line. */
+export function addCustomLine(name: string, price: number): void {
+  setCart(
+    produce((lines) => {
+      lines.push({
+        productId: null,
+        name,
+        price,
+        category: "Item Bebas",
+        imageAssetId: null,
+        lineId: `line-${Date.now()}-${lineSeq++}`,
+        modifiers: [],
         qty: 1,
       });
     })

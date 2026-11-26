@@ -5,6 +5,7 @@ import {
   setOrderRepository,
 } from "../order-repository";
 import {
+  addCustomLine,
   addToCart,
   clearCart,
   commit,
@@ -81,6 +82,32 @@ describe("sale session", () => {
     expect(getCart()[0].qty).toBe(2);
     expect(getCart()[0].price).toBe(18_000);
     expect(getCart()[0].category).toBe("Minuman");
+  });
+
+  it("addCustomLine: own line, null product, counted in totals", () => {
+    addToCart(product(), "minuman");
+    addCustomLine("Nasi Porsi Besar", 5000);
+    // Custom lines never merge — a second one lands separately.
+    addCustomLine("Nasi Porsi Besar", 5000);
+
+    const custom = getCart().filter((l) => l.productId === null);
+    expect(custom).toHaveLength(2);
+    expect(custom[0].name).toBe("Nasi Porsi Besar");
+    expect(custom[0].price).toBe(5000);
+    expect(getCart().find((l) => l.productId === "prod-1")).toBeDefined();
+    expect(totals().subtotal).toBe(18_000 + 5000 * 2);
+  });
+
+  it("commits a custom line through the repository (null productId)", async () => {
+    addCustomLine("Nasi Porsi Besar", 5000);
+    setPayment({ method: "cash", cashTendered: 5000 });
+
+    const order = await commit();
+
+    expect(committed[0].lines[0].productId).toBeNull();
+    expect(committed[0].lines[0].name).toBe("Nasi Porsi Besar");
+    expect(order.total).toBe(5000);
+    expect(order.lines[0].productId).toBeNull();
   });
 
   it("increment / decrement / removeLine mutate the right line", () => {

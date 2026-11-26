@@ -6,6 +6,7 @@ import { CartTotals } from "./cart-totals";
 
 interface CartPanelProps {
   readonly lines: readonly CartLine[];
+  readonly onCustom: () => void;
   readonly onDecrement: (lineId: string) => void;
   readonly onIncrement: (lineId: string) => void;
   readonly onPay: () => void;
@@ -45,6 +46,7 @@ export const CartPanel = (props: CartPanelProps) => {
 
       <CartTotals
         disabled={props.lines.length === 0}
+        onCustom={props.onCustom}
         onPay={props.onPay}
         onProcess={props.onProcess}
         totals={totals()}

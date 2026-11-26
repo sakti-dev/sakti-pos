@@ -32,6 +32,7 @@ import { formatRupiah } from "~/lib/utils";
 import { CartList } from "./components/cart-list";
 import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
+import { CustomItemDialog } from "./components/custom-item-dialog";
 import { ModifierSheet } from "./components/modifier-sheet";
 import { ProductGrid } from "./components/product-grid";
 
@@ -131,6 +132,7 @@ export default function CashRegisterPage() {
 
   const cartTotal = () => sale.totals().total;
   const cartItemCount = () => cart().reduce((s, c) => s + c.qty, 0);
+  const [customOpen, setCustomOpen] = createSignal(false);
 
   return (
     <Show fallback={null} when={!shiftQuery.loading() && shift() != null}>
@@ -250,6 +252,7 @@ export default function CashRegisterPage() {
           >
             <CartPanel
               lines={cart()}
+              onCustom={() => setCustomOpen(true)}
               onDecrement={decrement}
               onIncrement={increment}
               onPay={() => navigate("/transactions/payment")}
@@ -298,6 +301,10 @@ export default function CashRegisterPage() {
 
                 <CartTotals
                   disabled={cart().length === 0}
+                  onCustom={() => {
+                    close();
+                    setCustomOpen(true);
+                  }}
                   onPay={() => {
                     close();
                     navigate("/transactions/payment");
@@ -319,6 +326,14 @@ export default function CashRegisterPage() {
           onAdd={addFromSheet}
           onClose={() => setSheetProduct(null)}
           product={sheetProduct()}
+        />
+        <CustomItemDialog
+          onClose={() => setCustomOpen(false)}
+          onConfirm={(name, price) => {
+            sale.addCustomLine(name, price);
+            toast.success(`Item Bebas ditambahkan: ${name}`);
+          }}
+          open={customOpen()}
         />
       </SafeAreaShell>
     </Show>
