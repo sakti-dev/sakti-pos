@@ -95,6 +95,12 @@ const TURSO_SCHEME_PATTERN = /^turso:\/\//;
 const libsqlUrl = (u: string): string =>
   u.replace(TURSO_SCHEME_PATTERN, "libsql://");
 
+/** Pure-HTTP scheme for Workers: libsql:// opens a persistent WebSocket
+ *  whose I/O binds to the first request's context — the source of the
+ *  recurring 1101 "code had hung" sync outages. */
+const httpsUrl = (u: string): string =>
+  u.replace(TURSO_SCHEME_PATTERN, "https://");
+
 function die(msg: string): never {
   console.error(`[deploy] FAILED: ${msg}`);
   process.exit(1);
@@ -292,7 +298,7 @@ let aiUrl = "https://umkm-smart.hieka.id/ai";
 if (scope.api) {
   log("api worker secrets");
   const apiSecrets: [string, string][] = [
-    ["BUSINESS_TURSO_DATABASE_URL", libsqlUrl(env.BUSINESS_TURSO_DATABASE_URL)],
+    ["BUSINESS_TURSO_DATABASE_URL", httpsUrl(env.BUSINESS_TURSO_DATABASE_URL)],
     ["BUSINESS_TURSO_AUTH_TOKEN", env.BUSINESS_TURSO_AUTH_TOKEN],
     ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
     ["INTERNAL_KEY", env.INTERNAL_KEY],
