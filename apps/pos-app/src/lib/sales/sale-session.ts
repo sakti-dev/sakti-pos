@@ -194,6 +194,12 @@ export async function continueDraft(orderId: string): Promise<void> {
   draftOrderId = draft.id;
   draftCustomerName = draft.customerName;
   setCart(draft.lines.map((l) => ({ ...l })));
+  // Prefill the payment screen with the tab's customer + note.
+  setPaymentState({
+    ...DEFAULT_PAYMENT,
+    customerName: draft.customerName ?? undefined,
+    notes: draft.note ?? undefined,
+  });
 }
 
 /** Abandon a held tab without payment (no wallet movement). */

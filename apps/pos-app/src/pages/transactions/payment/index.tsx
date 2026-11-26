@@ -31,8 +31,11 @@ export default function PaymentPage() {
   const [method, setMethod] = createSignal<PayMethod>("cash");
   const [cashRaw, setCashRaw] = createSignal("");
   const [selectedQuick, setSelectedQuick] = createSignal<number | null>(null);
-  const [customer, setCustomer] = createSignal("");
-  const [notes, setNotes] = createSignal("");
+  // Prefill from an in-progress draft tab (name + note captured at hold).
+  const [customer, setCustomer] = createSignal(
+    sale.getPayment().customerName ?? ""
+  );
+  const [notes, setNotes] = createSignal(sale.getPayment().notes ?? "");
   const [settings] = createResource(getPaymentSettings);
 
   onMount(() => {

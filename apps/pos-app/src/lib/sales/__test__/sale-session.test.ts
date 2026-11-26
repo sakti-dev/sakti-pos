@@ -198,6 +198,18 @@ describe("sale session", () => {
     expect(activeDraftId()).toBe(orderId);
   });
 
+  it("continueDraft prefills payment details from the tab's name + note", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({
+      customerName: "Budi",
+      note: "nasi porsi besar",
+    });
+    await continueDraft(orderId);
+
+    expect(getPayment().customerName).toBe("Budi");
+    expect(getPayment().notes).toBe("nasi porsi besar");
+  });
+
   it("commit on a continued draft pays it instead of creating a new order", async () => {
     addToCart(product({ id: "prod-9" }), "minuman");
     const { orderId } = await holdDraft({});
