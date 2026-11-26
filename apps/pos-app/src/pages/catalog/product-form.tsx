@@ -314,7 +314,7 @@ export default function ProductFormPage() {
       await setProductModifierGroups(productId, selectedGroupIds());
       await runStockSteps(productId);
       await setProductIngredients(productId, [...recipeRows]);
-      goBackTo("/catalog");
+      goBackTo("/catalog?tab=produk");
     } catch (error) {
       logger.error("PRODUCT_SAVE_FAILED", { error: String(error) });
       toast.error("Gagal menyimpan produk");
@@ -571,7 +571,7 @@ export default function ProductFormPage() {
           <div class="mt-2 flex items-center justify-end gap-3">
             <Button
               look="outline"
-              onClick={() => goBackTo("/catalog")}
+              onClick={() => goBackTo("/catalog?tab=produk")}
               tone="neutral"
               type="button"
             >

@@ -147,4 +147,30 @@ describe("goBackTo", () => {
     // Neither the replace nor the pop grew the stack.
     expect(window.history.length).toBe(lengthBefore);
   });
+
+  it("attaches the target's query to the landed entry after the pop", async () => {
+    // Catalog root entered with NO tab (produk default), then a variant
+    // form saved — back must land on /catalog AS the varian tab.
+    navigate("/t8/catalog");
+    navigate("/t8/catalog/variant/1");
+
+    const popped = await popTo("/t8/catalog?tab=varian");
+
+    expect(popped).toBe(true);
+    expect(window.location.pathname).toBe("/t8/catalog");
+    expect(window.location.search).toBe("?tab=varian");
+  });
+
+  it("falls back to a replace carrying the query when not in the stack", async () => {
+    navigate("/t9/catalog/category/new");
+    const lengthBefore = window.history.length;
+
+    const popped = await popTo("/t9/catalog?tab=kategori");
+
+    expect(popped).toBe(false);
+    expect(window.location.pathname).toBe("/t9/catalog");
+    expect(window.location.search).toBe("?tab=kategori");
+    // Replace, never push.
+    expect(window.history.length).toBe(lengthBefore);
+  });
 });

@@ -143,7 +143,7 @@ export default function VariantFormPage() {
         await createModifierGroup(input);
         toast.success("Varian ditambahkan");
       }
-      goBackTo("/catalog");
+      goBackTo("/catalog?tab=varian");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menyimpan varian"
@@ -161,7 +161,7 @@ export default function VariantFormPage() {
     try {
       await softDeleteModifierGroup(params.id);
       toast.success("Varian dihapus");
-      goBackTo("/catalog");
+      goBackTo("/catalog?tab=varian");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menghapus varian"
@@ -350,7 +350,7 @@ export default function VariantFormPage() {
               <Button
                 disabled={saving()}
                 look="outline"
-                onClick={() => goBackTo("/catalog")}
+                onClick={() => goBackTo("/catalog?tab=varian")}
                 tone="neutral"
                 type="button"
               >

@@ -57,7 +57,7 @@ export default function CategoryFormPage() {
         toast.success("Kategori ditambahkan");
       }
       await refetch();
-      goBackTo("/catalog");
+      goBackTo("/catalog?tab=kategori");
     } catch {
       toast.error("Gagal menyimpan kategori");
       setSaving(false);
@@ -80,7 +80,7 @@ export default function CategoryFormPage() {
           <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
             <Button
               look="outline"
-              onClick={() => goBackTo("/catalog")}
+              onClick={() => goBackTo("/catalog?tab=kategori")}
               tone="neutral"
               type="button"
             >

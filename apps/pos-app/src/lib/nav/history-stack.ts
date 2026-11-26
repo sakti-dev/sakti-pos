@@ -24,6 +24,12 @@ const STACK_IDX_KEY = "__stackIdx";
 const pathByIdx = new Map<number, string>();
 let installed = false;
 
+/** Split "…" into its pathname and query ("", or "?…"). */
+function splitTarget(target: string): [string, string] {
+  const q = target.indexOf("?");
+  return q === -1 ? [target, ""] : [target.slice(0, q), target.slice(q)];
+}
+
 let nativePushState: History["pushState"] | null = null;
 let nativeReplaceState: History["replaceState"] | null = null;
 
@@ -129,15 +135,32 @@ export interface GoBackToOptions {
  */
 export function goBackTo(path: string, options: GoBackToOptions = {}): boolean {
   const { prefix = false } = options;
+  const [matchPath, matchQuery] = splitTarget(path);
   const from = currentIdx();
   for (let idx = from - 1; idx >= 0; idx--) {
     const entry = pathByIdx.get(idx);
-    if (entry !== undefined && matches(entry, path, prefix)) {
+    if (entry !== undefined && matches(entry, matchPath, prefix)) {
+      if (matchQuery !== "") {
+        // Attach the desired query once the traversal lands on the target
+        // entry — mutating earlier would rewrite the WRONG entry, because
+        // history.go() completes asynchronously.
+        const attachQuery = () => {
+          window.removeEventListener("popstate", attachQuery);
+          const idx = currentIdx();
+          pathByIdx.set(idx, matchPath);
+          nativeReplaceState?.(
+            { ...(window.history.state as object), [STACK_IDX_KEY]: idx },
+            "",
+            matchPath + matchQuery
+          );
+        };
+        window.addEventListener("popstate", attachQuery);
+      }
       window.history.go(idx - from);
       return true;
     }
   }
-  replaceInPlace(path);
+  replaceInPlace(matchPath + matchQuery);
   return false;
 }
 
