@@ -12,6 +12,7 @@
     "image-pipeline:allow-compress-asset",
     "image-pipeline:allow-delete-asset",
     "image-pipeline:allow-get-asset-path",
+    "image-pipeline:allow-store-asset",
     "log:default",
     "opener:default",
     "baresync:default",

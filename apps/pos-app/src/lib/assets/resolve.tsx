@@ -1,7 +1,33 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { createResource, Show } from "solid-js";
+import { listen } from "@tauri-apps/api/event";
+import { createResource, createSignal, Show } from "solid-js";
 
 const urlCache = new Map<string, string>();
+
+/**
+ * Bumped every time the image-pipeline plugin stores a new asset file
+ * (hydration pass) — components watching an asset re-resolve without a
+ * remount. Listener starts lazily; resolves to nothing outside Tauri.
+ */
+const [storedVersion, bumpStoredVersion] = createSignal(0);
+
+let storedListenerStarted = false;
+
+function startStoredListener(): void {
+  if (storedListenerStarted) {
+    return;
+  }
+  storedListenerStarted = true;
+  listen<{ assetId: string }>(
+    "image_pipeline://asset_stored",
+    () => {
+      bumpStoredVersion((v) => v + 1);
+    }
+  ).catch(() => {
+    // Not inside Tauri (tests/browser) — reactivity is unavailable there.
+    storedListenerStarted = false;
+  });
+}
 
 export function cachedAssetUrl(assetId: string | null): string | undefined {
   if (!assetId) {
@@ -47,9 +73,12 @@ export function ProductThumb(props: {
   name: string;
   size?: "sm" | "lg";
 }) {
+  startStoredListener();
+  // Source tracks the stored-version: when hydration stores THIS asset's
+  // file, the resource re-runs and the thumbnail pops in live.
   const [url] = createResource(
-    () => props.assetId,
-    (id) => (id ? resolveAssetUrl(id) : Promise.resolve(null))
+    () => [props.assetId, storedVersion()] as const,
+    ([id]) => (id ? resolveAssetUrl(id) : Promise.resolve(null))
   );
 
   return (

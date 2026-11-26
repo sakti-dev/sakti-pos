@@ -1,5 +1,9 @@
+import { invoke } from "@tauri-apps/api/core";
+import { fetch as httpFetch } from "@tauri-apps/plugin-http";
 import type { SyncClient } from "baresync/tauri";
+import { eq } from "drizzle-orm";
 import { createSignal } from "solid-js";
+import { db, TABLE } from "~/db/index";
 import { API_URL } from "~/lib/api/eden";
 import { recoverAssets } from "~/lib/assets/recovery";
 import { uploadPendingAssets } from "~/lib/assets/upload";
@@ -71,10 +75,67 @@ export function formatSyncSuccessMessage(result: SyncNowResult): string {
 // --- Asset pipeline ---
 // `uploadPendingAssets` is imported from `~/lib/assets/upload`.
 // `recoverAssets` is imported from `~/lib/assets/recovery`.
-// `hydrateMissingAssets` stays stubbed until cloud→local image hydration is built
-// (no real implementation exists in src-old either).
-function hydrateMissingAssets(): Promise<number> {
-  return Promise.resolve(0);
+
+/** Download `ready` assets that lack a local cache file (uploaded by
+    another device) and store them in the image-pipeline cache. */
+async function hydrateMissingAssets(): Promise<number> {
+  const credential = await getSyncCredential();
+  if (!credential) {
+    return 0;
+  }
+  const rows = await db
+    .select({ id: TABLE.assets.id })
+    .from(TABLE.assets)
+    .where(eq(TABLE.assets.status, "ready"));
+
+  let hydrated = 0;
+  for (const row of rows) {
+    try {
+      const local = await invoke<{ localPath: string } | null>(
+        "plugin:image-pipeline|get_asset_path",
+        { assetId: row.id }
+      );
+      if (local) {
+        continue;
+      }
+      const presignRes = await httpFetch(
+        `${API_URL}/api/v1/assets/presign-download`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${credential.token}`,
+          },
+          body: JSON.stringify({ assetId: row.id }),
+        }
+      );
+      if (!presignRes.ok) {
+        continue;
+      }
+      const { downloadUrl } = (await presignRes.json()) as {
+        downloadUrl?: string;
+      };
+      if (!downloadUrl) {
+        continue;
+      }
+      const binRes = await httpFetch(downloadUrl);
+      if (!binRes.ok) {
+        continue;
+      }
+      const bytes = new Uint8Array(await binRes.arrayBuffer());
+      await invoke("plugin:image-pipeline|store_asset", {
+        assetId: row.id,
+        bytes,
+      });
+      hydrated++;
+    } catch (error) {
+      syncLogger.warn("asset_hydrate_item_failed", {
+        error: String(error),
+        assetId: row.id,
+      });
+    }
+  }
+  return hydrated;
 }
 
 async function uploadPendingProductImages(
