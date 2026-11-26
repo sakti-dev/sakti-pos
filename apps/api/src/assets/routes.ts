@@ -4,10 +4,10 @@ import { and, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { v7 as uuidv7 } from "uuid";
 import { db } from "../db";
-import { authenticated } from "../lib/authenticated";
 import { ForbiddenRequestError, throwIfFalse } from "../lib/request-auth";
 import { presignS3DownloadUrl, presignS3Url } from "../lib/s3-presign";
 import { BadRequestError, requireNonEmptyString } from "../lib/validation";
+import { authenticateSyncRequest } from "../sync/sync-auth";
 import {
   AssetPresignDownloadRequest,
   AssetPresignUploadRequest,
@@ -55,13 +55,12 @@ function normalizeOptionalString(value: string): string | null {
 }
 
 export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
-  .use(authenticated)
   .post(
     "/presign-upload",
     {
       body: AssetPresignUploadRequest,
     },
-    async ({ body, session, set }) => {
+    async ({ body, request, set }) => {
       let merchantId: string;
       let contentType: string;
       try {
@@ -75,10 +74,24 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
         throw error;
       }
 
-      throwIfFalse(
-        await verifyMerchantAccess(session.userId, merchantId),
-        new ForbiddenRequestError()
-      );
+      // Both credential kinds may presign: cloud sessions (grandfathered
+      // devices) and device tokens (provisioned devices hold no session).
+      const auth = await authenticateSyncRequest(request);
+      if (!auth.ok) {
+        set.status = auth.status;
+        return auth.body;
+      }
+      if (auth.auth.kind === "user") {
+        throwIfFalse(
+          await verifyMerchantAccess(auth.auth.userId, merchantId),
+          new ForbiddenRequestError()
+        );
+      } else {
+        throwIfFalse(
+          auth.auth.device.merchantId === merchantId,
+          new ForbiddenRequestError()
+        );
+      }
 
       const objectKey =
         normalizeOptionalString(body.objectKey ?? "") ??
@@ -112,7 +125,7 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
     {
       body: AssetPresignDownloadRequest,
     },
-    async ({ body, session, set }) => {
+    async ({ body, request, set }) => {
       let assetId: string;
       try {
         assetId = requireNonEmptyString(body.assetId, "assetId");
@@ -122,6 +135,12 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
           return { error: error.message };
         }
         throw error;
+      }
+
+      const auth = await authenticateSyncRequest(request);
+      if (!auth.ok) {
+        set.status = auth.status;
+        return auth.body;
       }
 
       const [asset] = await db
@@ -135,10 +154,17 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
         return { error: "Asset not found" };
       }
 
-      throwIfFalse(
-        await verifyMerchantAccess(session.userId, asset.merchantId),
-        new ForbiddenRequestError()
-      );
+      if (auth.auth.kind === "user") {
+        throwIfFalse(
+          await verifyMerchantAccess(auth.auth.userId, asset.merchantId),
+          new ForbiddenRequestError()
+        );
+      } else {
+        throwIfFalse(
+          auth.auth.device.merchantId === asset.merchantId,
+          new ForbiddenRequestError()
+        );
+      }
 
       if (!asset.objectKey) {
         set.status = 400;

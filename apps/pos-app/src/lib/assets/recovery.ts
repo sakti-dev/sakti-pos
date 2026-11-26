@@ -2,14 +2,14 @@ import { eq } from "drizzle-orm";
 import { db, TABLE } from "~/db/index";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentMerchantId } from "~/lib/auth/session";
-import { AuthStorage } from "~/lib/auth/storage";
+import { getSyncCredential } from "~/lib/auth/device";
 import { createLogger } from "~/lib/utils";
 import { uploadSingleAsset } from "./upload";
 
 const logger = createLogger({ domain: "ASSET", module: "recovery" });
 
 export async function recoverAssets(): Promise<void> {
-  const sessionToken = await AuthStorage.getToken();
+  const sessionToken = await getSyncCredential().then((c) => c?.token);
   if (!sessionToken) {
     return;
   }

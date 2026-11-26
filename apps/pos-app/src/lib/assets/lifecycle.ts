@@ -2,7 +2,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { eq } from "drizzle-orm";
 import { db, TABLE } from "~/db/index";
 import { getSyncClient } from "~/lib/api/sync";
-import { AuthStorage } from "~/lib/auth/storage";
+import { getSyncCredential } from "~/lib/auth/device";
 import { createLogger } from "~/lib/utils";
 import { uploadSingleAsset } from "./upload";
 
@@ -72,13 +72,15 @@ export function startAssetLifecycleListener(): Promise<UnlistenFn> {
           height,
         });
 
-        const sessionToken = await AuthStorage.getToken();
-        if (!sessionToken) {
+        // Any valid API credential works for presigning — provisioned
+        // devices hold only a device token (no cloud session).
+        const credential = await getSyncCredential();
+        if (!credential) {
           logger.warn("upload_skipped:no_session_token", { assetId });
           return;
         }
 
-        await uploadSingleAsset(assetId, sessionToken);
+        await uploadSingleAsset(assetId, credential.token);
       } catch (error: unknown) {
         logger.error("compressed_event:handler_failed", error, { jobId });
       }

@@ -166,15 +166,16 @@ export async function syncNow(): Promise<SyncNowResult> {
       tablesSynced: result.push?.tables_synced,
     });
 
-    // 2. Upload compressed assets to object storage. Presigning requires a
-    // cloud session, so device-token-only tablets skip these passes.
+    // 2. Upload compressed assets to object storage. Any sync credential
+    // works for presigning (device tokens included) — device-token-only
+    // devices are the NORM, not an edge case.
     const merchantId = currentMerchantId();
-    if (merchantId && credential.kind === "session") {
+    if (merchantId) {
       await uploadPendingProductImages(merchantId, credential.token);
     }
 
     // 3. Hydrate missing assets in the background
-    if (merchantId && credential.kind === "session") {
+    if (merchantId) {
       hydrateProductImagesInBackground(merchantId, credential.token);
     }
     setSyncStatus("idle");

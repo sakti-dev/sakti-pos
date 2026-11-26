@@ -4,6 +4,7 @@ const mockSelect = vi.fn();
 const mockGetSessionFromRequest = vi.fn();
 const mockPresignUploadUrl = vi.fn();
 const mockPresignDownloadUrl = vi.fn();
+const mockGetActiveDeviceByToken = vi.fn();
 
 vi.mock("../../db", () => ({
   db: {
@@ -24,9 +25,24 @@ vi.mock("../../db", () => ({
   },
 }));
 
+vi.mock("../../devices/service", () => ({
+  isDeviceToken: (token: string | null | undefined): boolean =>
+    typeof token === "string" && token.startsWith("sakti_dev_"),
+  getActiveDeviceByToken: (...args: unknown[]) =>
+    mockGetActiveDeviceByToken(...args),
+  touchDevice: () => Promise.resolve(undefined),
+}));
+
 vi.mock("../../lib/session", () => ({
   getSessionFromRequest: (...args: unknown[]) =>
     mockGetSessionFromRequest(...args),
+  getBearerToken: (request: Request): string | null => {
+    const authHeader = request.headers.get("authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return null;
+    }
+    return authHeader.slice(7);
+  },
 }));
 
 vi.mock("../../lib/s3-presign", () => ({
@@ -60,13 +76,18 @@ function mockMerchantAccess() {
 function makeJsonRequest(
   path: string,
   body: unknown,
-  options: { cookie?: string } = { cookie: "narvik_session=valid-token" }
+  options: { cookie?: string; bearer?: string } = {
+    cookie: "narvik_session=valid-token",
+  }
 ) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
   if (options.cookie) {
     headers.Cookie = options.cookie;
+  }
+  if (options.bearer) {
+    headers.Authorization = `Bearer ${options.bearer}`;
   }
   return assetsRoutes.handle(
     new Request(`http://localhost${path}`, {
@@ -99,6 +120,44 @@ describe("asset JSON routes", () => {
     expect(((await response.json()) as Record<string, unknown>).error).toBe(
       "Unauthorized"
     );
+  });
+
+  test("accepts a device token for upload presign within its merchant", async () => {
+    mockGetActiveDeviceByToken.mockResolvedValue({
+      id: "device-1",
+      merchantId: "merchant-1",
+    });
+    mockPresignUploadUrl.mockResolvedValue("https://r2.example/upload");
+
+    const response = await makeJsonRequest(
+      "/api/v1/assets/presign-upload",
+      {
+        merchantId: "merchant-1",
+        contentType: "image/webp",
+      },
+      { cookie: undefined, bearer: "sakti_dev_device-token" }
+    );
+
+    expect(response.status).toBe(200);
+    expect(mockGetSessionFromRequest).not.toHaveBeenCalled();
+  });
+
+  test("rejects a device token presigning for another merchant", async () => {
+    mockGetActiveDeviceByToken.mockResolvedValue({
+      id: "device-1",
+      merchantId: "merchant-2",
+    });
+
+    const response = await makeJsonRequest(
+      "/api/v1/assets/presign-upload",
+      {
+        merchantId: "merchant-1",
+        contentType: "image/webp",
+      },
+      { cookie: undefined, bearer: "sakti_dev_device-token" }
+    );
+
+    expect(response.status).toBe(403);
   });
 
   test("returns presigned URL without DB writes for new asset", async () => {
