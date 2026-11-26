@@ -455,21 +455,7 @@ export default function Transactions() {
                   <div class="flex items-center gap-2 px-4 pb-4">
                     <Show when={isDraft}>
                       <Button
-                        data-testid={`pay-draft-${entry.order.id}`}
-                        onClick={() => {
-                          void continueDraft(entry.order.id)
-                            .then(() => navigate("/transactions/payment"))
-                            .catch((error: unknown) =>
-                              toast.error(String(error))
-                            );
-                        }}
-                        size="sm"
-                        type="button"
-                      >
-                        Bayar Sekarang
-                      </Button>
-                      <Button
-                        data-testid={`edit-draft-${entry.order.id}`}
+                        data-testid={`process-draft-${entry.order.id}`}
                         look="outline"
                         onClick={() => {
                           void continueDraft(entry.order.id)
@@ -482,7 +468,7 @@ export default function Transactions() {
                         tone="neutral"
                         type="button"
                       >
-                        Lanjutkan
+                        Proses
                       </Button>
                     </Show>
                     <Show when={isCancelled}>
