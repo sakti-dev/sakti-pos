@@ -116,6 +116,16 @@ const fakeRepo: OrderRepository = {
     fakeRepo.commit(order);
     return Promise.resolve(order);
   },
+  updateDraft: (orderId, draft) => {
+    const existing = fakeRepoDrafts.find((d) => d.id === orderId);
+    if (!existing) {
+      throw new Error(`unknown draft: ${orderId}`);
+    }
+    existing.customerName = draft.customerName;
+    existing.lines = [...draft.lines];
+    existing.note = draft.note;
+    existing.total = draft.totals.total;
+  },
   cancelDraft: (orderId) => {
     const i = fakeRepoDrafts.findIndex((d) => d.id === orderId);
     if (i !== -1) {
@@ -226,6 +236,26 @@ describe("sale session", () => {
     expect(fakeRepoDrafts).toHaveLength(0);
     expect(activeDraftId()).toBeUndefined();
     expect(getCart()).toHaveLength(0);
+  });
+
+  it("holding an edited continued tab UPDATES it instead of forking a duplicate", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    await continueDraft(orderId);
+    addToCart(product({ id: "prod-10", name: "Sate", price: 10_000 }), "makanan");
+    setPayment({ customerName: "Budi", notes: "nasi porsi besar" });
+
+    const { orderId: second } = await holdDraft({ customerName: "Budi", note: "nasi porsi besar" });
+
+    // Same tab — no fork.
+    expect(second).toBe(orderId);
+    expect(fakeRepoDrafts).toHaveLength(1);
+    const draft = fakeRepoDrafts[0];
+    expect(draft.lines).toHaveLength(2);
+    expect(draft.total).toBe(28_000);
+    expect(draft.note).toBe("nasi porsi besar");
+    expect(getCart()).toHaveLength(0);
+    expect(activeDraftId()).toBeUndefined();
   });
 
   it("abandonDraft cancels the tab without touching paid orders", async () => {

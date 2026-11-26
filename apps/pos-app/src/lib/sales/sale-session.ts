@@ -161,17 +161,42 @@ export async function holdDraft(
     throw new Error("holdDraft: cannot hold an empty cart");
   }
   const t = totals();
+  const customerName = opts.customerName?.trim() || null;
+  const note = opts.note?.trim() || null;
+
+  // Holding while editing a continued tab UPDATES that tab — a second
+  // hold must never fork a stale duplicate of the same order.
+  if (draftOrderId != null) {
+    const orderId = draftOrderId;
+    await orderRepository.updateDraft(orderId, {
+      customerName,
+      lines: cart.map((l) => ({ ...l })),
+      note,
+      totals: t,
+    });
+    saleLogger.info("draft_updated", {
+      customerName,
+      note,
+      orderNumber: orderId,
+      total: t.total,
+    });
+    draftOrderId = undefined;
+    draftCustomerName = null;
+    clearCart();
+    return { orderId };
+  }
+
   const orderNumber = await orderRepository.nextOrderNumber();
   const { orderId } = await orderRepository.holdDraft({
-    customerName: opts.customerName?.trim() || null,
+    customerName,
     lines: cart.map((l) => ({ ...l })),
-    note: opts.note?.trim() || null,
+    note,
     orderNumber,
     totals: t,
   });
   saleLogger.info("draft_held", {
-    customerName: opts.customerName ?? null,
-    note: opts.note ?? null,
+    customerName,
+    note,
     orderNumber,
     total: t.total,
   });

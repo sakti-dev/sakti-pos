@@ -762,6 +762,107 @@ export async function cancelDraft(input: {
 }
 
 /**
+ * Replace a held tab's items and metadata after an edit (Lanjutkan →
+ * cart changed → hold again). Old draft items soft-delete wholesale —
+ * the cart is the source of truth. No deposit, no stock: the tab is
+ * still unpaid.
+ */
+export async function updateDraft(
+  orderId: string,
+  payload: Omit<HeldDraftPayload, "orderNumber">
+): Promise<void> {
+  const draft = await readDraft(orderId);
+  if (!draft) {
+    throw new Error("Draft not found or already paid");
+  }
+  const now = dayjs().toISOString();
+  const t = payload.totals;
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const [updated] = await tx
+      .update(TABLE.orders)
+      .set({
+        customerName: payload.customerName,
+        note: payload.note,
+        totalMinorUnits: t.total * 100,
+        taxMinorUnits: t.tax * 100,
+        serviceChargeMinorUnits: t.serviceCharge * 100,
+        taxPercentage: Math.round(t.taxRate * 100),
+        serviceChargePercentage: Math.round(t.serviceChargeRate * 100),
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(TABLE.orders.id, orderId),
+          eq(TABLE.orders.status, "draft")
+        )
+      )
+      .returning({ id: TABLE.orders.id });
+    if (!updated) {
+      throw new Error("Draft not found or already paid");
+    }
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: updated.id,
+      table: TABLE.orders,
+    });
+
+    const oldItems = await getOrderItems(orderId);
+    for (const item of oldItems) {
+      const mods = await tx
+        .update(TABLE.orderItemModifiers)
+        .set({ deletedAt: now, isSynced: false, updatedAt: now })
+        .where(eq(TABLE.orderItemModifiers.orderItemId, item.id))
+        .returning({ id: TABLE.orderItemModifiers.id });
+      for (const m of mods) {
+        await getSyncClient().enqueueChange(tx, {
+          operation: "update",
+          rowId: m.id,
+          table: TABLE.orderItemModifiers,
+        });
+      }
+      const [softDeleted] = await tx
+        .update(TABLE.orderItems)
+        .set({ deletedAt: now, isSynced: false, updatedAt: now })
+        .where(eq(TABLE.orderItems.id, item.id))
+        .returning({ id: TABLE.orderItems.id });
+      await getSyncClient().enqueueChange(tx, {
+        operation: "update",
+        rowId: softDeleted.id,
+        table: TABLE.orderItems,
+      });
+    }
+
+    for (const line of payload.lines) {
+      const [itemRow] = await tx
+        .insert(TABLE.orderItems)
+        .values({
+          orderId,
+          outletId: draft.outletId,
+          productId: line.productId,
+          productName: line.name,
+          quantity: line.qty,
+          unitPriceMinorUnits: line.price * 100,
+          subtotalMinorUnits: line.price * line.qty * 100,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      await getSyncClient().enqueueChange(tx, {
+        operation: "insert",
+        rowId: itemRow.id,
+        table: TABLE.orderItems,
+      });
+    }
+  });
+  orderLogger.info("draft_updated", {
+    customerName: payload.customerName,
+    items: payload.lines.length,
+    total: t.total,
+  });
+}
+
+/**
  * Repository adapter persisting committed orders to the synced database.
  * `commit` is the path that matters in production; `get`/`list` map rows
  * back to the in-memory shape (category/image snapshots degrade).
@@ -846,6 +947,13 @@ export class DrizzleOrderRepository implements OrderRepository {
   async cancelDraft(orderId: string): Promise<void> {
     const cancelledByStaffId = requireStaffId();
     await cancelDraft({ cancelledByStaffId, orderId });
+  }
+
+  async updateDraft(
+    orderId: string,
+    payload: Omit<HeldDraftPayload, "orderNumber">
+  ): Promise<void> {
+    await updateDraft(orderId, payload);
   }
 
   async listHeldDrafts(): Promise<DraftOrder[]> {

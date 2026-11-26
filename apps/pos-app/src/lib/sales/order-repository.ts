@@ -56,6 +56,11 @@ export interface OrderRepository {
   listHeldDrafts(): Promise<readonly DraftOrder[]>;
   /** Next order number (`YYYY-MM-DD-NNN`, spec orders R4). */
   nextOrderNumber(): Promise<string>;
+  /** Replace a held tab's items/metadata (edit flow). No money moves. */
+  updateDraft(
+    orderId: string,
+    draft: Omit<HeldDraftPayload, "orderNumber">
+  ): void | Promise<void>;
   /** Pay a held tab: replace items, deposit, move to preparing. */
   payDraft(
     orderId: string,
@@ -109,6 +114,23 @@ export class InMemoryOrderRepository implements OrderRepository {
 
   getDraft(orderId: string): DraftOrder | undefined {
     return this.drafts.get(orderId);
+  }
+
+  updateDraft(
+    orderId: string,
+    draft: Omit<HeldDraftPayload, "orderNumber">
+  ): void {
+    const existing = this.drafts.get(orderId);
+    if (!existing) {
+      throw new Error(`unknown draft: ${orderId}`);
+    }
+    this.drafts.set(orderId, {
+      ...existing,
+      customerName: draft.customerName,
+      lines: [...draft.lines],
+      note: draft.note,
+      total: draft.totals.total,
+    });
   }
 
   payDraft(
@@ -167,6 +189,7 @@ export const orderRepository: OrderRepository = {
   nextOrderNumber: () => active.nextOrderNumber(),
   holdDraft: (draft) => active.holdDraft(draft),
   getDraft: (orderId) => active.getDraft(orderId),
+  updateDraft: (orderId, draft) => active.updateDraft(orderId, draft),
   payDraft: (orderId, lines, payment) =>
     active.payDraft(orderId, lines, payment),
   cancelDraft: (orderId) => active.cancelDraft(orderId),
