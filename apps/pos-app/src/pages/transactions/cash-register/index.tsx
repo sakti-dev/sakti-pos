@@ -345,11 +345,12 @@ export default function CashRegisterPage() {
                 customerName: customerName ?? undefined,
                 note: note ?? undefined,
               })
-              .then(({ orderId }) => {
-                toast.success(
-                  `Pesanan ditahan (${orderId}) — lihat daftar Ditahan`
-                );
+              .then(() => {
+                toast.success("Pesanan ditahan — lihat di halaman Transaksi");
                 refreshHeld();
+                // Replace: the register page sits behind an empty cart now —
+                // hardware back from Transaksi shouldn't reopen it.
+                navigate("/transactions", { replace: true });
               })
               .catch((error) =>
                 toast.error(`Gagal menahan pesanan: ${String(error)}`)
