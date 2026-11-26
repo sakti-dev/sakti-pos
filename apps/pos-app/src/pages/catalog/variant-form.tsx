@@ -1,4 +1,4 @@
-import { useLocation, useNavigate, useParams } from "@solidjs/router";
+import { useLocation, useParams } from "@solidjs/router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
@@ -20,6 +20,7 @@ import {
   updateModifierGroup,
 } from "~/db/modifier-groups";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { cn, formatRupiah } from "~/lib/utils";
 import { AttachmentField } from "./components/attachment-field";
 
@@ -35,7 +36,6 @@ interface OptionRow {
 let rowSeq = 0;
 
 export default function VariantFormPage() {
-  const navigate = useNavigate();
   const params = useParams();
 
   const isEdit = () => Boolean(params.id && params.id !== "new");
@@ -143,7 +143,7 @@ export default function VariantFormPage() {
         await createModifierGroup(input);
         toast.success("Varian ditambahkan");
       }
-      navigate("/catalog");
+      goBackTo("/catalog");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menyimpan varian"
@@ -161,7 +161,7 @@ export default function VariantFormPage() {
     try {
       await softDeleteModifierGroup(params.id);
       toast.success("Varian dihapus");
-      navigate("/catalog");
+      goBackTo("/catalog");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menghapus varian"
@@ -350,7 +350,7 @@ export default function VariantFormPage() {
               <Button
                 disabled={saving()}
                 look="outline"
-                onClick={() => navigate("/catalog")}
+                onClick={() => goBackTo("/catalog")}
                 tone="neutral"
                 type="button"
               >

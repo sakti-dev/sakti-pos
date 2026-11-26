@@ -1,4 +1,4 @@
-import { useLocation, useNavigate, useParams } from "@solidjs/router";
+import { useLocation, useParams } from "@solidjs/router";
 import { createResource, createSignal } from "solid-js";
 import { toast } from "solid-sonner";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
@@ -9,9 +9,9 @@ import {
   TextFieldLabel,
 } from "~/components/ui/text-field";
 import { createCategory, getCategories, updateCategory } from "~/db/catalog";
+import { goBackTo } from "~/lib/nav/history-stack";
 
 export default function CategoryFormPage() {
-  const navigate = useNavigate();
   const params = useParams();
 
   const isEditing = () => Boolean(params.id) && params.id !== "new";
@@ -57,7 +57,7 @@ export default function CategoryFormPage() {
         toast.success("Kategori ditambahkan");
       }
       await refetch();
-      navigate("/catalog");
+      goBackTo("/catalog");
     } catch {
       toast.error("Gagal menyimpan kategori");
       setSaving(false);
@@ -80,7 +80,7 @@ export default function CategoryFormPage() {
           <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
             <Button
               look="outline"
-              onClick={() => navigate("/catalog")}
+              onClick={() => goBackTo("/catalog")}
               tone="neutral"
               type="button"
             >

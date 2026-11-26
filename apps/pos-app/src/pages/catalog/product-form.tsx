@@ -1,10 +1,4 @@
-import {
-  A,
-  useLocation,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "@solidjs/router";
+import { A, useLocation, useParams, useSearchParams } from "@solidjs/router";
 import {
   createEffect,
   createResource,
@@ -52,6 +46,7 @@ import { getProductIngredients, setProductIngredients } from "~/db/recipes";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { pickProductImage } from "~/lib/assets/product-image";
 import { resolveImageUrl } from "~/lib/assets/resolve";
+import { goBackTo } from "~/lib/nav/history-stack";
 import { createLogger } from "~/lib/utils";
 import { AttachmentField } from "./components/attachment-field";
 import { RecipeField, type RecipeRowState } from "./components/recipe-field";
@@ -68,7 +63,6 @@ interface StagedPhoto {
 }
 
 export default function ProductFormPage() {
-  const navigate = useNavigate();
   const params = useParams();
 
   const isEditing = () => Boolean(params.id) && params.id !== "new";
@@ -320,7 +314,7 @@ export default function ProductFormPage() {
       await setProductModifierGroups(productId, selectedGroupIds());
       await runStockSteps(productId);
       await setProductIngredients(productId, [...recipeRows]);
-      navigate(-1);
+      goBackTo("/catalog");
     } catch (error) {
       logger.error("PRODUCT_SAVE_FAILED", { error: String(error) });
       toast.error("Gagal menyimpan produk");
@@ -331,8 +325,8 @@ export default function ProductFormPage() {
   return (
     <SubPageShell
       backHref="/catalog"
+      backTo="/catalog"
       data-ssgoi-transition={useLocation().pathname}
-      onBack={() => navigate(-1)}
       title={isEditing() ? "Edit Produk" : "Tambah Produk"}
     >
       <div class="scrollbar-none flex-1 overflow-y-auto px-5 py-6 pb-28">
@@ -577,7 +571,7 @@ export default function ProductFormPage() {
           <div class="mt-2 flex items-center justify-end gap-3">
             <Button
               look="outline"
-              onClick={() => navigate(-1)}
+              onClick={() => goBackTo("/catalog")}
               tone="neutral"
               type="button"
             >

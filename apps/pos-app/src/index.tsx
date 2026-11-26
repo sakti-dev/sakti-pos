@@ -8,12 +8,14 @@ import {
   SyncClientProvider,
 } from "./lib/api/sync-client-provider.tsx";
 import { loadOutletContext } from "./lib/auth/session";
+import { installHistoryStack } from "./lib/nav/history-stack";
 import { startPaymentEventCapture } from "./lib/qris/detection";
 import { setOrderRepository } from "./lib/sales/order-repository";
 import "./styles/index.css";
 import AppRoutes from "./routes.tsx";
 
 loadOutletContext();
+installHistoryStack();
 hydrateChargeConfigFromDb().catch(() => {
   // Hydration is best-effort; the cached config stays in force.
 });
