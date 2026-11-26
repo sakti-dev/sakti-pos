@@ -41,6 +41,8 @@ export const requestLog = new Elysia({ name: "request-log" })
       return;
     }
 
+    // message + stack are what make worker 500s diagnosable at all — a
+    // bare {name, status} turned every presign 500 into a dead end.
     console.log(
       JSON.stringify({
         lvl: "error",
@@ -49,6 +51,12 @@ export const requestLog = new Elysia({ name: "request-log" })
         method: request.method,
         path: new URL(request.url).pathname,
         name: error instanceof Error ? error.name : "UnknownError",
+        error_message:
+          error instanceof Error ? error.message : String(error),
+        stack:
+          error instanceof Error
+            ? error.stack?.split("\n").slice(0, 6).join(" | ")
+            : undefined,
         status: set.status ?? 500,
       })
     );

@@ -13,6 +13,30 @@ import {
   AssetPresignUploadRequest,
 } from "./assets.model";
 
+/** Worker 500s are otherwise opaque: the client sees a bare
+    "Internal Server Error" and the request log keeps only the error NAME.
+    Mirror logSyncError's cause-chain + stack capture for asset routes. */
+function logAssetError(kind: string, error: unknown): void {
+  const chain: string[] = [];
+  const stacks: (string | undefined)[] = [];
+  let current = error;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    chain.push(`${current.name}: ${current.message}`);
+    stacks.push(current.stack?.split("\n").slice(0, 4).join(" | "));
+    current = current.cause as Error | undefined;
+  }
+  console.log(
+    JSON.stringify({
+      lvl: "error",
+      origin: "API",
+      msg: "asset_route_failed",
+      kind,
+      chain,
+      stacks,
+    })
+  );
+}
+
 async function verifyMerchantAccess(
   userId: string,
   merchantId: string
@@ -99,19 +123,26 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
       // objectKey is deterministic: {merchantId}/assets/{assetId} with UUIDv7 asset IDs.
       // Collision is astronomically unlikely — no guard needed.
 
-      const storage = getAssetStorageConfig();
-      const uploadUrl = await presignS3Url({
-        accessKeyId: storage.accessKeyId,
-        bucket: storage.bucket,
-        contentType,
-        endpoint: storage.endpoint,
-        expiresInSeconds: 900,
-        method: "PUT",
-        objectKey,
-        payloadHash: "UNSIGNED-PAYLOAD",
-        region: storage.region,
-        secretAccessKey: storage.secretAccessKey,
-      });
+      let uploadUrl: string;
+      try {
+        const storage = getAssetStorageConfig();
+        uploadUrl = await presignS3Url({
+          accessKeyId: storage.accessKeyId,
+          bucket: storage.bucket,
+          contentType,
+          endpoint: storage.endpoint,
+          expiresInSeconds: 900,
+          method: "PUT",
+          objectKey,
+          payloadHash: "UNSIGNED-PAYLOAD",
+          region: storage.region,
+          secretAccessKey: storage.secretAccessKey,
+        });
+      } catch (error) {
+        logAssetError("presign-upload", error);
+        set.status = 500;
+        return { error: "Failed to presign upload" };
+      }
 
       return {
         uploadUrl,
@@ -171,16 +202,23 @@ export const assetsRoutes = new Elysia({ prefix: "/api/v1/assets" })
         return { error: "Asset has no object key" };
       }
 
-      const storage = getAssetStorageConfig();
-      const downloadUrl = await presignS3DownloadUrl({
-        accessKeyId: storage.accessKeyId,
-        bucket: storage.bucket,
-        endpoint: storage.endpoint,
-        expiresInSeconds: 900,
-        objectKey: asset.objectKey,
-        region: storage.region,
-        secretAccessKey: storage.secretAccessKey,
-      });
+      let downloadUrl: string;
+      try {
+        const storage = getAssetStorageConfig();
+        downloadUrl = await presignS3DownloadUrl({
+          accessKeyId: storage.accessKeyId,
+          bucket: storage.bucket,
+          endpoint: storage.endpoint,
+          expiresInSeconds: 900,
+          objectKey: asset.objectKey,
+          region: storage.region,
+          secretAccessKey: storage.secretAccessKey,
+        });
+      } catch (error) {
+        logAssetError("presign-download", error);
+        set.status = 500;
+        return { error: "Failed to presign download" };
+      }
 
       return {
         downloadUrl,
