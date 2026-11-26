@@ -1,4 +1,4 @@
-import { A } from "@solidjs/router";
+import { A, useNavigate } from "@solidjs/router";
 import dayjs from "dayjs";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
@@ -24,6 +24,7 @@ import { cancelOrder, fulfillOrder, listRecentOrderEntries } from "~/db/orders";
 import { getStaff, verifySupervisorPin } from "~/db/staff";
 import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
 import { currentUser, currentUserRole } from "~/lib/auth/session";
+import { continueDraft } from "~/lib/sales/sale-session";
 import { useOrientation } from "~/lib/ui/use-orientation";
 import { createLogger, formatItems, formatRupiah } from "~/lib/utils";
 
@@ -56,6 +57,7 @@ const STATUS_FILTERS = [
 type StatusFilter = (typeof STATUS_FILTERS)[number]["value"];
 
 export default function Transactions() {
+  const navigate = useNavigate();
   const isPortrait = useOrientation();
   const enable = () => !isPortrait();
   const [search, setSearch] = createSignal("");
@@ -451,6 +453,38 @@ export default function Transactions() {
 
                   {/* Actions — always visible, never part of the toggle */}
                   <div class="flex items-center gap-2 px-4 pb-4">
+                    <Show when={isDraft}>
+                      <Button
+                        data-testid={`pay-draft-${entry.order.id}`}
+                        onClick={() => {
+                          void continueDraft(entry.order.id)
+                            .then(() => navigate("/transactions/payment"))
+                            .catch((error: unknown) =>
+                              toast.error(String(error))
+                            );
+                        }}
+                        size="sm"
+                        type="button"
+                      >
+                        Bayar Sekarang
+                      </Button>
+                      <Button
+                        data-testid={`edit-draft-${entry.order.id}`}
+                        look="outline"
+                        onClick={() => {
+                          void continueDraft(entry.order.id)
+                            .then(() => navigate("/transactions/cash-register"))
+                            .catch((error: unknown) =>
+                              toast.error(String(error))
+                            );
+                        }}
+                        size="sm"
+                        tone="neutral"
+                        type="button"
+                      >
+                        Lanjutkan
+                      </Button>
+                    </Show>
                     <Show when={isCancelled}>
                       <div class="text-caption text-faint-foreground">
                         Dibatalkan oleh{" "}

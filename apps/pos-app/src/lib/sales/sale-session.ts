@@ -185,6 +185,12 @@ export async function continueDraft(orderId: string): Promise<void> {
   if (!draft) {
     throw new Error(`Held tab not found: ${orderId}`);
   }
+  // Never clobber a live cart — the kasir would lose in-progress items.
+  if (cart.length > 0 && draftOrderId !== orderId) {
+    throw new Error(
+      "Keranjang masih ada item — selesaikan atau kosongkan dulu"
+    );
+  }
   draftOrderId = draft.id;
   draftCustomerName = draft.customerName;
   setCart(draft.lines.map((l) => ({ ...l })));
