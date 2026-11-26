@@ -56,17 +56,17 @@ export interface OrderRepository {
   listHeldDrafts(): Promise<readonly DraftOrder[]>;
   /** Next order number (`YYYY-MM-DD-NNN`, spec orders R4). */
   nextOrderNumber(): Promise<string>;
-  /** Replace a held tab's items/metadata (edit flow). No money moves. */
-  updateDraft(
-    orderId: string,
-    draft: Omit<HeldDraftPayload, "orderNumber">
-  ): void | Promise<void>;
   /** Pay a held tab: replace items, deposit, move to preparing. */
   payDraft(
     orderId: string,
     lines: readonly CartLine[],
     payment: PaymentDetails
   ): Promise<CompletedOrder>;
+  /** Replace a held tab's items/metadata (edit flow). No money moves. */
+  updateDraft(
+    orderId: string,
+    draft: Omit<HeldDraftPayload, "orderNumber">
+  ): void | Promise<void>;
 }
 
 /** In-memory reference implementation (tests and dev fallback). */

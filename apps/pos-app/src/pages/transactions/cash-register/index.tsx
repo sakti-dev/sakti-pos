@@ -357,6 +357,10 @@ export default function CashRegisterPage() {
           }}
           onPayNow={() => navigate("/transactions/payment")}
           open={processOpen()}
+          prefill={() => ({
+            customerName: sale.activeDraftCustomer(),
+            note: sale.activeDraftNote(),
+          })}
         />
         <HeldOrdersDialog
           drafts={heldDrafts()}

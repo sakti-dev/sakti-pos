@@ -42,6 +42,7 @@ let lastOrder: CompletedOrder | undefined;
 /** Set while the cart represents a held tab being continued/edited/paid. */
 let draftOrderId: string | undefined;
 let draftCustomerName: string | null = null;
+let draftNote: string | null = null;
 
 /* ── reads ─────────────────────────────────────────────────────── */
 
@@ -67,6 +68,10 @@ export function activeDraftId(): string | undefined {
 
 export function activeDraftCustomer(): string | null {
   return draftCustomerName;
+}
+
+export function activeDraftNote(): string | null {
+  return draftNote;
 }
 
 /** Subtotal/charges/total for the current cart. Recomputed per read;
@@ -182,6 +187,7 @@ export async function holdDraft(
     });
     draftOrderId = undefined;
     draftCustomerName = null;
+    draftNote = null;
     clearCart();
     return { orderId };
   }
@@ -218,6 +224,7 @@ export async function continueDraft(orderId: string): Promise<void> {
   }
   draftOrderId = draft.id;
   draftCustomerName = draft.customerName;
+  draftNote = draft.note;
   setCart(draft.lines.map((l) => ({ ...l })));
   // Prefill the payment screen with the tab's customer + note.
   setPaymentState({
@@ -233,6 +240,7 @@ export async function abandonDraft(orderId: string): Promise<void> {
   if (draftOrderId === orderId) {
     draftOrderId = undefined;
     draftCustomerName = null;
+    draftNote = null;
     clearCart();
   }
 }
@@ -326,6 +334,7 @@ export async function commit(): Promise<CompletedOrder> {
     lastOrder = order;
     draftOrderId = undefined;
     draftCustomerName = null;
+    draftNote = null;
     clearCart();
     return order;
   }
@@ -361,4 +370,5 @@ export function resetSaleSession(): void {
   lastOrder = undefined;
   draftOrderId = undefined;
   draftCustomerName = null;
+  draftNote = null;
 }

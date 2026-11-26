@@ -18,6 +18,8 @@ interface ProcessModeDialogProps {
   /** "Bayar Sekarang" — hand off to the payment screen. */
   onPayNow: () => void;
   open: boolean;
+  /** Active draft's stored values — the edit form prefills from them. */
+  prefill?: () => { customerName: string | null; note: string | null };
 }
 
 /**
@@ -46,6 +48,13 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
     reset();
     props.onPayNow();
     props.onClose();
+  };
+
+  const startHold = () => {
+    const pre = props.prefill?.() ?? { customerName: null, note: null };
+    setCustomerName(pre.customerName ?? "");
+    setNote(pre.note ?? "");
+    setHolding(true);
   };
 
   const confirmHold = () => {
@@ -95,7 +104,7 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
                 <button
                   class="flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 text-left transition-colors duration-150 hover:border-primary/30 hover:bg-primary/5"
                   data-testid="mode-hold"
-                  onClick={() => setHolding(true)}
+                  onClick={startHold}
                   type="button"
                 >
                   <span class="flex items-center gap-2 font-semibold text-body-sm text-foreground">

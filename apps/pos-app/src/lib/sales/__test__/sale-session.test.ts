@@ -242,10 +242,16 @@ describe("sale session", () => {
     addToCart(product({ id: "prod-9" }), "minuman");
     const { orderId } = await holdDraft({ customerName: "Budi" });
     await continueDraft(orderId);
-    addToCart(product({ id: "prod-10", name: "Sate", price: 10_000 }), "makanan");
+    addToCart(
+      product({ id: "prod-10", name: "Sate", price: 10_000 }),
+      "makanan"
+    );
     setPayment({ customerName: "Budi", notes: "nasi porsi besar" });
 
-    const { orderId: second } = await holdDraft({ customerName: "Budi", note: "nasi porsi besar" });
+    const { orderId: second } = await holdDraft({
+      customerName: "Budi",
+      note: "nasi porsi besar",
+    });
 
     // Same tab — no fork.
     expect(second).toBe(orderId);
