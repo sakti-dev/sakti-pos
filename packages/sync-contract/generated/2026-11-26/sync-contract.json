@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-25",
+  "version": "2026-11-26",
   "generatorVersion": "0.1.0",
   "upsertOrder": [
     "merchants",
@@ -296,6 +296,7 @@
         "order_number",
         "total_minor_units",
         "payment_method",
+        "customer_name",
         "amount_paid_minor_units",
         "change_amount_minor_units",
         "tax_minor_units",

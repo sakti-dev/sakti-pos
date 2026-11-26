@@ -86,7 +86,7 @@ interface OrderRowLike {
   readonly createdAt: string;
   readonly deletedAt?: unknown;
   readonly id: string;
-  readonly paymentMethod: string;
+  readonly paymentMethod: string | null;
   readonly status?: unknown;
   readonly totalMinorUnits: number;
 }
@@ -181,8 +181,8 @@ export async function getSalesSummary(
   }
   const byMethod: Record<string, number> = {};
   for (const row of orderRows) {
-    byMethod[row.paymentMethod] =
-      (byMethod[row.paymentMethod] ?? 0) + row.totalMinorUnits;
+    const method = row.paymentMethod ?? "draft";
+    byMethod[method] = (byMethod[method] ?? 0) + row.totalMinorUnits;
   }
   const transactions = orderRows.length;
 

@@ -273,7 +273,8 @@ export default function Transactions() {
           <For each={filtered()}>
             {(entry, i) => {
               const meta =
-                METHOD_META[entry.order.paymentMethod] ?? METHOD_META.cash;
+                METHOD_META[entry.order.paymentMethod ?? ""] ??
+                METHOD_META.cash;
               const isCancelled = entry.order.status === "cancelled";
               const approver = approverName(entry.order.approvedByStaffId);
               const expanded = () => expandedId() === entry.order.id;

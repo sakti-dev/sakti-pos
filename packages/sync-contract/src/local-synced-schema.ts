@@ -302,7 +302,9 @@ export const orders = sqliteTable(
     totalMinorUnits: integer("total_minor_units").notNull(),
     paymentMethod: text("payment_method", {
       enum: ["cash", "qris", "qris_static", "qris_dynamic"],
-    }).notNull(),
+    }),
+    /** Set for paid orders; NULL while the order is an unpaid draft. */
+    customerName: text("customer_name"),
     amountPaidMinorUnits: integer("amount_paid_minor_units"),
     changeAmountMinorUnits: integer("change_amount_minor_units"),
     taxMinorUnits: integer("tax_minor_units").notNull().default(0),
@@ -314,7 +316,7 @@ export const orders = sqliteTable(
       .notNull()
       .default(0),
     status: text("status", {
-      enum: ["preparing", "completed", "cancelled"],
+      enum: ["draft", "preparing", "completed", "cancelled"],
     }).notNull(),
     /** Soft-ref to `wallets.id` — wallet the sale deposited into (resolved at checkout). */
     walletId: text("wallet_id"),

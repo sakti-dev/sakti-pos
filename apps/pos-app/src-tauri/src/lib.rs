@@ -67,7 +67,7 @@ pub fn run() {
                 ))
                 .db_path("baresync.db")
                 .contract_json(include_str!(
-                    "../../../../packages/sync-contract/generated/2026-11-25/sync-contract.json"
+                    "../../../../packages/sync-contract/generated/2026-11-26/sync-contract.json"
                 ))
                 .migrations_path("migrations")
                 .poll_interval_secs(30)

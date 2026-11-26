@@ -4,7 +4,7 @@ import {
   orders,
   products,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-25/api-synced-schema";
+} from "@sync-contract/generated/2026-11-26/api-synced-schema";
 import { and, between, eq, inArray, isNull } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
 import { scopedOutletIds } from "./scope";
@@ -130,8 +130,9 @@ export async function salesSummaryDetailed(
   }
   const revenueByPaymentMethod: Record<string, number> = {};
   for (const o of orderRows) {
-    revenueByPaymentMethod[o.paymentMethod] =
-      (revenueByPaymentMethod[o.paymentMethod] ?? 0) + o.totalMinorUnits;
+    const method = o.paymentMethod ?? "draft";
+    revenueByPaymentMethod[method] =
+      (revenueByPaymentMethod[method] ?? 0) + o.totalMinorUnits;
   }
   const transactions = orderRows.length;
   return {

@@ -9,7 +9,7 @@ import {
   outlets,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-25/api-synced-schema";
+} from "@sync-contract/generated/2026-11-26/api-synced-schema";
 import { drizzle } from "drizzle-orm/libsql";
 import { shiftCashHistory, walletBalances } from "../cash";
 import type { AiDb, ToolContext } from "../context";

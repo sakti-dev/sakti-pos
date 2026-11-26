@@ -1,4 +1,4 @@
-import { orders } from "@sync-contract/generated/2026-11-25/api-synced-schema";
+import { orders } from "@sync-contract/generated/2026-11-26/api-synced-schema";
 import { and, between, eq, inArray, isNull } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
 import { scopedOutletIds } from "./scope";
@@ -53,8 +53,9 @@ export async function salesSummary(
     serviceChargeTotal: 0,
   };
   for (const row of rows) {
-    summary.revenueByPaymentMethod[row.paymentMethod] =
-      (summary.revenueByPaymentMethod[row.paymentMethod] ?? 0) +
+    const method = row.paymentMethod ?? "draft";
+    summary.revenueByPaymentMethod[method] =
+      (summary.revenueByPaymentMethod[method] ?? 0) +
       row.totalMinorUnits;
     summary.taxTotal += row.taxMinorUnits;
     summary.serviceChargeTotal += row.serviceChargeMinorUnits;

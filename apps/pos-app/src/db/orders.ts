@@ -436,7 +436,9 @@ export class DrizzleOrderRepository implements OrderRepository {
   }
 }
 
-function toPayMethod(value: string): CompletedOrder["payment"]["method"] {
+function toPayMethod(
+  value: string | null
+): CompletedOrder["payment"]["method"] {
   return value === "qris_static" ? "qris_static" : "cash";
 }
 
@@ -534,7 +536,8 @@ export async function getTodayOrderStats(): Promise<TodayOrderStats> {
   const byMethod: Record<string, number> = {};
   let totalMinorUnits = 0;
   for (const row of rows) {
-    byMethod[row.paymentMethod] = (byMethod[row.paymentMethod] ?? 0) + 1;
+    const method = row.paymentMethod ?? "draft";
+    byMethod[method] = (byMethod[method] ?? 0) + 1;
     totalMinorUnits += row.total;
   }
   return { byMethod, count: rows.length, totalMinorUnits };
