@@ -83,6 +83,29 @@ describe("cancelOrder", () => {
     selectResults = [];
   });
 
+  test("cancels an unpaid draft with no reversal entries", async () => {
+    mockUpdateSetWhere([{ id: "draft-1" }]);
+    selectResults = []; // drafts have no wallet deposits
+    writeTransaction.mockImplementation(
+      async (_db: unknown, fn: (tx: unknown) => Promise<unknown>) =>
+        await fn(tx)
+    );
+
+    await cancelOrder({
+      approvedByStaffId: null,
+      cancelledByStaffId: "kasir-1",
+      orderId: "draft-1",
+    });
+
+    const setArg = updateChain.set.mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(setArg.status).toBe("cancelled");
+    // Nothing was deposited for a draft — no reversal ledger row.
+    expect(insertChain.values).not.toHaveBeenCalled();
+  });
+
   test("marks the order cancelled with attribution and enqueues sync", async () => {
     mockUpdateSetWhere([{ id: "order-1" }]);
     selectResults = []; // no wallet deposits — the reversal loop is a no-op

@@ -252,9 +252,15 @@ export async function cancelOrder(input: {
       .where(
         and(
           eq(TABLE.orders.id, input.orderId),
-          // Both fulfilment states are cancellable — preparing (paid, not
-          // yet made) and completed. Cancelled stays refused (idempotence).
-          inArray(TABLE.orders.status, ["preparing", "completed"])
+          // Drafts (held, unpaid) are cancellable too — no deposit exists,
+          // so the reversal loop below is a natural no-op. Preparing (paid,
+          // not yet made) and completed reverse their deposits. Cancelled
+          // stays refused (idempotence).
+          inArray(TABLE.orders.status, [
+            "draft",
+            "preparing",
+            "completed",
+          ])
         )
       )
       .returning({ id: TABLE.orders.id });
