@@ -210,197 +210,206 @@ export default function CookingRecipeFormPage() {
       <div class="flex h-full flex-col overflow-hidden">
         <div class="flex-1 overflow-y-auto">
           <div class="flex flex-col gap-4 p-4">
-        <section>
-          <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-            Nama resep
-          </h2>
-          <TextField onChange={(v) => setRecipeName(v)} value={recipeName()}>
-            <TextFieldInput
-              data-testid="recipe-name"
-              placeholder="Misal: Ayam goreng bawang putih"
-            />
-          </TextField>
-
-          <div class="mt-4">
-            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-              Bahan (untuk 1x masak)
-            </h2>
-            <ul class="flex flex-col gap-1" data-testid="adhoc-lines">
-              <For each={adhocLines}>
-                {(line) => (
-                  <BahanRow
-                    ingredientId={line.ingredientId}
-                    ingredientName={ingredientName}
-                    ingredientUnit={ingredientUnit}
-                    isAnchor={patokanId() === line.ingredientId}
-                    note={line.note}
-                    onRemove={() => {
-                      const removedId = line.ingredientId;
-                      setAdhocLines(
-                        adhocLines.filter((l) => l.ingredientId !== removedId)
-                      );
-                      // The patokan must be one of the recipe's own bahan —
-                      // removing it invalidates the patokan.
-                      if (patokanId() === removedId) {
-                        setPatokanId();
-                      }
-                    }}
-                    onSetBaseQty={(qty: number) => {
-                      // In-place store mutation keeps the row (and its
-                      // focused input) alive across keystrokes.
-                      setAdhocLines(
-                        (l) => l.ingredientId === line.ingredientId,
-                        "qty",
-                        qty
-                      );
-                    }}
-                    onSetNote={(value: string) => {
-                      setAdhocLines(
-                        (l) => l.ingredientId === line.ingredientId,
-                        "note",
-                        value
-                      );
-                    }}
-                    onToggleAnchor={() => {
-                      if (patokanId() === line.ingredientId) {
-                        setPatokanId();
-                      } else {
-                        setPatokanId(line.ingredientId);
-                        // A patokan only matters in patokan penakaran.
-                        setMode("patokan");
-                      }
-                    }}
-                    onViewUnit={(code) => {
-                      // Persist the reading preference on the line itself.
-                      setAdhocLines(
-                        (l) => l.ingredientId === line.ingredientId,
-                        "displayUnit",
-                        code
-                      );
-                    }}
-                    qty={line.qty}
-                    showAnchorToggle={mode() === "patokan"}
-                    viewUnit={line.displayUnit as UnitCode | undefined}
-                  />
-                )}
-              </For>
-              <li>
-                <button
-                  class="text-muted-foreground text-xs underline"
-                  data-testid="add-ingredient"
-                  onClick={() => setSheetOpen(true)}
-                  type="button"
-                >
-                  + tambah bahan
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          <div class="mt-4">
-            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-              Penakaran (buat halaman masak)
-            </h2>
-            <ModeToggle mode={mode()} onChange={setMode} />
-            <div class="mt-3">
-              <Show
-                fallback={
-                  <div class="flex items-center gap-2">
-                    <span class="text-muted-foreground text-xs">
-                      Resep ini untuk
-                    </span>
-                    <input
-                      aria-label="Porsi per batch"
-                      class="h-9 w-24 rounded-md border border-border bg-transparent px-2 tabular-nums"
-                      data-testid="base-portions"
-                      min="1"
-                      onInput={(e) =>
-                        setPortions(
-                          Math.max(1, Number(e.currentTarget.value) || 1)
-                        )
-                      }
-                      type="number"
-                      value={portions()}
-                    />
-                    <span class="text-muted-foreground text-xs">porsi</span>
-                  </div>
-                }
-                when={mode() === "patokan"}
+            <section>
+              <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                Nama resep
+              </h2>
+              <TextField
+                onChange={(v) => setRecipeName(v)}
+                value={recipeName()}
               >
-                <div class="flex flex-col gap-2">
+                <TextFieldInput
+                  data-testid="recipe-name"
+                  placeholder="Misal: Ayam goreng bawang putih"
+                />
+              </TextField>
+
+              <div class="mt-4">
+                <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                  Bahan (untuk 1x masak)
+                </h2>
+                <ul class="flex flex-col gap-1" data-testid="adhoc-lines">
+                  <For each={adhocLines}>
+                    {(line) => (
+                      <BahanRow
+                        ingredientId={line.ingredientId}
+                        ingredientName={ingredientName}
+                        ingredientUnit={ingredientUnit}
+                        isAnchor={patokanId() === line.ingredientId}
+                        note={line.note}
+                        onRemove={() => {
+                          const removedId = line.ingredientId;
+                          setAdhocLines(
+                            adhocLines.filter(
+                              (l) => l.ingredientId !== removedId
+                            )
+                          );
+                          // The patokan must be one of the recipe's own bahan —
+                          // removing it invalidates the patokan.
+                          if (patokanId() === removedId) {
+                            setPatokanId();
+                          }
+                        }}
+                        onSetBaseQty={(qty: number) => {
+                          // In-place store mutation keeps the row (and its
+                          // focused input) alive across keystrokes.
+                          setAdhocLines(
+                            (l) => l.ingredientId === line.ingredientId,
+                            "qty",
+                            qty
+                          );
+                        }}
+                        onSetNote={(value: string) => {
+                          setAdhocLines(
+                            (l) => l.ingredientId === line.ingredientId,
+                            "note",
+                            value
+                          );
+                        }}
+                        onToggleAnchor={() => {
+                          if (patokanId() === line.ingredientId) {
+                            setPatokanId();
+                          } else {
+                            setPatokanId(line.ingredientId);
+                            // A patokan only matters in patokan penakaran.
+                            setMode("patokan");
+                          }
+                        }}
+                        onViewUnit={(code) => {
+                          // Persist the reading preference on the line itself.
+                          setAdhocLines(
+                            (l) => l.ingredientId === line.ingredientId,
+                            "displayUnit",
+                            code
+                          );
+                        }}
+                        qty={line.qty}
+                        showAnchorToggle={mode() === "patokan"}
+                        viewUnit={line.displayUnit as UnitCode | undefined}
+                      />
+                    )}
+                  </For>
+                  <li>
+                    <button
+                      class="text-muted-foreground text-xs underline"
+                      data-testid="add-ingredient"
+                      onClick={() => setSheetOpen(true)}
+                      type="button"
+                    >
+                      + tambah bahan
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="mt-4">
+                <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                  Penakaran (buat halaman masak)
+                </h2>
+                <ModeToggle mode={mode()} onChange={setMode} />
+                <div class="mt-3">
                   <Show
                     fallback={
-                      <p
-                        class="font-medium text-danger text-xs"
-                        data-testid="estimation-hint"
-                      >
-                        Pilih bahan patokan dulu — tandai dengan ikon bintang ★
-                        di baris bahan, tanpa ini resep tidak bisa disimpan.
-                      </p>
+                      <div class="flex items-center gap-2">
+                        <span class="text-muted-foreground text-xs">
+                          Resep ini untuk
+                        </span>
+                        <input
+                          aria-label="Porsi per batch"
+                          class="h-9 w-24 rounded-md border border-border bg-transparent px-2 tabular-nums"
+                          data-testid="base-portions"
+                          min="1"
+                          onInput={(e) =>
+                            setPortions(
+                              Math.max(1, Number(e.currentTarget.value) || 1)
+                            )
+                          }
+                          type="number"
+                          value={portions()}
+                        />
+                        <span class="text-muted-foreground text-xs">porsi</span>
+                      </div>
                     }
-                    when={patokanId()}
+                    when={mode() === "patokan"}
                   >
-                    <p
-                      class="text-muted-foreground text-xs"
-                      data-testid="patokan-selected"
-                    >
-                      Patokan:{" "}
-                      <span class="font-semibold text-foreground">
-                        {ingredientName(patokanId() ?? "")}
-                      </span>{" "}
-                      — resep pakai{" "}
-                      {Number(
-                        (
-                          adhocLines.find((l) => l.ingredientId === patokanId())
-                            ?.qty ?? 0
-                        ).toLocaleString("id-ID")
-                      )}{" "}
-                      {ingredientUnit(patokanId() ?? "")} per batch. Pas masak,
-                      cukup isi punya berapa.
-                    </p>
+                    <div class="flex flex-col gap-2">
+                      <Show
+                        fallback={
+                          <p
+                            class="font-medium text-danger text-xs"
+                            data-testid="estimation-hint"
+                          >
+                            Pilih bahan patokan dulu — tandai dengan ikon
+                            bintang ★ di baris bahan, tanpa ini resep tidak bisa
+                            disimpan.
+                          </p>
+                        }
+                        when={patokanId()}
+                      >
+                        <p
+                          class="text-muted-foreground text-xs"
+                          data-testid="patokan-selected"
+                        >
+                          Patokan:{" "}
+                          <span class="font-semibold text-foreground">
+                            {ingredientName(patokanId() ?? "")}
+                          </span>{" "}
+                          — resep pakai{" "}
+                          {Number(
+                            (
+                              adhocLines.find(
+                                (l) => l.ingredientId === patokanId()
+                              )?.qty ?? 0
+                            ).toLocaleString("id-ID")
+                          )}{" "}
+                          {ingredientUnit(patokanId() ?? "")} per batch. Pas
+                          masak, cukup isi punya berapa.
+                        </p>
+                      </Show>
+                    </div>
                   </Show>
                 </div>
-              </Show>
-            </div>
-          </div>
+              </div>
 
-          <div class="mt-4">
-            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-              Produk terkait (opsional)
-            </h2>
-            <ProductTagChips
-              onRemove={(productId) =>
-                setTagIds(tagIds().filter((id) => id !== productId))
-              }
-              tags={tagIds().map((id) => ({ id, name: tagName(id) }))}
-            />
-            <button
-              class="mt-2 w-full rounded-md border border-border border-dashed px-3 py-2 text-left text-primary text-xs"
-              data-testid="add-product"
-              onClick={() => setPickerOpen(true)}
-              type="button"
-            >
-              ＋ Pilih produk
-            </button>
-          </div>
-          <div class="mt-4">
-            <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-              Langkah masak (opsional, markdown)
-            </h2>
-            <textarea
-              aria-label="Langkah masak"
-              class="h-28 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
-              data-testid="recipe-note"
-              onInput={(e) => setNote(e.currentTarget.value)}
-              placeholder={"Misal:\n1. Haluskan bawang\n2. Tumis sampai wangi"}
-              value={note()}
-            />
-            <p class="mt-1 text-muted-foreground text-xs">
-              Tampil di halaman masak. Markdown didukung (**tebal**, daftar,
-              dll).
-            </p>
-          </div>
-        </section>
+              <div class="mt-4">
+                <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                  Produk terkait (opsional)
+                </h2>
+                <ProductTagChips
+                  onRemove={(productId) =>
+                    setTagIds(tagIds().filter((id) => id !== productId))
+                  }
+                  tags={tagIds().map((id) => ({ id, name: tagName(id) }))}
+                />
+                <button
+                  class="mt-2 w-full rounded-md border border-border border-dashed px-3 py-2 text-left text-primary text-xs"
+                  data-testid="add-product"
+                  onClick={() => setPickerOpen(true)}
+                  type="button"
+                >
+                  ＋ Pilih produk
+                </button>
+              </div>
+              <div class="mt-4">
+                <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                  Langkah masak (opsional, markdown)
+                </h2>
+                <textarea
+                  aria-label="Langkah masak"
+                  class="h-28 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm"
+                  data-testid="recipe-note"
+                  onInput={(e) => setNote(e.currentTarget.value)}
+                  placeholder={
+                    "Misal:\n1. Haluskan bawang\n2. Tumis sampai wangi"
+                  }
+                  value={note()}
+                />
+                <p class="mt-1 text-muted-foreground text-xs">
+                  Tampil di halaman masak. Markdown didukung (**tebal**, daftar,
+                  dll).
+                </p>
+              </div>
+            </section>
           </div>
         </div>
 

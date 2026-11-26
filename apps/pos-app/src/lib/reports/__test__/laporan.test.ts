@@ -188,7 +188,11 @@ describe("getSalesSummary", () => {
   test("preparing orders count as revenue (paid at commit)", async () => {
     orderRows = [
       completed(),
-      completed({ id: "o-2", status: "preparing", orderNumber: "20261030-002" }),
+      completed({
+        id: "o-2",
+        status: "preparing",
+        orderNumber: "20261030-002",
+      }),
     ];
     itemRows = [item(), item({ id: "i-2", orderId: "o-2" })];
 

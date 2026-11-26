@@ -170,115 +170,118 @@ export default function CookingRecipeUsagePage() {
       <div class="flex h-full flex-col overflow-hidden">
         <div class="flex-1 overflow-y-auto">
           <div class="flex flex-col gap-4 p-4">
-        <Show
-          fallback={
-            <div class="flex flex-col gap-2">
+            <Show
+              fallback={
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-muted-foreground text-xs">
+                      Masak pakai
+                    </span>
+                    <NumberField>
+                      <NumberFieldInput
+                        ariaLabel="Masak pakai"
+                        class="h-9 w-28"
+                        decimal
+                        onChange={(v) =>
+                          setPunyaQty(
+                            Math.max(
+                              0,
+                              toBase(v, punyaUnit() ?? punyaUnitDefault())
+                            )
+                          )
+                        }
+                        value={punyaQty() === 0 ? undefined : punyaQty()}
+                      />
+                    </NumberField>
+                    <select
+                      aria-label="Satuan masak pakai"
+                      class="h-9 rounded-md border border-border bg-transparent px-1 text-muted-foreground text-xs"
+                      data-testid="punya-unit-select"
+                      onChange={(e) =>
+                        setPunyaUnit(e.currentTarget.value as UnitCode)
+                      }
+                    >
+                      <For
+                        each={unitsForKind(
+                          kindOf(
+                            normalizeUnit(anchorIngredient()?.unit ?? "") ?? "g"
+                          )
+                        )}
+                      >
+                        {(code) => (
+                          <option
+                            selected={
+                              code === (punyaUnit() ?? punyaUnitDefault())
+                            }
+                            value={code}
+                          >
+                            {unitLabel(code)}
+                          </option>
+                        )}
+                      </For>
+                    </select>
+                  </div>
+                  <p class="text-sm" data-testid="yield-estimate">
+                    ≈{" "}
+                    <span class="font-semibold">
+                      {factor().toLocaleString("id-ID", {
+                        maximumFractionDigits: 2,
+                      })}
+                      ×
+                    </span>{" "}
+                    resep
+                  </p>
+                </div>
+              }
+              when={mode() === "porsi"}
+            >
               <div class="flex items-center gap-2">
-                <span class="text-muted-foreground text-xs">Masak pakai</span>
+                <span class="text-muted-foreground text-xs">Masak</span>
                 <NumberField>
                   <NumberFieldInput
-                    ariaLabel="Masak pakai"
+                    ariaLabel="Masak berapa porsi"
                     class="h-9 w-28"
-                    decimal
-                    onChange={(v) =>
-                      setPunyaQty(
-                        Math.max(
-                          0,
-                          toBase(v, punyaUnit() ?? punyaUnitDefault())
-                        )
-                      )
-                    }
-                    value={punyaQty() === 0 ? undefined : punyaQty()}
+                    onChange={(v) => setMasakPorsi(Math.max(1, Math.round(v)))}
+                    value={masakPorsi() ?? basePortions()}
                   />
                 </NumberField>
-                <select
-                  aria-label="Satuan masak pakai"
-                  class="h-9 rounded-md border border-border bg-transparent px-1 text-muted-foreground text-xs"
-                  data-testid="punya-unit-select"
-                  onChange={(e) =>
-                    setPunyaUnit(e.currentTarget.value as UnitCode)
-                  }
-                >
-                  <For
-                    each={unitsForKind(
-                      kindOf(
-                        normalizeUnit(anchorIngredient()?.unit ?? "") ?? "g"
-                      )
-                    )}
-                  >
-                    {(code) => (
-                      <option
-                        selected={code === (punyaUnit() ?? punyaUnitDefault())}
-                        value={code}
-                      >
-                        {unitLabel(code)}
-                      </option>
-                    )}
-                  </For>
-                </select>
+                <span class="text-muted-foreground text-xs">
+                  porsi (resep dasar: {basePortions()})
+                </span>
               </div>
-              <p class="text-sm" data-testid="yield-estimate">
-                ≈{" "}
-                <span class="font-semibold">
-                  {factor().toLocaleString("id-ID", {
-                    maximumFractionDigits: 2,
-                  })}
-                  ×
-                </span>{" "}
-                resep
-              </p>
-            </div>
-          }
-          when={mode() === "porsi"}
-        >
-          <div class="flex items-center gap-2">
-            <span class="text-muted-foreground text-xs">Masak</span>
-            <NumberField>
-              <NumberFieldInput
-                ariaLabel="Masak berapa porsi"
-                class="h-9 w-28"
-                onChange={(v) => setMasakPorsi(Math.max(1, Math.round(v)))}
-                value={masakPorsi() ?? basePortions()}
-              />
-            </NumberField>
-            <span class="text-muted-foreground text-xs">
-              porsi (resep dasar: {basePortions()})
-            </span>
-          </div>
-        </Show>
+            </Show>
 
-        <Show when={needs()}>
-          {(n) => (
-            <NeedsPanel
-              displayUnits={Object.fromEntries(
-                (recipe()?.payload.extraIngredients ?? [])
-                  .filter((l) => l.displayUnit)
-                  .map((l) => [l.ingredientId, l.displayUnit as string])
+            <Show when={needs()}>
+              {(n) => (
+                <NeedsPanel
+                  displayUnits={Object.fromEntries(
+                    (recipe()?.payload.extraIngredients ?? [])
+                      .filter((l) => l.displayUnit)
+                      .map((l) => [l.ingredientId, l.displayUnit as string])
+                  )}
+                  ingredients={allIngredients()}
+                  needs={n()}
+                  notes={Object.fromEntries(
+                    (recipe()?.payload.extraIngredients ?? [])
+                      .filter((l) => l.note?.trim())
+                      .map((l) => [l.ingredientId, l.note as string])
+                  )}
+                />
               )}
-              ingredients={allIngredients()}
-              needs={n()}
-              notes={Object.fromEntries(
-                (recipe()?.payload.extraIngredients ?? [])
-                  .filter((l) => l.note?.trim())
-                  .map((l) => [l.ingredientId, l.note as string])
+            </Show>
+
+            <Show when={recipe()?.payload.note?.trim()}>
+              {(note) => (
+                <section data-testid="recipe-steps">
+                  <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
+                    Langkah masak
+                  </h2>
+                  <div class="rounded-lg border border-border px-4 py-3">
+                    <Markdown class="text-sm" text={note()} />
+                  </div>
+                </section>
               )}
-            />
-          )}
-        </Show>
-
-        <Show when={recipe()?.payload.note?.trim()}>
-          {(note) => (
-            <section data-testid="recipe-steps">
-              <h2 class="mb-2 font-semibold text-muted-foreground text-sm">
-                Langkah masak
-              </h2>
-              <div class="rounded-lg border border-border px-4 py-3">
-                <Markdown class="text-sm" text={note()} />
-              </div>
-            </section>
-          )}
-        </Show>
-
+            </Show>
           </div>
         </div>
 
