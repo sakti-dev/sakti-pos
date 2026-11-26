@@ -5,7 +5,7 @@ import { UsersIcon } from "~/assets";
 import { Numpad, PinDots, SuccessOverlay, UserCard } from "~/components/pin";
 import { Button } from "~/components/ui/button";
 import { getJoinedStaff } from "~/lib/auth/device";
-import { getActiveStaff } from "~/lib/auth/session";
+import { getActiveStaff, getLastUserId } from "~/lib/auth/session";
 import { provisionDeviceScope } from "~/lib/auth/startup";
 import { cn } from "~/lib/utils";
 import { buildRoster } from "../roster";
@@ -56,13 +56,17 @@ export function PinRightPanel() {
 
       setStaffList(users);
       if (users.length > 0) {
-        // A device that just joined with staff X's invite code opens the
-        // gate on X — not on the roster's first row (often the owner).
+        // Pre-selection priority: the last account that actually logged in
+        // on this device (survives app restarts — sharing a tablet reopens
+        // on whoever used it last), then a fresh join's invite staff, then
+        // the roster's first row.
+        const lastId = getLastUserId();
         const joinedNow = joined ?? getJoinedStaff();
         const mine =
-          joinedNow?.staffId == null
+          (lastId == null ? undefined : users.find((u) => u.id === lastId)) ??
+          (joinedNow?.staffId == null
             ? undefined
-            : users.find((u) => u.id === joinedNow.staffId);
+            : users.find((u) => u.id === joinedNow.staffId));
         setCurrentUser(mine ?? users[0]);
       }
     } catch {

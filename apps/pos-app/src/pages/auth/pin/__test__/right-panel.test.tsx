@@ -11,8 +11,10 @@ vi.mock("@solidjs/router", () => ({
 }));
 
 const mockGetActiveStaff = vi.fn();
+const mockGetLastUserId = vi.fn();
 vi.mock("~/lib/auth/session", () => ({
   getActiveStaff: (...args: unknown[]) => mockGetActiveStaff(...args),
+  getLastUserId: () => mockGetLastUserId(),
 }));
 
 const mockGetJoinedStaff = vi.fn();
@@ -53,6 +55,7 @@ describe("pin gate with an unprovisioned fresh join", () => {
     mockProvisionDeviceScope.mockResolvedValue(undefined);
     mockGetJoinedStaff.mockReset();
     mockGetActiveStaff.mockReset();
+    mockGetLastUserId.mockReturnValue(null);
   });
 
   it("provisions once and re-reads the roster when the staff row is missing", async () => {
@@ -143,6 +146,7 @@ describe("pin gate account selection after a join", () => {
     mockProvisionDeviceScope.mockResolvedValue(undefined);
     mockGetJoinedStaff.mockReset();
     mockGetActiveStaff.mockReset();
+    mockGetLastUserId.mockReturnValue(null);
   });
 
   it("preselects the just-joined staff, not the roster's first row", async () => {
@@ -176,6 +180,40 @@ describe("pin gate account selection after a join", () => {
       { hasPin: true, id: "s-9", name: "Ayi Nur", role: "cashier" },
     ]);
     mockGetJoinedStaff.mockReturnValue(null);
+
+    render(() => <PinRightPanel />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Budi Owner")).toBeTruthy();
+    });
+  });
+
+  it("reopens on the last account that logged in on this device", async () => {
+    // Shared tablet: Ayi operated last before the app was closed — the gate
+    // reopens on her, even though the owner sorts first in the roster.
+    mockGetActiveStaff.mockResolvedValue([
+      { hasPin: true, id: "s-1", name: "Budi Owner", role: "owner" },
+      { hasPin: true, id: "s-9", name: "Ayi Nur", role: "cashier" },
+    ]);
+    mockGetJoinedStaff.mockReturnValue(null);
+    mockGetLastUserId.mockReturnValue("s-9");
+
+    render(() => <PinRightPanel />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Ayi Nur")).toBeTruthy();
+    });
+    expect(screen.queryByText("Budi Owner")).toBeNull();
+  });
+
+  it("falls back to the roster's first row when the last user is gone", async () => {
+    // Ayi was deactivated since her last shift — the stale id no longer
+    // resolves, so the gate falls back instead of dead-ending.
+    mockGetActiveStaff.mockResolvedValue([
+      { hasPin: true, id: "s-1", name: "Budi Owner", role: "owner" },
+    ]);
+    mockGetJoinedStaff.mockReturnValue(null);
+    mockGetLastUserId.mockReturnValue("s-9");
 
     render(() => <PinRightPanel />);
 
