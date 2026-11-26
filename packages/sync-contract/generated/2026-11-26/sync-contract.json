@@ -297,6 +297,7 @@
         "total_minor_units",
         "payment_method",
         "customer_name",
+        "note",
         "amount_paid_minor_units",
         "change_amount_minor_units",
         "tax_minor_units",

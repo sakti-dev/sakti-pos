@@ -328,6 +328,8 @@ export const orders = sqliteTable(
     }),
     /** Set for paid orders; NULL while the order is an unpaid draft. */
     customerName: text("customer_name"),
+    /** Customer-facing note (kitchen/requests) — captured at payment or hold. */
+    note: text("note"),
     amountPaidMinorUnits: integer("amount_paid_minor_units"),
     changeAmountMinorUnits: integer("change_amount_minor_units"),
     taxMinorUnits: integer("tax_minor_units").notNull().default(0),

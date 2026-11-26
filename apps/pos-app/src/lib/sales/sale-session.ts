@@ -155,7 +155,7 @@ export function addCustomLine(name: string, price: number): void {
 /** Hold the current cart as an unpaid draft tab. The cart clears; the tab
  *  stays visible in the held list and syncs to other devices. */
 export async function holdDraft(
-  opts: { customerName?: string } = {}
+  opts: { customerName?: string; note?: string } = {}
 ): Promise<{ orderId: string }> {
   if (cart.length === 0) {
     throw new Error("holdDraft: cannot hold an empty cart");
@@ -165,11 +165,13 @@ export async function holdDraft(
   const { orderId } = await orderRepository.holdDraft({
     customerName: opts.customerName?.trim() || null,
     lines: cart.map((l) => ({ ...l })),
+    note: opts.note?.trim() || null,
     orderNumber,
     totals: t,
   });
   saleLogger.info("draft_held", {
     customerName: opts.customerName ?? null,
+    note: opts.note ?? null,
     orderNumber,
     total: t.total,
   });

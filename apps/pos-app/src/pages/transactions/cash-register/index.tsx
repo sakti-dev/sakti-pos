@@ -339,9 +339,12 @@ export default function CashRegisterPage() {
         />
         <ProcessModeDialog
           onClose={() => setProcessOpen(false)}
-          onHold={(customerName) => {
+          onHold={(customerName, note) => {
             sale
-              .holdDraft({ customerName: customerName ?? undefined })
+              .holdDraft({
+                customerName: customerName ?? undefined,
+                note: note ?? undefined,
+              })
               .then(({ orderId }) => {
                 toast.success(
                   `Pesanan ditahan (${orderId}) — lihat daftar Ditahan`

@@ -86,6 +86,10 @@ export function HeldOrdersDialog(props: HeldOrdersDialogProps) {
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-caption text-muted-foreground">
                         {summary(draft)} · {age(draft.createdAt)}
+                        <Show when={draft.note}>
+                          {" · "}
+                          <span class="italic">{draft.note}</span>
+                        </Show>
                       </span>
                       <span class="text-caption text-faint-foreground">
                         #{draft.orderNumber}

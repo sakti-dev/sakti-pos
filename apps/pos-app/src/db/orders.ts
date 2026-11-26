@@ -83,6 +83,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
         amountPaidMinorUnits: order.paid * 100,
         changeAmountMinorUnits: order.change * 100,
         // Pay-first lifecycle: paid at commit, fulfilled later ("Selesaikan").
+        note: order.payment.notes ?? null,
         status: "preparing",
         ...(wallet ? { walletId: wallet.id } : {}),
         createdAt: order.createdAt
@@ -446,6 +447,7 @@ export async function holdDraft(
         totalMinorUnits: payload.totals.total * 100,
         // paymentMethod stays NULL — the tab is unpaid by definition.
         customerName: payload.customerName,
+        note: payload.note ?? null,
         taxMinorUnits: payload.totals.tax * 100,
         serviceChargeMinorUnits: payload.totals.serviceCharge * 100,
         taxPercentage: Math.round(payload.totals.taxRate * 100),
@@ -535,6 +537,7 @@ async function readDraft(
     customerName: row.customerName,
     id: row.id,
     lines: await cartLinesForItems(await getOrderItems(orderId)),
+    note: row.note,
     orderNumber: row.orderNumber,
     outletId: row.outletId,
     total: row.totalMinorUnits / 100,
@@ -573,6 +576,7 @@ export async function listHeldDrafts(): Promise<DraftOrder[]> {
       customerName: row.customerName,
       id: row.id,
       lines: await cartLinesForItems(await getOrderItems(row.id)),
+      note: row.note,
       orderNumber: row.orderNumber,
       total: row.totalMinorUnits / 100,
     });
@@ -615,6 +619,7 @@ export async function payDraft(input: {
     const [updated] = await tx
       .update(TABLE.orders)
       .set({
+        note: input.payment.notes ?? draft.note ?? null,
         amountPaidMinorUnits: paid * 100,
         changeAmountMinorUnits: Math.max(0, paid - t.total) * 100,
         ...(wallet ? { walletId: wallet.id } : {}),

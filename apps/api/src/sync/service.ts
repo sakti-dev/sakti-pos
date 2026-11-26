@@ -895,6 +895,7 @@ export const repository = createDrizzleSyncRepository({
           "orders.paymentMethod"
         ),
         customerName: optionalString(row.customerName),
+        note: optionalString(row.note),
         amountPaidMinorUnits: optionalNumber(row.amountPaidMinorUnits),
         changeAmountMinorUnits: optionalNumber(row.changeAmountMinorUnits),
         taxMinorUnits: optionalNumber(row.taxMinorUnits) ?? 0,
@@ -952,6 +953,7 @@ export const repository = createDrizzleSyncRepository({
               totalMinorUnits: sql.raw("excluded.total_minor_units"),
               paymentMethod: sql.raw("excluded.payment_method"),
               customerName: sql.raw("excluded.customer_name"),
+              note: sql.raw("excluded.note"),
               amountPaidMinorUnits: sql.raw("excluded.amount_paid_minor_units"),
               changeAmountMinorUnits: sql.raw(
                 "excluded.change_amount_minor_units"

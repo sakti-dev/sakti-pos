@@ -58,6 +58,7 @@ const fakeRepoDrafts: {
   customerName: string | null;
   id: string;
   lines: ReturnType<typeof getCart>;
+  note: string | null;
   orderNumber: string;
   total: number;
 }[] = [];
@@ -83,6 +84,7 @@ const fakeRepo: OrderRepository = {
       customerName: draft.customerName,
       id,
       lines: [...draft.lines],
+      note: draft.note,
       orderNumber: draft.orderNumber,
       total: draft.totals.total,
     });

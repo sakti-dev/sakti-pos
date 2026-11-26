@@ -19,6 +19,7 @@ export interface DraftOrder {
   readonly customerName: string | null;
   readonly id: string;
   readonly lines: readonly CartLine[];
+  readonly note: string | null;
   readonly orderNumber: string;
   readonly total: number;
 }
@@ -27,6 +28,7 @@ export interface DraftOrder {
 export interface HeldDraftPayload {
   readonly customerName: string | null;
   readonly lines: readonly CartLine[];
+  readonly note: string | null;
   readonly orderNumber: string;
   readonly totals: OrderTotals;
 }
@@ -98,6 +100,7 @@ export class InMemoryOrderRepository implements OrderRepository {
       customerName: draft.customerName,
       id: orderId,
       lines: [...draft.lines],
+      note: draft.note,
       orderNumber: draft.orderNumber,
       total: draft.totals.total,
     });
