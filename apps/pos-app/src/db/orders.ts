@@ -5,9 +5,15 @@ import {
   currentOutletId,
   currentOutletTimezone,
   currentRegisterId,
+  outletChargeConfig,
 } from "~/lib/auth/session";
-import type { OrderRepository } from "~/lib/sales/order-repository";
-import type { CompletedOrder } from "~/lib/sales/types";
+import type {
+  DraftOrder,
+  HeldDraftPayload,
+  OrderRepository,
+} from "~/lib/sales/order-repository";
+import type { CartLine, CompletedOrder } from "~/lib/sales/types";
+import { computeTotals } from "~/lib/sales/types";
 import { createLogger } from "~/lib/utils";
 import { db, TABLE } from "./index";
 import { decrementStockForSale } from "./inventory";
@@ -369,6 +375,387 @@ export async function fulfillOrder(input: {
   });
 }
 
+/* ── Held tabs (draft orders) ────────────────────────────────────────── */
+
+type OrderItemModifierRow = typeof TABLE.orderItemModifiers.$inferSelect;
+
+/** Rehydrate cart lines from draft order items. Modifier picks fold back
+ *  with synthesized ids — they are display-only in cart/receipt; the line
+ *  price already carries every delta. */
+async function cartLinesForItems(
+  items: readonly OrderItemRow[]
+): Promise<CartLine[]> {
+  if (items.length === 0) {
+    return [];
+  }
+  const modifierRows = (await db
+    .select()
+    .from(TABLE.orderItemModifiers)
+    .where(
+      inArray(
+        TABLE.orderItemModifiers.orderItemId,
+        items.map((i) => i.id)
+      )
+    )) as readonly OrderItemModifierRow[];
+  const byItem = new Map<string, OrderItemModifierRow[]>();
+  for (const m of modifierRows) {
+    const list = byItem.get(m.orderItemId) ?? [];
+    list.push(m);
+    byItem.set(m.orderItemId, list);
+  }
+  return items.map((item) => {
+    const modifiers = (byItem.get(item.id) ?? []).map((m, i) => ({
+      groupId: m.modifierGroup ?? "",
+      groupName: m.modifierGroup ?? "",
+      label: m.modifierName ?? "",
+      optionId: `${m.orderItemId}-${i}`,
+      priceDelta: m.priceDeltaMinorUnits / 100,
+    }));
+    return {
+      category: "Lainnya",
+      imageAssetId: null,
+      lineId: `line-${item.id}`,
+      modifiers,
+      name: item.productName,
+      price: item.unitPriceMinorUnits / 100,
+      productId: item.productId,
+      qty: item.quantity,
+    };
+  });
+}
+
+/** Hold the cart as an unpaid draft tab. No deposit, no stock movement —
+ *  both happen at payDraft. Items ride the outbox like any other insert. */
+export async function holdDraft(
+  payload: HeldDraftPayload
+): Promise<{ orderId: string }> {
+  const outletId = currentOutletId();
+  if (!outletId) {
+    throw new Error("holdDraft: no active outlet");
+  }
+  const now = dayjs().toISOString();
+  const orderId = crypto.randomUUID();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const [orderRow] = await tx
+      .insert(TABLE.orders)
+      .values({
+        id: orderId,
+        outletId,
+        ...(currentRegisterId() ? { registerId: currentRegisterId() } : {}),
+        orderNumber: payload.orderNumber,
+        totalMinorUnits: payload.totals.total * 100,
+        // paymentMethod stays NULL — the tab is unpaid by definition.
+        customerName: payload.customerName,
+        taxMinorUnits: payload.totals.tax * 100,
+        serviceChargeMinorUnits: payload.totals.serviceCharge * 100,
+        taxPercentage: Math.round(payload.totals.taxRate * 100),
+        serviceChargePercentage: Math.round(
+          payload.totals.serviceChargeRate * 100
+        ),
+        status: "draft",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning();
+
+    for (const line of payload.lines) {
+      const [itemRow] = await tx
+        .insert(TABLE.orderItems)
+        .values({
+          orderId: orderRow.id,
+          outletId,
+          productId: line.productId,
+          productName: line.name,
+          quantity: line.qty,
+          unitPriceMinorUnits: line.price * 100,
+          subtotalMinorUnits: line.price * line.qty * 100,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      await getSyncClient().enqueueChange(tx, {
+        operation: "insert",
+        rowId: itemRow.id,
+        table: TABLE.orderItems,
+      });
+      for (const modifier of line.modifiers) {
+        const [modifierRow] = await tx
+          .insert(TABLE.orderItemModifiers)
+          .values({
+            orderItemId: itemRow.id,
+            outletId,
+            modifierGroup: modifier.groupName,
+            modifierName: modifier.label,
+            priceDeltaMinorUnits: modifier.priceDelta * 100,
+            quantity: 1,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        await getSyncClient().enqueueChange(tx, {
+          operation: "insert",
+          rowId: modifierRow.id,
+          table: TABLE.orderItemModifiers,
+        });
+      }
+    }
+    await getSyncClient().enqueueChange(tx, {
+      operation: "insert",
+      rowId: orderRow.id,
+      table: TABLE.orders,
+    });
+  });
+  orderLogger.info("draft_held", {
+    customerName: payload.customerName,
+    items: payload.lines.length,
+    orderNumber: payload.orderNumber,
+    total: payload.totals.total,
+  });
+  return { orderId };
+}
+
+async function readDraft(
+  orderId: string
+): Promise<(DraftOrder & { outletId: string }) | undefined> {
+  const [row] = await db
+    .select()
+    .from(TABLE.orders)
+    .where(
+      and(
+        eq(TABLE.orders.id, orderId),
+        eq(TABLE.orders.status, "draft"),
+        isNull(TABLE.orders.deletedAt)
+      )
+    );
+  if (!row) {
+    return;
+  }
+  return {
+    createdAt: new Date(row.createdAt).getTime(),
+    customerName: row.customerName,
+    id: row.id,
+    lines: await cartLinesForItems(await getOrderItems(orderId)),
+    orderNumber: row.orderNumber,
+    outletId: row.outletId,
+    total: row.totalMinorUnits / 100,
+  };
+}
+
+export async function getDraft(
+  orderId: string
+): Promise<DraftOrder | undefined> {
+  const draft = await readDraft(orderId);
+  if (!draft) {
+    return;
+  }
+  const { outletId: _outletId, ...rest } = draft;
+  return rest;
+}
+
+export async function listHeldDrafts(): Promise<DraftOrder[]> {
+  const outletId = currentOutletId();
+  const conditions = [
+    eq(TABLE.orders.status, "draft"),
+    isNull(TABLE.orders.deletedAt),
+  ];
+  if (outletId) {
+    conditions.push(eq(TABLE.orders.outletId, outletId));
+  }
+  const rows = await db
+    .select()
+    .from(TABLE.orders)
+    .where(and(...conditions))
+    .orderBy(desc(TABLE.orders.createdAt));
+  const result: DraftOrder[] = [];
+  for (const row of rows) {
+    result.push({
+      createdAt: new Date(row.createdAt).getTime(),
+      customerName: row.customerName,
+      id: row.id,
+      lines: await cartLinesForItems(await getOrderItems(row.id)),
+      orderNumber: row.orderNumber,
+      total: row.totalMinorUnits / 100,
+    });
+  }
+  return result;
+}
+
+/**
+ * Pay a held tab: replace its items with the (possibly edited) cart lines,
+ * collect payment, deposit into the tab's wallet, decrement stock — the
+ * exact side effects a fresh paid commit would have had. Moves
+ * draft → preparing so revenue and reconciliation see it like any sale.
+ */
+export async function payDraft(input: {
+  lines: readonly CartLine[];
+  orderId: string;
+  payment: CompletedOrder["payment"];
+  paidByStaffId?: string;
+}): Promise<CompletedOrder> {
+  const draft = await readDraft(input.orderId);
+  if (!draft) {
+    throw new Error("Draft not found or already paid");
+  }
+  const now = dayjs().toISOString();
+  const outletId = draft.outletId;
+  const config = outletChargeConfig();
+  const t = computeTotals(input.lines, {
+    servicePercent: config.useServiceCharge
+      ? config.serviceChargePercentage
+      : 0,
+    taxPercent: config.useTax ? config.taxPercentage : 0,
+  });
+  const isCash = input.payment.method === "cash";
+  const paid = isCash ? (input.payment.cashTendered ?? 0) : t.total;
+  const wallet = await resolveSaleWallet(input.payment.method).catch(
+    () => undefined
+  );
+
+  const orderRow = await getSyncClient().writeTransaction(db, async (tx) => {
+    const [updated] = await tx
+      .update(TABLE.orders)
+      .set({
+        amountPaidMinorUnits: paid * 100,
+        changeAmountMinorUnits: Math.max(0, paid - t.total) * 100,
+        ...(wallet ? { walletId: wallet.id } : {}),
+        paymentMethod: input.payment.method,
+        status: "preparing",
+        totalMinorUnits: t.total * 100,
+        taxMinorUnits: t.tax * 100,
+        serviceChargeMinorUnits: t.serviceCharge * 100,
+        taxPercentage: Math.round(t.taxRate * 100),
+        serviceChargePercentage: Math.round(t.serviceChargeRate * 100),
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(TABLE.orders.id, input.orderId),
+          eq(TABLE.orders.status, "draft")
+        )
+      )
+      .returning();
+    if (!updated) {
+      throw new Error("Draft not found or already paid");
+    }
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: updated.id,
+      table: TABLE.orders,
+    });
+
+    // Replace the item set wholesale — the cart is the source of truth for
+    // an edited tab. Old draft items soft-delete; modifiers ride along.
+    const oldItems = await getOrderItems(input.orderId);
+    for (const item of oldItems) {
+      const mods = await tx
+        .update(TABLE.orderItemModifiers)
+        .set({ deletedAt: now, isSynced: false, updatedAt: now })
+        .where(eq(TABLE.orderItemModifiers.orderItemId, item.id))
+        .returning({ id: TABLE.orderItemModifiers.id });
+      for (const m of mods) {
+        await getSyncClient().enqueueChange(tx, {
+          operation: "update",
+          rowId: m.id,
+          table: TABLE.orderItemModifiers,
+        });
+      }
+      const [softDeleted] = await tx
+        .update(TABLE.orderItems)
+        .set({ deletedAt: now, isSynced: false, updatedAt: now })
+        .where(eq(TABLE.orderItems.id, item.id))
+        .returning({ id: TABLE.orderItems.id });
+      await getSyncClient().enqueueChange(tx, {
+        operation: "update",
+        rowId: softDeleted.id,
+        table: TABLE.orderItems,
+      });
+    }
+
+    const freshItems: OrderItemRow[] = [];
+    for (const line of input.lines) {
+      const [itemRow] = await tx
+        .insert(TABLE.orderItems)
+        .values({
+          orderId: input.orderId,
+          outletId,
+          productId: line.productId,
+          productName: line.name,
+          quantity: line.qty,
+          unitPriceMinorUnits: line.price * 100,
+          subtotalMinorUnits: line.price * line.qty * 100,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      freshItems.push(itemRow);
+      await getSyncClient().enqueueChange(tx, {
+        operation: "insert",
+        rowId: itemRow.id,
+        table: TABLE.orderItems,
+      });
+      if (line.productId) {
+        await decrementStockForSale(tx, "product", line.productId, line.qty);
+      }
+    }
+
+    if (wallet) {
+      await applySaleDeposit(tx, {
+        wallet,
+        orderId: input.orderId,
+        netAmountMinorUnits: t.total * 100,
+        staffId: requireStaffId(),
+        createdAt: now,
+      });
+    }
+    return updated;
+  });
+
+  orderLogger.info("draft_paid", {
+    method: input.payment.method,
+    orderNumber: draft.orderNumber,
+    total: t.total,
+  });
+  const items = await getOrderItems(input.orderId);
+  const completed = rowToCompletedOrder(orderRow, items);
+  // The rehydrated cart lines carry the edited prices the customer paid.
+  return { ...completed, lines: [...input.lines] };
+}
+
+/** Abandon an unpaid tab: cancelled with attribution, no wallet movement. */
+export async function cancelDraft(input: {
+  cancelledByStaffId: string;
+  orderId: string;
+}): Promise<void> {
+  const now = dayjs().toISOString();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const [updated] = await tx
+      .update(TABLE.orders)
+      .set({
+        cancelledByStaffId: input.cancelledByStaffId,
+        isSynced: false,
+        status: "cancelled",
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(TABLE.orders.id, input.orderId),
+          eq(TABLE.orders.status, "draft")
+        )
+      )
+      .returning({ id: TABLE.orders.id });
+    if (!updated) {
+      throw new Error("Draft not found or already settled");
+    }
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: updated.id,
+      table: TABLE.orders,
+    });
+  });
+  orderLogger.info("draft_cancelled", { orderId: input.orderId });
+}
+
 /**
  * Repository adapter persisting committed orders to the synced database.
  * `commit` is the path that matters in production; `get`/`list` map rows
@@ -433,6 +820,31 @@ export class DrizzleOrderRepository implements OrderRepository {
       result.push(rowToCompletedOrder(row, items));
     }
     return result;
+  }
+
+  async holdDraft(payload: HeldDraftPayload): Promise<{ orderId: string }> {
+    return await holdDraft(payload);
+  }
+
+  async getDraft(orderId: string): Promise<DraftOrder | undefined> {
+    return await getDraft(orderId);
+  }
+
+  async payDraft(
+    orderId: string,
+    lines: readonly CartLine[],
+    payment: CompletedOrder["payment"]
+  ): Promise<CompletedOrder> {
+    return await payDraft({ lines, orderId, payment });
+  }
+
+  async cancelDraft(orderId: string): Promise<void> {
+    const cancelledByStaffId = requireStaffId();
+    await cancelDraft({ cancelledByStaffId, orderId });
+  }
+
+  async listHeldDrafts(): Promise<DraftOrder[]> {
+    return await listHeldDrafts();
   }
 }
 

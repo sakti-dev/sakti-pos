@@ -6,28 +6,74 @@
  * remains for tests. Swap implementations via {@link setOrderRepository}.
  */
 
-import type { CompletedOrder } from "./types";
+import type {
+  CartLine,
+  CompletedOrder,
+  OrderTotals,
+  PaymentDetails,
+} from "./types";
+
+/** An unpaid held tab (`orders.status = "draft"`). */
+export interface DraftOrder {
+  readonly createdAt: number;
+  readonly customerName: string | null;
+  readonly id: string;
+  readonly lines: readonly CartLine[];
+  readonly orderNumber: string;
+  readonly total: number;
+}
+
+/** What the cart hands over when holding a tab. */
+export interface HeldDraftPayload {
+  readonly customerName: string | null;
+  readonly lines: readonly CartLine[];
+  readonly orderNumber: string;
+  readonly totals: OrderTotals;
+}
 
 export interface OrderRepository {
+  /** Abandon an unpaid tab. No reversal — nothing was deposited. */
+  cancelDraft(orderId: string): Promise<void>;
   /** Persist a committed order. Idempotent on `order.id`. */
   commit(order: CompletedOrder): void | Promise<void>;
   /** Fetch a single order by id, or undefined if unknown. */
   get(
     id: string
   ): CompletedOrder | undefined | Promise<CompletedOrder | undefined>;
+  /** Load a held tab (items rehydrated as cart lines). */
+  getDraft(
+    orderId: string
+  ): DraftOrder | undefined | Promise<DraftOrder | undefined>;
+  /** Hold the cart as an unpaid draft tab. No money moves. */
+  holdDraft(
+    draft: HeldDraftPayload
+  ): { orderId: string } | Promise<{ orderId: string }>;
   /** List all committed orders (oldest-first insertion order). */
   list(): readonly CompletedOrder[] | Promise<readonly CompletedOrder[]>;
+  /** All currently held tabs, newest first. */
+  listHeldDrafts(): Promise<readonly DraftOrder[]>;
   /** Next order number (`YYYY-MM-DD-NNN`, spec orders R4). */
   nextOrderNumber(): Promise<string>;
+  /** Pay a held tab: replace items, deposit, move to preparing. */
+  payDraft(
+    orderId: string,
+    lines: readonly CartLine[],
+    payment: PaymentDetails
+  ): Promise<CompletedOrder>;
 }
 
 /** In-memory reference implementation (tests and dev fallback). */
 export class InMemoryOrderRepository implements OrderRepository {
   private readonly orders = new Map<string, CompletedOrder>();
+  private readonly drafts = new Map<string, DraftOrder>();
   private readonly seqByDate = new Map<string, number>();
 
   commit(order: CompletedOrder): void {
     this.orders.set(order.id, order);
+    // Paying a held tab consumes it.
+    if (this.drafts.has(order.id)) {
+      this.drafts.delete(order.id);
+    }
   }
 
   nextOrderNumber(): Promise<string> {
@@ -44,6 +90,65 @@ export class InMemoryOrderRepository implements OrderRepository {
   list(): readonly CompletedOrder[] {
     return [...this.orders.values()];
   }
+
+  holdDraft(draft: HeldDraftPayload): { orderId: string } {
+    const orderId = `draft-${Date.now()}`;
+    this.drafts.set(orderId, {
+      createdAt: Date.now(),
+      customerName: draft.customerName,
+      id: orderId,
+      lines: [...draft.lines],
+      orderNumber: draft.orderNumber,
+      total: draft.totals.total,
+    });
+    return { orderId };
+  }
+
+  getDraft(orderId: string): DraftOrder | undefined {
+    return this.drafts.get(orderId);
+  }
+
+  payDraft(
+    orderId: string,
+    _lines: readonly CartLine[],
+    payment: PaymentDetails
+  ): Promise<CompletedOrder> {
+    const draft = this.drafts.get(orderId);
+    if (!draft) {
+      return Promise.reject(new Error(`unknown draft: ${orderId}`));
+    }
+    const subtotal = draft.lines.reduce((s, l) => s + l.price * l.qty, 0);
+    const total = subtotal;
+    const paid =
+      payment.method === "cash" ? (payment.cashTendered ?? 0) : total;
+    const order: CompletedOrder = {
+      change: Math.max(0, paid - total),
+      createdAt: Date.now(),
+      id: draft.orderNumber,
+      lines: draft.lines,
+      paid,
+      payment: { ...payment },
+      serviceCharge: 0,
+      serviceChargeRate: 0,
+      subtotal,
+      tax: 0,
+      taxRate: 0,
+      total,
+    };
+    this.commit(order);
+    return Promise.resolve(order);
+  }
+
+  cancelDraft(orderId: string): Promise<void> {
+    this.drafts.delete(orderId);
+    return Promise.resolve();
+  }
+
+  listHeldDrafts(): Promise<readonly DraftOrder[]> {
+    return Promise.resolve(
+      [...this.drafts.values()].sort((a, b) => b.createdAt - a.createdAt)
+    );
+  }
 }
 
 /**
@@ -57,6 +162,12 @@ export const orderRepository: OrderRepository = {
   get: (id) => active.get(id),
   list: () => active.list(),
   nextOrderNumber: () => active.nextOrderNumber(),
+  holdDraft: (draft) => active.holdDraft(draft),
+  getDraft: (orderId) => active.getDraft(orderId),
+  payDraft: (orderId, lines, payment) =>
+    active.payDraft(orderId, lines, payment),
+  cancelDraft: (orderId) => active.cancelDraft(orderId),
+  listHeldDrafts: () => active.listHeldDrafts(),
 };
 
 /** Inject a different repository implementation (e.g. a Drizzle-backed one). */

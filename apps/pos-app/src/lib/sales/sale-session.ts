@@ -13,6 +13,7 @@
 
 import { createStore, produce, reconcile } from "solid-js/store";
 import { outletChargeConfig } from "~/lib/auth/session";
+import { createLogger } from "~/lib/utils";
 import { orderRepository } from "./order-repository";
 import {
   type CartLine,
@@ -28,11 +29,19 @@ import {
 
 const DEFAULT_PAYMENT: PaymentDetails = { method: "cash" };
 
+const saleLogger = createLogger({
+  domain: "POS",
+  module: "sale-session",
+});
+
 const [cart, setCart] = createStore<CartLine[]>([]);
 const [payment, setPaymentState] = createStore<PaymentDetails>({
   ...DEFAULT_PAYMENT,
 });
 let lastOrder: CompletedOrder | undefined;
+/** Set while the cart represents a held tab being continued/edited/paid. */
+let draftOrderId: string | undefined;
+let draftCustomerName: string | null = null;
 
 /* ── reads ─────────────────────────────────────────────────────── */
 
@@ -49,6 +58,15 @@ export function getPayment(): PaymentDetails {
 /** The most recently committed order (for the receipt after a commit). */
 export function lastCommittedOrder(): CompletedOrder | undefined {
   return lastOrder;
+}
+
+/** The held tab currently loaded into the cart, if any. */
+export function activeDraftId(): string | undefined {
+  return draftOrderId;
+}
+
+export function activeDraftCustomer(): string | null {
+  return draftCustomerName;
 }
 
 /** Subtotal/charges/total for the current cart. Recomputed per read;
@@ -134,6 +152,57 @@ export function addCustomLine(name: string, price: number): void {
   );
 }
 
+/** Hold the current cart as an unpaid draft tab. The cart clears; the tab
+ *  stays visible in the held list and syncs to other devices. */
+export async function holdDraft(
+  opts: { customerName?: string } = {}
+): Promise<{ orderId: string }> {
+  if (cart.length === 0) {
+    throw new Error("holdDraft: cannot hold an empty cart");
+  }
+  const t = totals();
+  const orderNumber = await orderRepository.nextOrderNumber();
+  const { orderId } = await orderRepository.holdDraft({
+    customerName: opts.customerName?.trim() || null,
+    lines: cart.map((l) => ({ ...l })),
+    orderNumber,
+    totals: t,
+  });
+  saleLogger.info("draft_held", {
+    customerName: opts.customerName ?? null,
+    orderNumber,
+    total: t.total,
+  });
+  clearCart();
+  return { orderId };
+}
+
+/** Load a held tab into the cart for editing or payment. */
+export async function continueDraft(orderId: string): Promise<void> {
+  const draft = await orderRepository.getDraft(orderId);
+  if (!draft) {
+    throw new Error(`Held tab not found: ${orderId}`);
+  }
+  draftOrderId = draft.id;
+  draftCustomerName = draft.customerName;
+  setCart(draft.lines.map((l) => ({ ...l })));
+}
+
+/** Abandon a held tab without payment (no wallet movement). */
+export async function abandonDraft(orderId: string): Promise<void> {
+  await orderRepository.cancelDraft(orderId);
+  if (draftOrderId === orderId) {
+    draftOrderId = undefined;
+    draftCustomerName = null;
+    clearCart();
+  }
+}
+
+/** All held tabs (for the "Ditahan" list). */
+export function listHeldDrafts() {
+  return orderRepository.listHeldDrafts();
+}
+
 /** Increment a line's quantity by line id. */
 export function increment(lineId: string): void {
   setCart(
@@ -208,6 +277,19 @@ export async function commit(): Promise<CompletedOrder> {
   if (cart.length === 0) {
     throw new Error("commit: cannot commit an empty sale");
   }
+  // Paying a held tab: replace its items, deposit, draft → preparing.
+  if (draftOrderId != null) {
+    const order = await orderRepository.payDraft(
+      draftOrderId,
+      cart.map((l) => ({ ...l })),
+      { ...payment }
+    );
+    lastOrder = order;
+    draftOrderId = undefined;
+    draftCustomerName = null;
+    clearCart();
+    return order;
+  }
   const t = totals();
   const isCash = payment.method === "cash";
   const paid = isCash ? (payment.cashTendered ?? 0) : t.total;
@@ -238,4 +320,6 @@ export function resetSaleSession(): void {
   setCart([]);
   setPaymentState(reconcile({ ...DEFAULT_PAYMENT }));
   lastOrder = undefined;
+  draftOrderId = undefined;
+  draftCustomerName = null;
 }

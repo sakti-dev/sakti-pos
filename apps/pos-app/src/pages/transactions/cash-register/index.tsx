@@ -4,6 +4,7 @@ import {
   createResource,
   createSignal,
   For,
+  onMount,
   Show,
 } from "solid-js";
 import { toast } from "solid-sonner";
@@ -26,6 +27,7 @@ import {
   type ModifierGroupRow,
 } from "~/db/modifier-groups";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import type { DraftOrder } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { LineModifier, Product } from "~/lib/sales/types";
 import { formatRupiah } from "~/lib/utils";
@@ -33,7 +35,9 @@ import { CartList } from "./components/cart-list";
 import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
 import { CustomItemDialog } from "./components/custom-item-dialog";
+import { HeldOrdersDialog } from "./components/held-orders-dialog";
 import { ModifierSheet } from "./components/modifier-sheet";
+import { ProcessModeDialog } from "./components/process-mode-dialog";
 import { ProductGrid } from "./components/product-grid";
 
 export default function CashRegisterPage() {
@@ -133,6 +137,16 @@ export default function CashRegisterPage() {
   const cartTotal = () => sale.totals().total;
   const cartItemCount = () => cart().reduce((s, c) => s + c.qty, 0);
   const [customOpen, setCustomOpen] = createSignal(false);
+  const [processOpen, setProcessOpen] = createSignal(false);
+  const [heldOpen, setHeldOpen] = createSignal(false);
+  const [heldDrafts, setHeldDrafts] = createSignal<DraftOrder[]>([]);
+  const refreshHeld = () => {
+    sale
+      .listHeldDrafts()
+      .then(setHeldDrafts)
+      .catch(() => setHeldDrafts([]));
+  };
+  onMount(refreshHeld);
 
   return (
     <Show fallback={null} when={!shiftQuery.loading() && shift() != null}>
@@ -255,11 +269,7 @@ export default function CashRegisterPage() {
               onCustom={() => setCustomOpen(true)}
               onDecrement={decrement}
               onIncrement={increment}
-              onPay={() => navigate("/transactions/payment")}
-              onProcess={() => {
-                toast.success("Transaksi disimpan & diproses");
-                sale.clearCart();
-              }}
+              onProcess={() => setProcessOpen(true)}
             />
           </FadeIn>
 
@@ -301,18 +311,10 @@ export default function CashRegisterPage() {
 
                 <CartTotals
                   disabled={cart().length === 0}
-                  onCustom={() => {
-                    close();
-                    setCustomOpen(true);
-                  }}
-                  onPay={() => {
-                    close();
-                    navigate("/transactions/payment");
-                  }}
+                  onCustom={() => setCustomOpen(true)}
                   onProcess={() => {
                     close();
-                    toast.success("Transaksi disimpan & diproses");
-                    sale.clearCart();
+                    setProcessOpen(true);
                   }}
                   totals={sale.totals()}
                 />
@@ -334,6 +336,55 @@ export default function CashRegisterPage() {
             toast.success(`Item Bebas ditambahkan: ${name}`);
           }}
           open={customOpen()}
+        />
+        <ProcessModeDialog
+          onClose={() => setProcessOpen(false)}
+          onHold={(customerName) => {
+            sale
+              .holdDraft({ customerName: customerName ?? undefined })
+              .then(({ orderId }) => {
+                toast.success(
+                  `Pesanan ditahan (${orderId}) — lihat daftar Ditahan`
+                );
+                refreshHeld();
+              })
+              .catch((error) =>
+                toast.error(`Gagal menahan pesanan: ${String(error)}`)
+              );
+          }}
+          onPayNow={() => navigate("/transactions/payment")}
+          open={processOpen()}
+        />
+        <HeldOrdersDialog
+          drafts={heldDrafts()}
+          onAbandon={(orderId) => {
+            sale
+              .abandonDraft(orderId)
+              .then(refreshHeld)
+              .catch((error) =>
+                toast.error(`Gagal membatalkan: ${String(error)}`)
+              );
+          }}
+          onClose={() => setHeldOpen(false)}
+          onContinue={(orderId) => {
+            sale
+              .continueDraft(orderId)
+              .then(() => {
+                setHeldOpen(false);
+                toast.success("Pesanan dimuat ke keranjang");
+              })
+              .catch((error) => toast.error(`Gagal memuat: ${String(error)}`));
+          }}
+          onPay={(orderId) => {
+            sale
+              .continueDraft(orderId)
+              .then(() => {
+                setHeldOpen(false);
+                navigate("/transactions/payment");
+              })
+              .catch((error) => toast.error(`Gagal memuat: ${String(error)}`));
+          }}
+          open={heldOpen()}
         />
       </SafeAreaShell>
     </Show>

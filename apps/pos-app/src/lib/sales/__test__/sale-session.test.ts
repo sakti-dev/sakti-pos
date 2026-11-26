@@ -5,13 +5,17 @@ import {
   setOrderRepository,
 } from "../order-repository";
 import {
+  abandonDraft,
+  activeDraftId,
   addCustomLine,
   addToCart,
   clearCart,
   commit,
+  continueDraft,
   decrement,
   getCart,
   getPayment,
+  holdDraft,
   increment,
   lastCommittedOrder,
   removeLine,
@@ -49,9 +53,22 @@ const product = (over: Partial<Product> = {}): Product => ({
 // in-memory default and prove setOrderRepository wiring works.
 let committed: CompletedOrder[] = [];
 let fakeSeq = 0;
+const fakeRepoDrafts: {
+  createdAt: number;
+  customerName: string | null;
+  id: string;
+  lines: ReturnType<typeof getCart>;
+  orderNumber: string;
+  total: number;
+}[] = [];
+
 const fakeRepo: OrderRepository = {
   commit: (order) => {
     committed.push(order);
+    const i = fakeRepoDrafts.findIndex((d) => d.orderNumber === order.id);
+    if (i !== -1) {
+      fakeRepoDrafts.splice(i, 1);
+    }
   },
   get: (id) => committed.find((o) => o.id === id),
   list: () => committed,
@@ -59,6 +76,52 @@ const fakeRepo: OrderRepository = {
     fakeSeq += 1;
     return Promise.resolve(`2026-09-28-${String(fakeSeq).padStart(3, "0")}`);
   },
+  holdDraft: (draft) => {
+    const id = `draft-${fakeRepoDrafts.length + 1}`;
+    fakeRepoDrafts.push({
+      createdAt: Date.now(),
+      customerName: draft.customerName,
+      id,
+      lines: [...draft.lines],
+      orderNumber: draft.orderNumber,
+      total: draft.totals.total,
+    });
+    return { orderId: id };
+  },
+  getDraft: (orderId) => fakeRepoDrafts.find((d) => d.id === orderId),
+  payDraft: (orderId, lines, payment) => {
+    const draft = fakeRepoDrafts.find((d) => d.id === orderId);
+    if (!draft) {
+      return Promise.reject(new Error(`unknown draft: ${orderId}`));
+    }
+    // The edited cart is the source of truth for payment.
+    const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
+    void draft;
+    const order: CompletedOrder = {
+      change: 0,
+      createdAt: Date.now(),
+      id: draft.orderNumber,
+      lines: [...lines],
+      paid: subtotal,
+      payment: { ...payment },
+      serviceCharge: 0,
+      serviceChargeRate: 0,
+      subtotal,
+      tax: 0,
+      taxRate: 0,
+      total: subtotal,
+    };
+    fakeRepo.commit(order);
+    return Promise.resolve(order);
+  },
+  cancelDraft: (orderId) => {
+    const i = fakeRepoDrafts.findIndex((d) => d.id === orderId);
+    if (i !== -1) {
+      fakeRepoDrafts.splice(i, 1);
+    }
+    return Promise.resolve();
+  },
+  listHeldDrafts: () => Promise.resolve(fakeRepoDrafts),
 };
 
 describe("sale session", () => {
@@ -71,6 +134,7 @@ describe("sale session", () => {
     };
     resetSaleSession();
     committed = [];
+    fakeRepoDrafts.length = 0;
     fakeSeq = 0;
     setOrderRepository(fakeRepo);
   });
@@ -108,6 +172,55 @@ describe("sale session", () => {
     expect(committed[0].lines[0].name).toBe("Nasi Porsi Besar");
     expect(order.total).toBe(5000);
     expect(order.lines[0].productId).toBeNull();
+  });
+
+  it("holdDraft stores the tab and clears the cart", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    expect(getCart()).toHaveLength(0);
+    expect(activeDraftId()).toBeUndefined();
+    const draft = fakeRepoDrafts[0];
+    expect(draft.id).toBe(orderId);
+    expect(draft.customerName).toBe("Budi");
+    expect(draft.lines).toHaveLength(1);
+  });
+
+  it("continueDraft reloads a tab into the cart as the active draft", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    expect(getCart()).toHaveLength(0);
+
+    await continueDraft(orderId);
+
+    expect(getCart()).toHaveLength(1);
+    expect(activeDraftId()).toBe(orderId);
+  });
+
+  it("commit on a continued draft pays it instead of creating a new order", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({});
+    await continueDraft(orderId);
+    increment(getCart()[0].lineId); // edit: qty 1 -> 2
+    setPayment({ method: "cash", cashTendered: 36_000 });
+
+    const order = await commit();
+
+    expect(order.id).toBe("2026-09-28-001"); // held tab's number, reused
+    expect(order.total).toBe(36_000);
+    // Draft consumed: paid orders exist, held list is empty.
+    expect(committed).toHaveLength(1);
+    expect(fakeRepoDrafts).toHaveLength(0);
+    expect(activeDraftId()).toBeUndefined();
+    expect(getCart()).toHaveLength(0);
+  });
+
+  it("abandonDraft cancels the tab without touching paid orders", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({});
+    await abandonDraft(orderId);
+    expect(fakeRepoDrafts).toHaveLength(0);
+    expect(committed).toHaveLength(0);
+    expect(getCart()).toHaveLength(0);
   });
 
   it("increment / decrement / removeLine mutate the right line", () => {

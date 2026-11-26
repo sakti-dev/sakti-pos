@@ -276,6 +276,7 @@ export default function Transactions() {
                 METHOD_META[entry.order.paymentMethod ?? ""] ??
                 METHOD_META.cash;
               const isCancelled = entry.order.status === "cancelled";
+              const isDraft = entry.order.status === "draft";
               const approver = approverName(entry.order.approvedByStaffId);
               const expanded = () => expandedId() === entry.order.id;
               const toggle = () =>
@@ -363,10 +364,16 @@ export default function Transactions() {
                             class={`rounded-full px-2.5 py-0.5 font-medium text-caption-sm ${
                               isCancelled
                                 ? "bg-danger/10 text-danger"
-                                : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
+                                : isDraft
+                                  ? "bg-muted text-muted-foreground"
+                                  : "bg-accent/10 text-primary dark:bg-accent dark:text-primary"
                             }`}
                           >
-                            {isCancelled ? "Dibatalkan" : meta.label}
+                            {isCancelled
+                              ? "Dibatalkan"
+                              : isDraft
+                                ? "Belum Bayar"
+                                : meta.label}
                           </span>
                         </span>
                       </div>

@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { CreditCardIcon, FileIcon, PlusIcon } from "~/assets";
+import { CreditCardIcon, PlusIcon } from "~/assets";
 import { Button } from "~/components/ui/button";
 import type { OrderTotals } from "~/lib/sales/types";
 import { formatRupiah } from "~/lib/utils";
@@ -8,7 +8,7 @@ interface CartTotalsProps {
   readonly disabled: boolean;
   /** Opens the "Item Bebas" dialog — a free-form line typed at the register. */
   readonly onCustom?: () => void;
-  readonly onPay: () => void;
+  /** Opens the mode dialog: bayar sekarang / tahan pesanan. */
   readonly onProcess: () => void;
   readonly totals: OrderTotals;
 }
@@ -63,28 +63,15 @@ export const CartTotals = (props: CartTotalsProps) => (
         </Button>
       </Show>
       <Button
-        aria-label="Bayar"
+        aria-label="Proses pesanan"
         class="rounded-2xl shadow-card hover:shadow-card-hover active:scale-[0.98] active:shadow-card disabled:opacity-40 disabled:shadow-none"
         disabled={props.disabled}
-        onClick={props.onPay}
+        onClick={props.onProcess}
         size="lg"
         type="button"
       >
         <CreditCardIcon class="size-5" />
-        Bayar Sekarang
-      </Button>
-      <Button
-        aria-label="Proses"
-        class="rounded-2xl disabled:opacity-40"
-        disabled={props.disabled}
-        look="outline"
-        onClick={props.onProcess}
-        size="lg"
-        tone="primary"
-        type="button"
-      >
-        <FileIcon class="h-4 w-4" />
-        Simpan Pesanan
+        Proses
       </Button>
     </div>
   </div>
