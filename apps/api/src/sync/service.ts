@@ -775,22 +775,66 @@ export const repository = createDrizzleSyncRepository({
           .update(productModifierGroups)
           .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
           .where(eq(productModifierGroups.id, id)),
-      upsertRow: (row) =>
-        db
-          .insert(productModifierGroups)
-          .values(row as never)
-          .onConflictDoUpdate({
-            target: productModifierGroups.id,
-            set: {
-              merchantId: sql.raw("excluded.merchant_id"),
-              productId: sql.raw("excluded.product_id"),
-              groupId: sql.raw("excluded.group_id"),
-              sortOrder: sql.raw("excluded.sort_order"),
-              deletedAt: sql.raw("excluded.deleted_at"),
-              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
-              updatedAt: sql.raw("excluded.updated_at"),
-            },
-          }),
+      upsertRow: (row) => {
+        // This table carries a secondary UNIQUE (product_id, group_id)
+        // beside the PK. A re-added link arrives with a NEW id for the SAME
+        // pair — a PK-targeted upsert falls through to a plain insert and
+        // 500s the whole push, and drizzle's sqlite builder always emits
+        // `on conflict ()` (empty parens, parse error) when the target is
+        // omitted. So the upsert is written as raw parameter-bound SQL:
+        // the catch-all DO UPDATE applies to EITHER violation and adopts
+        // the pushed id (last writer wins on the pair).
+        const statement = sql`
+          INSERT INTO product_modifier_groups (
+            id, merchant_id, product_id, group_id, sort_order, deleted_at,
+            sync_updated_at, created_at, updated_at
+          ) VALUES (
+            ${row.id}, ${row.merchantId}, ${row.productId}, ${row.groupId},
+            ${row.sortOrder}, ${row.deletedAt}, ${row.syncUpdatedAt},
+            ${row.createdAt}, ${row.updatedAt}
+          )
+          ON CONFLICT DO UPDATE SET
+            id = excluded.id,
+            merchant_id = excluded.merchant_id,
+            product_id = excluded.product_id,
+            group_id = excluded.group_id,
+            sort_order = excluded.sort_order,
+            deleted_at = excluded.deleted_at,
+            sync_updated_at = excluded.sync_updated_at,
+            updated_at = excluded.updated_at
+        `;
+        const params = [
+          row.id,
+          row.merchantId,
+          row.productId,
+          row.groupId,
+          row.sortOrder,
+          row.deletedAt,
+          row.syncUpdatedAt,
+          row.createdAt,
+          row.updatedAt,
+        ];
+        const INSERT_SQL = `INSERT INTO product_modifier_groups (id, merchant_id, product_id, group_id, sort_order, deleted_at, sync_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET id = excluded.id, merchant_id = excluded.merchant_id, product_id = excluded.product_id, group_id = excluded.group_id, sort_order = excluded.sort_order, deleted_at = excluded.deleted_at, sync_updated_at = excluded.sync_updated_at, updated_at = excluded.updated_at`;
+        // Drizzle's libsql batch() calls `_prepare()` per statement and uses
+        // the returned {sql, params} directly — implement that on the shim
+        // (raw SQL chunks lack _prepare). The sequential fallback awaits the
+        // wrapper, which executes via db.run.
+        const prepared = {
+          getQuery: () => ({ sql: INSERT_SQL, params }),
+          mapResult: () => ({}),
+        };
+        return {
+          _prepare: () => prepared,
+          getSQL: () => statement,
+          then: (
+            onFulfilled:
+              | ((value: unknown) => unknown)
+              | null
+              | undefined,
+            onRejected: ((reason: unknown) => unknown) | null | undefined
+          ) => db.run(statement).then(onFulfilled, onRejected),
+        } as never;
+      },
     },
     orders: {
       buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
