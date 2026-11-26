@@ -49,6 +49,7 @@ const fulfillLogger = createLogger({
 
 const STATUS_FILTERS = [
   { label: "Semua", value: "all" },
+  { label: "Draft", value: "draft" },
   { label: "Belum dibuat", value: "preparing" },
   { label: "Selesai", value: "completed" },
   { label: "Dibatalkan", value: "cancelled" },
@@ -127,6 +128,9 @@ export default function Transactions() {
         return false;
       }
       if (!q) {
+        return true;
+      }
+      if (e.order.customerName?.toLowerCase().includes(q)) {
         return true;
       }
       return (
@@ -352,6 +356,12 @@ export default function Transactions() {
                         <span class="truncate text-faint-foreground text-xs">
                           {formatItems(entry.items.map((i) => i.productName))} ·{" "}
                           {dayjs(entry.order.createdAt).format("HH:mm")}
+                          <Show when={entry.order.customerName}>
+                            {" · "}
+                            <span class="font-medium text-muted-foreground">
+                              {entry.order.customerName}
+                            </span>
+                          </Show>
                         </span>
                         <span class="flex shrink-0 items-center gap-1.5">
                           <Show when={entry.order.status === "preparing"}>
@@ -448,6 +458,16 @@ export default function Transactions() {
                           )}
                         </Show>
                       </p>
+                      <Show
+                        when={
+                          entry.order.staffId != null &&
+                          (staffNames()[entry.order.staffId] ?? null)
+                        }
+                      >
+                        <p class="pb-2 text-muted-foreground text-xs">
+                          Diproses oleh {staffNames()[entry.order.staffId!]}
+                        </p>
+                      </Show>
                     </div>
                   </Show>
 
