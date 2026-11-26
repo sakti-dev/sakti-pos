@@ -112,7 +112,10 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
             when={!holding()}
           >
             <TextField onChange={setCustomerName} value={customerName()}>
-              <TextFieldLabel>Nama Customer</TextFieldLabel>
+              <TextFieldLabel>
+                Nama Customer{" "}
+                <span class="text-faint-foreground">(opsional)</span>
+              </TextFieldLabel>
               <TextFieldInput
                 data-testid="hold-name"
                 onKeyDown={(e: KeyboardEvent) => {
@@ -124,7 +127,9 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
               />
             </TextField>
             <TextField onChange={setNote} value={note()}>
-              <TextFieldLabel>Catatan</TextFieldLabel>
+              <TextFieldLabel>
+                Catatan <span class="text-faint-foreground">(opsional)</span>
+              </TextFieldLabel>
               <TextFieldInput
                 data-testid="hold-note"
                 onKeyDown={(e: KeyboardEvent) => {
@@ -149,7 +154,6 @@ export function ProcessModeDialog(props: ProcessModeDialogProps) {
               <Button
                 class="flex-1 rounded-2xl"
                 data-testid="hold-confirm"
-                disabled={customerName().trim() === "" && note().trim() === ""}
                 onClick={confirmHold}
                 size="lg"
                 type="button"
