@@ -236,11 +236,14 @@ export default function Transactions() {
           placeholder="Cari nomor atau item transaksi..."
           value={search()}
         />
-        <div class="flex gap-2" data-testid="status-filter">
+        <div
+          class="scrollbar-none flex gap-2 overflow-x-auto"
+          data-testid="status-filter"
+        >
           <For each={STATUS_FILTERS}>
             {(f) => (
               <button
-                class={`rounded-full border px-3 py-1 font-medium text-caption-sm transition-colors ${
+                class={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 font-medium text-caption-sm transition-colors ${
                   statusFilter() === f.value
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-muted-foreground hover:text-foreground"
