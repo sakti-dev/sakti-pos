@@ -333,6 +333,22 @@ describe("sale session", () => {
     expect(fakeRepoDrafts).toHaveLength(1); // tab Budi still held
   });
 
+  it("continueDraft REPLACES a live cart (reset then load the tab)", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman"); // live cart, no session
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    expect(getCart()).toHaveLength(0);
+
+    // Cart refilled in the meantime — "Proses" from the list must still work.
+    addToCart(product({ id: "prod-8" }), "makanan");
+    expect(getCart()).toHaveLength(1);
+
+    await continueDraft(orderId);
+
+    expect(getCart()).toHaveLength(1);
+    expect(getCart()[0].productId).toBe("prod-9"); // tab's items, not cart's
+    expect(activeDraftId()).toBe(orderId);
+  });
+
   it("holding an edited continued tab UPDATES it instead of forking a duplicate", async () => {
     addToCart(product({ id: "prod-9" }), "minuman");
     const { orderId } = await holdDraft({ customerName: "Budi" });

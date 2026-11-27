@@ -233,12 +233,10 @@ export async function continueDraft(orderId: string): Promise<void> {
   if (!draft) {
     throw new Error(`Held tab not found: ${orderId}`);
   }
-  // Never clobber a live cart — the kasir would lose in-progress items.
-  if (cart.length > 0 && draftOrderId !== orderId) {
-    throw new Error(
-      "Keranjang masih ada item — selesaikan atau kosongkan dulu"
-    );
-  }
+  // The user's rule: continuing a tab REPLACES the live cart (reset first,
+  // then load). The displaced cart's tab — if any — stays held in the DB
+  // list, so nothing is lost; clearCart() also drops the stale session.
+  clearCart();
   draftOrderId = draft.id;
   draftCustomerName = draft.customerName;
   draftNote = draft.note;
