@@ -1,10 +1,11 @@
-import { createEffect, For, Show } from "solid-js";
+import { createEffect, createResource, For, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import {
   AdaptiveDialog,
   AdaptiveDialogContent,
 } from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
+import { getTrackedOptionQty } from "~/db/inventory";
 import type { ModifierGroupRow } from "~/db/modifier-groups";
 import type { LineModifier, Product } from "~/lib/sales/types";
 import { cn, formatRupiah } from "~/lib/utils";
@@ -75,9 +76,19 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
   };
 
   const unitPrice = () => {
-    const delta = chosen().reduce((sum, m) => sum + m.priceDelta, 0);
-    return (props.product?.price ?? 0) + delta;
+    // Mirror addToCart: the first absolute-priced pick replaces the base.
+    const absolute = chosen().find((m) => m.absolutePrice != null);
+    const delta = chosen().reduce(
+      (sum, m) => (m === absolute ? sum : sum + m.priceDelta),
+      0
+    );
+    return (absolute?.absolutePrice ?? props.product?.price ?? 0) + delta;
   };
+
+  // Tracked options at zero stock cannot be picked — "habis" out.
+  const [qtyById] = createResource(async () => getTrackedOptionQty());
+  const soldOut = (optionId: string): boolean =>
+    (qtyById.latest?.get(optionId) ?? Number.POSITIVE_INFINITY) <= 0;
 
   return (
     <Show when={props.product != null}>
@@ -122,14 +133,18 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
                             ? selection.single[group.id] === option.id
                             : (selection.multi[group.id]?.has(option.id) ??
                               false);
+                        const out = () => soldOut(option.id);
                         return (
                           <button
                             class={cn(
-                              "cursor-pointer rounded-full border px-3.5 py-2 font-medium text-caption-sm transition-colors",
-                              selected()
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-border bg-background text-foreground hover:border-primary/40"
+                              "rounded-full border px-3.5 py-2 font-medium text-caption-sm transition-colors",
+                              out()
+                                ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60"
+                                : selected()
+                                  ? "cursor-pointer border-primary bg-primary/10 text-primary"
+                                  : "cursor-pointer border-border bg-background text-foreground hover:border-primary/40"
                             )}
+                            disabled={out()}
                             onClick={() => {
                               if (group.selectionType === "single") {
                                 if (!group.isRequired && selected()) {
@@ -152,12 +167,25 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
                             type="button"
                           >
                             {option.label}
-                            {option.priceDeltaMinorUnits > 0 && (
+                            {option.priceOverrideMinorUnits == null ? (
+                              option.priceDeltaMinorUnits > 0 && (
+                                <span class="ml-1.5 text-muted-foreground tabular-nums">
+                                  +
+                                  {formatRupiah(
+                                    option.priceDeltaMinorUnits / 100
+                                  )}
+                                </span>
+                              )
+                            ) : (
                               <span class="ml-1.5 text-muted-foreground tabular-nums">
-                                +
                                 {formatRupiah(
-                                  option.priceDeltaMinorUnits / 100
+                                  option.priceOverrideMinorUnits / 100
                                 )}
+                              </span>
+                            )}
+                            {out() && (
+                              <span class="ml-1.5 font-semibold text-destructive">
+                                Habis
                               </span>
                             )}
                           </button>
@@ -209,11 +237,18 @@ function toModifier(
   group: ModifierGroupRow,
   option: ModifierGroupRow["options"][number]
 ): LineModifier {
+  // An absolutely-priced option zeroes its delta: the line's base comes
+  // from `absolutePrice` instead, so adding Σ deltas later stays correct.
+  const absolutePrice =
+    option.priceOverrideMinorUnits == null
+      ? undefined
+      : option.priceOverrideMinorUnits / 100;
   return {
     groupId: group.id,
     groupName: group.name,
     label: option.label,
     optionId: option.id,
-    priceDelta: option.priceDeltaMinorUnits / 100,
+    priceDelta: absolutePrice == null ? option.priceDeltaMinorUnits / 100 : 0,
+    ...(absolutePrice == null ? {} : { absolutePrice }),
   };
 }

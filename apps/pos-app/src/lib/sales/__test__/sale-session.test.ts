@@ -151,6 +151,54 @@ describe("sale session", () => {
     setOrderRepository(fakeRepo);
   });
 
+  it("absolute-priced variant replaces the base; other deltas still add", () => {
+    addToCart(product({ price: 18_000 }), "minuman", [
+      {
+        groupId: "g1",
+        groupName: "Rasa",
+        label: "Jeruk",
+        optionId: "opt-jeruk",
+        priceDelta: 0,
+        absolutePrice: 5000,
+      },
+      {
+        groupId: "g2",
+        groupName: "Ukuran",
+        label: "Besar",
+        optionId: "opt-besar",
+        priceDelta: 2000,
+      },
+    ]);
+    expect(getCart()[0].price).toBe(7000); // 5000 absolute + 2000 delta
+  });
+
+  it("absolute variant alone prices the line at the override", () => {
+    addToCart(product({ price: 18_000 }), "minuman", [
+      {
+        groupId: "g1",
+        groupName: "Rasa",
+        label: "Mango",
+        optionId: "opt-mango",
+        priceDelta: 0,
+        absolutePrice: 6000,
+      },
+    ]);
+    expect(getCart()[0].price).toBe(6000);
+  });
+
+  it("delta-only modifiers keep the legacy base + Σ deltas price", () => {
+    addToCart(product({ price: 18_000 }), "minuman", [
+      {
+        groupId: "g1",
+        groupName: "Rasa",
+        label: "Leci",
+        optionId: "opt-leci",
+        priceDelta: 1000,
+      },
+    ]);
+    expect(getCart()[0].price).toBe(19_000);
+  });
+
   it("addToCart adds a new line and bumps an existing one", () => {
     addToCart(product(), "minuman");
     addToCart(product(), "minuman");

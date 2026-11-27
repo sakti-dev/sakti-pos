@@ -93,8 +93,12 @@ const INPUT = {
   isRequired: true,
   name: "  Size  ",
   options: [
-    { label: "Small", priceDeltaMinorUnits: 0 },
-    { label: "Large", priceDeltaMinorUnits: 500_000 },
+    { label: "Small", priceDeltaMinorUnits: 0, priceOverrideMinorUnits: null },
+    {
+      label: "Large",
+      priceDeltaMinorUnits: 500_000,
+      priceOverrideMinorUnits: null,
+    },
   ],
   productIds: ["p1", "p2"],
   selectionType: "single" as const,
@@ -127,11 +131,13 @@ describe("createModifierGroup", () => {
     expect(optionInserts[0]?.values).toMatchObject({
       label: "Small",
       priceDeltaMinorUnits: 0,
+      priceOverrideMinorUnits: null,
       sortOrder: 0,
     });
     expect(optionInserts[1]?.values).toMatchObject({
       label: "Large",
       priceDeltaMinorUnits: 500_000,
+      priceOverrideMinorUnits: null,
       sortOrder: 1,
     });
 

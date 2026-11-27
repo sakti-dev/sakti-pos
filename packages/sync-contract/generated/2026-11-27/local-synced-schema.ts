@@ -247,6 +247,7 @@ export const modifierOptions = sqliteTable(
     priceDeltaMinorUnits: integer("price_delta_minor_units")
       .notNull()
       .default(0),
+    priceOverrideMinorUnits: integer("price_override_minor_units"),
     sortOrder: integer("sort_order").notNull().default(0),
     ...localSyncColumns(),
   },

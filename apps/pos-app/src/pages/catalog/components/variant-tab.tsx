@@ -119,10 +119,15 @@ function VariantItem(props: {
         <Show when={props.group.options.length > 0}>
           <p class="truncate text-caption-sm text-faint-foreground">
             {props.group.options
-              .filter((o) => o.priceDeltaMinorUnits > 0)
-              .map(
+              .filter(
                 (o) =>
-                  `${o.label} +${formatRupiah(o.priceDeltaMinorUnits / 100)}`
+                  o.priceDeltaMinorUnits > 0 ||
+                  o.priceOverrideMinorUnits != null
+              )
+              .map((o) =>
+                o.priceOverrideMinorUnits == null
+                  ? `${o.label} +${formatRupiah(o.priceDeltaMinorUnits / 100)}`
+                  : `${o.label} ${formatRupiah(o.priceOverrideMinorUnits / 100)}`
               )
               .join(" · ") ||
               `Pilih ${SELECTION_LABEL[props.group.selectionType]}`}

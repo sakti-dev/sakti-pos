@@ -19,6 +19,8 @@ export interface ModifierOptionRow {
   readonly id: string;
   readonly label: string;
   readonly priceDeltaMinorUnits: number;
+  /** Absolute price (minor units) — null = follow the parent product price. */
+  readonly priceOverrideMinorUnits: number | null;
   readonly sortOrder: number;
 }
 
@@ -56,6 +58,7 @@ async function optionsByGroup(
       id: TABLE.modifierOptions.id,
       label: TABLE.modifierOptions.label,
       priceDeltaMinorUnits: TABLE.modifierOptions.priceDeltaMinorUnits,
+      priceOverrideMinorUnits: TABLE.modifierOptions.priceOverrideMinorUnits,
       sortOrder: TABLE.modifierOptions.sortOrder,
     })
     .from(TABLE.modifierOptions)
@@ -75,6 +78,7 @@ async function optionsByGroup(
       id: row.id,
       label: row.label,
       priceDeltaMinorUnits: row.priceDeltaMinorUnits,
+      priceOverrideMinorUnits: row.priceOverrideMinorUnits,
       sortOrder: row.sortOrder,
     });
     map.set(row.groupId, list);
@@ -216,6 +220,8 @@ export interface ModifierOptionInput {
   readonly id?: string;
   readonly label: string;
   readonly priceDeltaMinorUnits: number;
+  /** Absolute price (minor units); null = follow the parent product price. */
+  readonly priceOverrideMinorUnits: number | null;
 }
 
 export interface ModifierGroupInput {
@@ -342,6 +348,7 @@ export async function createModifierGroup(
           groupId: group.id,
           label: option.label.trim(),
           priceDeltaMinorUnits: option.priceDeltaMinorUnits,
+          priceOverrideMinorUnits: option.priceOverrideMinorUnits,
           sortOrder: optionSort,
           createdAt: now,
           updatedAt: now,
@@ -422,6 +429,7 @@ export async function updateModifierGroup(
           .set({
             label: option.label.trim(),
             priceDeltaMinorUnits: option.priceDeltaMinorUnits,
+            priceOverrideMinorUnits: option.priceOverrideMinorUnits,
             sortOrder: optionSort,
             deletedAt: null,
             updatedAt: now,
@@ -442,6 +450,7 @@ export async function updateModifierGroup(
             groupId: id,
             label: option.label.trim(),
             priceDeltaMinorUnits: option.priceDeltaMinorUnits,
+            priceOverrideMinorUnits: option.priceOverrideMinorUnits,
             sortOrder: optionSort,
             createdAt: now,
             updatedAt: now,

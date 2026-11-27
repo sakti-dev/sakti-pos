@@ -257,6 +257,7 @@
         "group_id",
         "label",
         "price_delta_minor_units",
+        "price_override_minor_units",
         "sort_order",
         "deleted_at",
         "is_synced",

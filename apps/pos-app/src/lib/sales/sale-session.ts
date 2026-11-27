@@ -14,7 +14,7 @@
 import { createStore, produce, reconcile } from "solid-js/store";
 import { outletChargeConfig } from "~/lib/auth/session";
 import { createLogger } from "~/lib/utils";
-import { orderRepository, type DraftOrder } from "./order-repository";
+import { type DraftOrder, orderRepository } from "./order-repository";
 import {
   type CartLine,
   type CompletedOrder,
@@ -112,7 +112,15 @@ export function addToCart(
   modifiers: readonly LineModifier[] = []
 ): void {
   const signature = signatureOf(product.id, modifiers);
-  const delta = modifiers.reduce((sum, m) => sum + m.priceDelta, 0);
+  // An absolute-price variant (e.g. each flavor priced on its own) replaces
+  // the product base; the first one wins and every other modifier still
+  // adds its delta (base + Σ deltas is the unchanged legacy path).
+  const absolute = modifiers.find((m) => m.absolutePrice != null);
+  const delta = modifiers.reduce(
+    (sum, m) => (m === absolute ? sum : sum + m.priceDelta),
+    0
+  );
+  const base = absolute?.absolutePrice ?? product.price;
   setCart(
     produce((lines) => {
       const existing = lines.find(
@@ -125,7 +133,7 @@ export function addToCart(
       lines.push({
         productId: product.id,
         name: product.name,
-        price: product.price + delta,
+        price: base + delta,
         category: categoryLabel(categoryName),
         imageAssetId: product.imageAssetId,
         lineId: `line-${Date.now()}-${lineSeq++}`,
@@ -322,7 +330,7 @@ async function readSessionDraft(
   try {
     return await orderRepository.getDraft(orderId);
   } catch {
-    return undefined;
+    return;
   }
 }
 

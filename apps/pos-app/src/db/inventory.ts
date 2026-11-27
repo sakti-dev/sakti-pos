@@ -167,6 +167,28 @@ export async function getModifierOptionStockList(): Promise<
   });
 }
 
+/**
+ * Tracked modifier-option balances at the active outlet — optionId → qty.
+ * Untracked options are absent (never "habis").
+ */
+export async function getTrackedOptionQty(): Promise<Map<string, number>> {
+  const outletId = requireOutletId();
+  const rows = await db
+    .select({
+      targetId: TABLE.inventoryStocks.targetId,
+      onHandQty: TABLE.inventoryStocks.onHandQty,
+    })
+    .from(TABLE.inventoryStocks)
+    .where(
+      and(
+        eq(TABLE.inventoryStocks.outletId, outletId),
+        eq(TABLE.inventoryStocks.targetType, "modifier_option"),
+        isNull(TABLE.inventoryStocks.deletedAt)
+      )
+    );
+  return new Map(rows.map((r) => [r.targetId, r.onHandQty]));
+}
+
 /** All active ingredients with their stock state at the active outlet. */
 export async function getIngredientStockList(): Promise<StockListItem[]> {
   const merchantId = requireMerchantId();

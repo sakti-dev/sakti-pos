@@ -286,11 +286,12 @@
         "group_id": 3,
         "label": 4,
         "price_delta_minor_units": 5,
-        "sort_order": 6,
-        "deleted_at": 7,
-        "is_synced": 8,
-        "created_at": 9,
-        "updated_at": 10
+        "price_override_minor_units": 6,
+        "sort_order": 7,
+        "deleted_at": 8,
+        "is_synced": 9,
+        "created_at": 10,
+        "updated_at": 11
       },
       "name": "modifier_options",
       "fields": [
@@ -299,6 +300,7 @@
         "group_id",
         "label",
         "price_delta_minor_units",
+        "price_override_minor_units",
         "sort_order",
         "deleted_at",
         "is_synced",

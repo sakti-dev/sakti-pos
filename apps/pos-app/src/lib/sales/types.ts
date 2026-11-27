@@ -25,6 +25,10 @@ export interface Product {
  *  time). `priceDelta` is whole Rupiah, already folded into the line's
  *  effective `price`. */
 export interface LineModifier {
+  /** Set when the option carries its own absolute price (whole Rupiah):
+   *  the FIRST such modifier on a line replaces the product base price;
+   *  every other modifier still adds its `priceDelta` on top. */
+  readonly absolutePrice?: number;
   readonly groupId: string;
   readonly groupName: string;
   readonly label: string;

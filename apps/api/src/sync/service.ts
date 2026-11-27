@@ -716,6 +716,7 @@ export const repository = createDrizzleSyncRepository({
           row.priceDeltaMinorUnits,
           "modifier_options.priceDeltaMinorUnits"
         ),
+        priceOverrideMinorUnits: optionalNumber(row.priceOverrideMinorUnits),
         sortOrder: requiredNumber(row.sortOrder, "modifier_options.sortOrder"),
         deletedAt: optionalString(row.deletedAt),
         syncUpdatedAt,
@@ -758,6 +759,7 @@ export const repository = createDrizzleSyncRepository({
               groupId: sql.raw("excluded.group_id"),
               label: sql.raw("excluded.label"),
               priceDeltaMinorUnits: sql.raw("excluded.price_delta_minor_units"),
+              priceOverrideMinorUnits: sql.raw("excluded.price_override_minor_units"),
               sortOrder: sql.raw("excluded.sort_order"),
               deletedAt: sql.raw("excluded.deleted_at"),
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
