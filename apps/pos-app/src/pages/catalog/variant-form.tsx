@@ -26,12 +26,10 @@ import { AttachmentField } from "./components/attachment-field";
 
 interface OptionRow {
   _id: number;
-  /** true = `price` is the variant's own price; false = add-on delta. */
-  absolute: boolean;
   /** Present when editing an existing option row. */
   dbId?: string;
   label: string;
-  /** Whole Rupiah; converted to minor units at the save seam. */
+  /** Whole Rupiah — the variant's own ABSOLUTE price (not a delta). */
   price: number;
 }
 
@@ -59,7 +57,7 @@ export default function VariantFormPage() {
     createSignal<SelectionType>("single");
   const [isRequired, setIsRequired] = createSignal(true);
   const [options, setOptions] = createStore<OptionRow[]>([
-    { _id: rowSeq++, label: "", price: 0, absolute: true },
+    { _id: rowSeq++, label: "", price: 0 },
   ]);
   const [attached, setAttached] = createStore<Record<string, boolean>>({});
   const [hydrated, setHydrated] = createSignal(false);
@@ -83,7 +81,6 @@ export default function VariantFormPage() {
         dbId: o.id,
         label: o.label,
         price: (o.priceOverrideMinorUnits ?? o.priceDeltaMinorUnits) / 100,
-        absolute: o.priceOverrideMinorUnits != null,
       }))
     );
     const next: Record<string, boolean> = {};
@@ -95,10 +92,7 @@ export default function VariantFormPage() {
   });
 
   const addOption = () =>
-    setOptions((prev) => [
-      ...prev,
-      { _id: rowSeq++, label: "", price: 0, absolute: true },
-    ]);
+    setOptions((prev) => [...prev, { _id: rowSeq++, label: "", price: 0 }]);
 
   const removeOption = (id: number) => {
     if (options.length <= 1) {
@@ -125,25 +119,15 @@ export default function VariantFormPage() {
       toast.error("Ada opsi tanpa nama — isi atau hapus dulu");
       return;
     }
-    const freeAbsolute = valid.find((o) => o.absolute && o.price <= 0);
-    if (freeAbsolute) {
-      toast.error(
-        `Harga "${freeAbsolute.label || "opsi"}" masih 0 padahal mode harga tetap — isi harganya, atau ganti ke +Rp biar ikut harga produk`
-      );
-      return;
-    }
+
     const input = {
       isRequired: isRequired(),
       name: trimmed,
       options: valid.map((o) => ({
         id: o.dbId,
         label: o.label,
-        priceDeltaMinorUnits: o.absolute
-          ? 0
-          : Math.max(0, Math.round(o.price)) * 100,
-        priceOverrideMinorUnits: o.absolute
-          ? Math.max(0, Math.round(o.price)) * 100
-          : null,
+        priceDeltaMinorUnits: 0,
+        priceOverrideMinorUnits: Math.max(0, Math.round(o.price)) * 100,
       })),
       productIds:
         productsQuery
@@ -285,31 +269,9 @@ export default function VariantFormPage() {
                         value={opt.label}
                       />
                       <div class="flex items-center gap-2">
-                        <Button
-                          aria-label={
-                            opt.absolute
-                              ? `Harga tetap ${opt.label || ""} — klik untuk jadi selisih`
-                              : `Selisih ${opt.label || ""} — klik untuk harga tetap`
-                          }
-                          class="h-11 shrink-0 justify-center px-2"
-                          look="outline"
-                          onClick={() =>
-                            setOptions(
-                              (o) => o._id === opt._id,
-                              "absolute",
-                              !opt.absolute
-                            )
-                          }
-                          size="sm"
-                          title={opt.absolute ? "Harga tetap" : "Selisih"}
-                          tone={opt.absolute ? "primary" : "neutral"}
-                          type="button"
-                        >
-                          {opt.absolute ? "Rp" : "+Rp"}
-                        </Button>
                         <NumberField class="flex flex-1 flex-row items-center gap-1.5 sm:flex-none">
                           <span class="shrink-0 font-medium text-caption text-primary dark:text-accent">
-                            {opt.absolute ? "Rp" : "+Rp"}
+                            Rp
                           </span>
                           <NumberFieldInput
                             ariaLabel={`Harga opsi ${opt.label || ""}`}

@@ -167,16 +167,7 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
                             type="button"
                           >
                             {option.label}
-                            {option.priceOverrideMinorUnits == null ? (
-                              option.priceDeltaMinorUnits > 0 && (
-                                <span class="ml-1.5 text-muted-foreground tabular-nums">
-                                  +
-                                  {formatRupiah(
-                                    option.priceDeltaMinorUnits / 100
-                                  )}
-                                </span>
-                              )
-                            ) : (
+                            {option.priceOverrideMinorUnits != null && (
                               <span class="ml-1.5 text-muted-foreground tabular-nums">
                                 {formatRupiah(
                                   option.priceOverrideMinorUnits / 100
@@ -237,18 +228,16 @@ function toModifier(
   group: ModifierGroupRow,
   option: ModifierGroupRow["options"][number]
 ): LineModifier {
-  // An absolutely-priced option zeroes its delta: the line's base comes
-  // from `absolutePrice` instead, so adding Σ deltas later stays correct.
-  const absolutePrice =
-    option.priceOverrideMinorUnits == null
-      ? undefined
-      : option.priceOverrideMinorUnits / 100;
+  // All options carry an absolute price: the line's base comes from
+  // `absolutePrice` when set, otherwise the parent product price.
   return {
     groupId: group.id,
     groupName: group.name,
     label: option.label,
     optionId: option.id,
-    priceDelta: absolutePrice == null ? option.priceDeltaMinorUnits / 100 : 0,
-    ...(absolutePrice == null ? {} : { absolutePrice }),
+    priceDelta: 0,
+    ...(option.priceOverrideMinorUnits == null
+      ? {}
+      : { absolutePrice: option.priceOverrideMinorUnits / 100 }),
   };
 }
