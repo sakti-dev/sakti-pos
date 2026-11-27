@@ -13,6 +13,10 @@ import { toast } from "solid-sonner";
 import { UploadIcon, XCloseIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { PickerField } from "~/components/picker-field";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -152,6 +156,20 @@ export default function ProductFormPage() {
     variantQtyQuery.data() ?? new Map<string, number>();
 
   // ── Inline search-or-create (grup + opsi) ──
+  const [variantDialogOpen, setVariantDialogOpen] = createSignal(false);
+
+  const attachedGroupNames = createMemo(() =>
+    selectedGroupIds().map(
+      (id) => allGroups().find((g) => g.id === id)?.name ?? id
+    )
+  );
+
+  const dialogGroups = createMemo(() => {
+    if (!q()) {
+      return allGroups();
+    }
+    return groupMatches();
+  });
   const [groupQuery, setGroupQuery] = createSignal("");
   const [creatingGroup, setCreatingGroup] = createSignal(false);
   const [firstOption, setFirstOption] = createSignal("");
@@ -517,170 +535,150 @@ export default function ProductFormPage() {
               <CardTitle>Varian</CardTitle>
             </CardHeader>
             <CardContent class="p-5 pt-3">
-              <div class="flex flex-col gap-2">
-                <TextField class="gap-1.5">
-                  <TextFieldLabel>Cari / buat grup varian</TextFieldLabel>
-                  <TextFieldInput
-                    onInput={(e) => setGroupQuery(e.currentTarget.value)}
-                    placeholder="mis. Rasa, Ukuran, Hot/Cold..."
-                    value={groupQuery()}
-                  />
-                </TextField>
-                <Show when={q().length > 0}>
-                  <div class="flex flex-col gap-1.5">
-                    <For each={groupMatches()}>
-                      {(g) => (
-                        <button
-                          class="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left"
-                          onClick={() => setAttachedGroups(g.id, (on) => !on)}
-                          type="button"
-                        >
-                          <span class="min-w-0 flex-1 truncate text-body-sm">
-                            {g.name}
-                            <span class="ml-1.5 text-caption-sm text-faint-foreground">
-                              {g.options.length} opsi
-                            </span>
-                          </span>
-                          <Show
-                            fallback={
-                              <span class="font-semibold text-accent text-caption-sm">
-                                + Tempel
-                              </span>
-                            }
-                            when={attachedGroups[g.id]}
-                          >
-                            <span class="font-semibold text-caption-sm text-primary">
-                              ✓ Nempel
-                            </span>
-                          </Show>
-                        </button>
-                      )}
-                    </For>
-                    <Show when={!hasExactGroup()}>
-                      <Show
-                        fallback={
-                          <div class="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
-                            <span class="flex-1 truncate text-caption-sm">
-                              Opsi pertama untuk "{groupQuery().trim()}":
-                            </span>
-                            <input
-                              class="w-28 rounded-md border border-input bg-background px-2 py-1 text-caption-sm"
-                              onInput={(e) =>
-                                setFirstOption(e.currentTarget.value)
-                              }
-                              placeholder="mis. Jeruk"
-                              type="text"
-                              value={firstOption()}
-                            />
-                            <button
-                              class="shrink-0 rounded-lg bg-primary px-2.5 py-1 font-semibold text-caption-sm text-primary-foreground"
-                              onClick={() => void createGroupInline()}
-                              type="button"
-                            >
-                              Simpan
-                            </button>
-                            <button
-                              class="text-caption-sm text-muted-foreground"
-                              onClick={() => setCreatingGroup(false)}
-                              type="button"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        }
-                        when={creatingGroup()}
-                      >
-                        <button
-                          class="flex items-center gap-2 rounded-lg border border-accent border-dashed px-3 py-2 text-left font-semibold text-accent text-caption-sm"
-                          onClick={() => setCreatingGroup(true)}
-                          type="button"
-                        >
-                          + Buat grup "{groupQuery().trim()}" (pilih satu ·
-                          wajib)
-                        </button>
-                      </Show>
-                    </Show>
-                  </div>
-                </Show>
-                <Show
-                  fallback={
-                    <p class="text-caption-sm text-faint-foreground">
-                      Belum ada grup varian yang ditempel.
-                    </p>
+              <div
+                class="flex cursor-pointer items-center justify-between rounded-lg border border-border bg-background px-3 py-2.5"
+                onClick={() => setVariantDialogOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    setVariantDialogOpen(true);
                   }
-                  when={selectedGroupIds().length > 0}
+                }}
+                role="button"
+                tabindex={0}
+              >
+                <span
+                  classList={{
+                    "text-body-sm": true,
+                    "text-muted-foreground": attachedGroupNames().length === 0,
+                  }}
                 >
-                  <div class="flex flex-col gap-1.5">
-                    <For each={selectedGroupIds()}>
-                      {(groupId) => {
-                        const g = allGroups().find((x) => x.id === groupId);
-                        if (!g) {
-                          return null;
-                        }
-                        return (
-                          <div class="rounded-lg border border-border p-2.5">
-                            <div class="flex items-center justify-between gap-2">
-                              <span class="font-semibold text-caption-sm">
-                                {g.name}
-                              </span>
-                              <Show when={g.products.length > 1}>
-                                <span class="text-caption text-faint-foreground">
-                                  dipakai {g.products.length} produk
-                                </span>
-                              </Show>
-                            </div>
-                            <div class="mt-1 flex flex-wrap gap-1.5">
-                              <For each={g.options}>
-                                {(o) => (
-                                  <span class="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-caption">
-                                    {o.label}
-                                  </span>
-                                )}
-                              </For>
-                            </div>
-                            <input
-                              class="mt-2 w-full rounded-md border border-input bg-background px-2 py-1 text-caption-sm"
-                              onInput={(e) =>
-                                setOptionDraft(g.id, e.currentTarget.value)
-                              }
-                              placeholder="Tambah opsi — ketik nama, lalu buat..."
-                              type="text"
-                              value={optionDraft[g.id] ?? ""}
-                            />
-                            <Show
-                              when={
-                                (optionDraft[g.id] ?? "").trim().length > 0 &&
-                                !g.options.some(
-                                  (o) =>
-                                    o.label.toLowerCase() ===
-                                    (optionDraft[g.id] ?? "")
-                                      .trim()
-                                      .toLowerCase()
-                                )
-                              }
-                            >
-                              <button
-                                class="mt-1.5 w-full rounded-md border border-accent border-dashed px-2 py-1 font-semibold text-accent text-caption-sm"
-                                onClick={() =>
-                                  void createOptionInline(
-                                    g.id,
-                                    optionDraft[g.id] ?? ""
-                                  )
-                                }
-                                type="button"
-                              >
-                                + Buat opsi "{(optionDraft[g.id] ?? "").trim()}"
-                              </button>
-                            </Show>
-                          </div>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </Show>
+                  {attachedGroupNames().length > 0
+                    ? attachedGroupNames().join(", ")
+                    : "Tambah Varian"}
+                </span>
+                <span class="text-muted-foreground">›</span>
               </div>
+              <Show when={attachedGroupNames().length > 0}>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                  <For each={attachedGroupNames()}>
+                    {(name) => (
+                      <span class="rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-caption">
+                        {name}
+                      </span>
+                    )}
+                  </For>
+                </div>
+              </Show>
             </CardContent>
           </Card>
+
+          <AdaptiveDialog
+            onOpenChange={(open) => setVariantDialogOpen(open)}
+            open={variantDialogOpen()}
+          >
+            <AdaptiveDialogContent class="flex max-h-[80vh] flex-col">
+              <div class="flex items-center justify-between">
+                <h2 class="font-bold font-display text-foreground text-h4">
+                  Pilih / Buat Varian
+                </h2>
+                <button
+                  aria-label="Tutup"
+                  class="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+                  onClick={() => setVariantDialogOpen(false)}
+                  type="button"
+                >
+                  ✕
+                </button>
+              </div>
+              <TextField class="mt-3 gap-1.5">
+                <TextFieldInput
+                  onInput={(e) => setGroupQuery(e.currentTarget.value)}
+                  placeholder="🔍 cari grup varian..."
+                  value={groupQuery()}
+                />
+              </TextField>
+              <div class="mt-2 flex-1 overflow-y-auto">
+                <Show
+                  fallback={
+                    <p class="px-1 py-4 text-caption-sm text-faint-foreground">
+                      Belum ada grup varian — ketik nama untuk membuat.
+                    </p>
+                  }
+                  when={dialogGroups().length > 0}
+                >
+                  <For each={dialogGroups()}>
+                    {(g) => (
+                      <button
+                        class="flex w-full items-center justify-between gap-2 border-border border-b px-1 py-2.5 text-left"
+                        onClick={() => setAttachedGroups(g.id, (on) => !on)}
+                        type="button"
+                      >
+                        <span class="flex-1 truncate text-body-sm">
+                          {g.name}
+                          <span class="ml-1.5 text-caption-sm text-faint-foreground">
+                            · {g.options.length} opsi
+                          </span>
+                        </span>
+                        <Show
+                          fallback={
+                            <span class="font-semibold text-accent text-caption-sm">
+                              + Tempel
+                            </span>
+                          }
+                          when={attachedGroups[g.id]}
+                        >
+                          <span class="font-semibold text-caption-sm text-primary">
+                            ✓ Nempel
+                          </span>
+                        </Show>
+                      </button>
+                    )}
+                  </For>
+                </Show>
+                <Show when={q().length > 0 && !hasExactGroup()}>
+                  <Show
+                    fallback={
+                      <button
+                        class="mt-2 flex w-full items-center gap-2 rounded-lg border border-accent border-dashed px-3 py-2.5 text-left font-semibold text-accent text-caption-sm"
+                        onClick={() => setCreatingGroup(true)}
+                        type="button"
+                      >
+                        + Buat grup "{groupQuery().trim()}" (pilih satu · wajib)
+                      </button>
+                    }
+                    when={creatingGroup()}
+                  >
+                    <div class="mt-2 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+                      <span class="shrink-0 text-caption-sm text-muted-foreground">
+                        Opsi pertama:
+                      </span>
+                      <input
+                        class="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-caption-sm"
+                        onInput={(e) => setFirstOption(e.currentTarget.value)}
+                        placeholder="mis. Jeruk"
+                        type="text"
+                        value={firstOption()}
+                      />
+                      <button
+                        class="shrink-0 rounded-lg bg-primary px-3 py-1.5 font-semibold text-caption-sm text-primary-foreground"
+                        onClick={() => void createGroupInline()}
+                        type="button"
+                      >
+                        Simpan
+                      </button>
+                      <button
+                        class="text-caption-sm text-muted-foreground"
+                        onClick={() => setCreatingGroup(false)}
+                        type="button"
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </Show>
+                </Show>
+              </div>
+            </AdaptiveDialogContent>
+          </AdaptiveDialog>
 
           {/* ── Stok ── */}
           <div
@@ -810,6 +808,47 @@ export default function ProductFormPage() {
                                 );
                               }}
                             </For>
+                            <div class="mt-1.5 flex items-center gap-2">
+                              <input
+                                class="min-w-0 flex-1 rounded-md border border-accent/60 border-dashed bg-background px-2 py-1.5 text-caption-sm text-foreground placeholder:text-faint-foreground"
+                                onInput={(e) =>
+                                  setOptionDraft(
+                                    group.id,
+                                    e.currentTarget.value
+                                  )
+                                }
+                                placeholder="+ buat opsi — ketik nama..."
+                                type="text"
+                                value={optionDraft[group.id] ?? ""}
+                              />
+                            </div>
+                            <Show
+                              when={
+                                (optionDraft[group.id] ?? "").trim().length >
+                                  0 &&
+                                !group.options.some(
+                                  (o) =>
+                                    o.label.toLowerCase() ===
+                                    (optionDraft[group.id] ?? "")
+                                      .trim()
+                                      .toLowerCase()
+                                )
+                              }
+                            >
+                              <button
+                                class="mt-1.5 w-full rounded-md border border-accent border-dashed px-2 py-1 font-semibold text-accent text-caption-sm"
+                                onClick={() =>
+                                  void createOptionInline(
+                                    group.id,
+                                    optionDraft[group.id] ?? ""
+                                  )
+                                }
+                                type="button"
+                              >
+                                + Buat opsi "
+                                {(optionDraft[group.id] ?? "").trim()}"
+                              </button>
+                            </Show>
                           </div>
                         );
                       }}
