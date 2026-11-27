@@ -238,6 +238,53 @@ describe("sale session", () => {
     expect(getCart()).toHaveLength(0);
   });
 
+  it("commit falls back to a fresh sale when the held tab was cancelled from the list", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    await continueDraft(orderId);
+    // Cancel happens OUTSIDE the session (transactions list path).
+    await orderRepository.cancelDraft(orderId);
+
+    await commit(); // QRIS "Sudah Dibayar" — must not dead-end
+
+    expect(committed).toHaveLength(1);
+    expect(fakeRepoDrafts).toHaveLength(0);
+    expect(activeDraftId()).toBeUndefined();
+    expect(getCart()).toHaveLength(0);
+  });
+
+  it("holdDraft creates a new tab when the continued tab was cancelled elsewhere", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    await continueDraft(orderId);
+    await orderRepository.cancelDraft(orderId);
+
+    const { orderId: newId } = await holdDraft({ customerName: "Budi" });
+
+    // The real repo mints a fresh uuid; the fake reuses draft-N after a
+    // cancel, so assert the session shape instead of id inequality.
+    expect(activeDraftId()).toBeUndefined();
+    expect(fakeRepoDrafts).toHaveLength(1);
+    expect(fakeRepoDrafts[0].id).toBe(newId);
+    expect(fakeRepoDrafts[0].customerName).toBe("Budi");
+  });
+
+  it("clearCart drops the held-tab session so the next sale commits fresh", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ customerName: "Budi" });
+    await continueDraft(orderId);
+    clearCart();
+    expect(activeDraftId()).toBeUndefined();
+
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const order = await commit();
+
+    // The cart was wiped and refilled — this must be a NEW sale, never a
+    // silent payDraft of the tab the user cleared away.
+    expect(order.id).not.toBe(orderId);
+    expect(fakeRepoDrafts).toHaveLength(1); // tab Budi still held
+  });
+
   it("holding an edited continued tab UPDATES it instead of forking a duplicate", async () => {
     addToCart(product({ id: "prod-9" }), "minuman");
     const { orderId } = await holdDraft({ customerName: "Budi" });

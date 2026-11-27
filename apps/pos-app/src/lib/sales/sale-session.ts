@@ -14,7 +14,7 @@
 import { createStore, produce, reconcile } from "solid-js/store";
 import { outletChargeConfig } from "~/lib/auth/session";
 import { createLogger } from "~/lib/utils";
-import { orderRepository } from "./order-repository";
+import { orderRepository, type DraftOrder } from "./order-repository";
 import {
   type CartLine,
   type CompletedOrder,
@@ -173,23 +173,32 @@ export async function holdDraft(
   // hold must never fork a stale duplicate of the same order.
   if (draftOrderId != null) {
     const orderId = draftOrderId;
-    await orderRepository.updateDraft(orderId, {
-      customerName,
-      lines: cart.map((l) => ({ ...l })),
-      note,
-      totals: t,
-    });
-    saleLogger.info("draft_updated", {
-      customerName,
-      note,
-      orderNumber: orderId,
-      total: t.total,
-    });
+    const held = await readSessionDraft(orderId);
+    if (held) {
+      await orderRepository.updateDraft(orderId, {
+        customerName,
+        lines: cart.map((l) => ({ ...l })),
+        note,
+        totals: t,
+      });
+      saleLogger.info("draft_updated", {
+        customerName,
+        note,
+        orderNumber: orderId,
+        total: t.total,
+      });
+      draftOrderId = undefined;
+      draftCustomerName = null;
+      draftNote = null;
+      clearCart();
+      return { orderId };
+    }
+    // The tab was cancelled elsewhere while its session lingered — hold
+    // these items as a brand-new tab instead of dead-ending.
+    saleLogger.warn("draft_session_stale", { orderId });
     draftOrderId = undefined;
     draftCustomerName = null;
     draftNote = null;
-    clearCart();
-    return { orderId };
   }
 
   const orderNumber = await orderRepository.nextOrderNumber();
@@ -303,12 +312,32 @@ export function setMethod(method: PayMethod): void {
   setPaymentState({ method });
 }
 
+/**
+ * Read the session's held tab, tolerating a missing row or a repository
+ * that rejects — a stale session must be detectable, not fatal.
+ */
+async function readSessionDraft(
+  orderId: string
+): Promise<DraftOrder | undefined> {
+  try {
+    return await orderRepository.getDraft(orderId);
+  } catch {
+    return undefined;
+  }
+}
+
 /* ── lifecycle ─────────────────────────────────────────────────── */
 
 /** Clear the cart and reset payment details (start a fresh sale). */
 export function clearCart(): void {
   setCart([]);
   setPaymentState(reconcile({ ...DEFAULT_PAYMENT }));
+  // An empty cart is never a held-tab session — a stale draftOrderId here
+  // would silently route the NEXT sale into payDraft of a tab the user
+  // already forgot about (or that was cancelled from the list).
+  draftOrderId = undefined;
+  draftCustomerName = null;
+  draftNote = null;
 }
 
 /**
@@ -326,17 +355,27 @@ export async function commit(): Promise<CompletedOrder> {
   }
   // Paying a held tab: replace its items, deposit, draft → preparing.
   if (draftOrderId != null) {
-    const order = await orderRepository.payDraft(
-      draftOrderId,
-      cart.map((l) => ({ ...l })),
-      { ...payment }
-    );
-    lastOrder = order;
+    const held = await readSessionDraft(draftOrderId);
+    if (held) {
+      const order = await orderRepository.payDraft(
+        draftOrderId,
+        cart.map((l) => ({ ...l })),
+        { ...payment }
+      );
+      lastOrder = order;
+      draftOrderId = undefined;
+      draftCustomerName = null;
+      draftNote = null;
+      clearCart();
+      return order;
+    }
+    // Held tab vanished (cancelled from the list or paid elsewhere) — a
+    // stale session must never dead-end the register with an unretryable
+    // error; sell the cart as a fresh order instead.
+    saleLogger.warn("draft_session_stale", { orderId: draftOrderId });
     draftOrderId = undefined;
     draftCustomerName = null;
     draftNote = null;
-    clearCart();
-    return order;
   }
   const t = totals();
   const isCash = payment.method === "cash";
