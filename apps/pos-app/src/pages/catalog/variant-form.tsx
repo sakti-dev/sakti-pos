@@ -127,7 +127,9 @@ export default function VariantFormPage() {
         id: o.dbId,
         label: o.label,
         priceDeltaMinorUnits: 0,
-        priceOverrideMinorUnits: Math.max(0, Math.round(o.price)) * 100,
+        // 0 / empty = follow the parent product price — never a Rp 0 item.
+        priceOverrideMinorUnits:
+          o.price > 0 ? Math.round(o.price) * 100 : null,
       })),
       productIds:
         productsQuery
@@ -249,6 +251,10 @@ export default function VariantFormPage() {
             <span class="mb-2.5 block font-medium text-body-sm text-foreground leading-none tracking-normal">
               Opsi Varian
             </span>
+            <p class="mb-2.5 text-caption text-muted-foreground">
+              Harga di sini adalah harga penuh varian. Kosong / 0 = ikut harga
+              produk.
+            </p>
 
             <div class="flex flex-col gap-2.5">
               <For each={options}>
