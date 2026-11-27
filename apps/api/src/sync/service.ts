@@ -28,9 +28,12 @@ import {
   wallets,
   walletTransactions,
 } from "@sync-contract/generated/2026-11-27/api-synced-schema";
-import { createDrizzleSyncRepository } from "baresync/server/drizzle";
+import {
+  configureSyncDbGuard,
+  createDrizzleSyncRepository,
+} from "baresync/server/drizzle";
 import { and, asc, eq, getTableColumns, gt, sql } from "drizzle-orm";
-import { db } from "../db";
+import { db, resetDb } from "../db";
 
 const NUMBER_STRING = /^-?\d+(?:\.\d+)?$/;
 
@@ -140,6 +143,14 @@ function optionalNumber(value: unknown): number | null {
 function requiredBoolean(value: unknown): boolean {
   return value === true || value === 1;
 }
+
+// Dead-IoContext circuit breaker: a wedged libsql client state would hang
+// /status forever with workerd 1101; instead, fail fast after 5s and swap in
+// a fresh DB client so the device's next poll succeeds. See db/index.ts.
+configureSyncDbGuard({
+  onTimeout: resetDb,
+  timeoutMs: 5_000,
+});
 
 export const repository = createDrizzleSyncRepository({
   // db enables batched execution: every sync operation (status/pull/push)

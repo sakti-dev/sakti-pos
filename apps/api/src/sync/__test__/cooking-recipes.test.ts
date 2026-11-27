@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 vi.mock("../../db", () => {
   const upsertRow = vi.fn();
   return {
+    resetDb: () => undefined,
     db: {
       insert: vi.fn(() => ({
         values: vi.fn(() => ({

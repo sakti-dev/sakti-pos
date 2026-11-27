@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-vi.mock("../../db", () => ({ db: {} }));
+vi.mock("../../db", () => ({ db: {}, resetDb: () => undefined }));
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 
 const { repository } = await import("../service");
