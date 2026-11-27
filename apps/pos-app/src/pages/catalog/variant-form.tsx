@@ -31,6 +31,8 @@ interface OptionRow {
   label: string;
   /** Whole Rupiah — the variant's own ABSOLUTE price (not a delta). */
   price: number;
+  /** true = priced like its parent product (no override in the DB). */
+  followsProduct: boolean;
 }
 
 let rowSeq = 0;
@@ -57,7 +59,7 @@ export default function VariantFormPage() {
     createSignal<SelectionType>("single");
   const [isRequired, setIsRequired] = createSignal(true);
   const [options, setOptions] = createStore<OptionRow[]>([
-    { _id: rowSeq++, label: "", price: 0 },
+    { _id: rowSeq++, label: "", price: 0, followsProduct: true },
   ]);
   const [attached, setAttached] = createStore<Record<string, boolean>>({});
   const [hydrated, setHydrated] = createSignal(false);
@@ -80,7 +82,8 @@ export default function VariantFormPage() {
         _id: rowSeq++,
         dbId: o.id,
         label: o.label,
-        price: (o.priceOverrideMinorUnits ?? o.priceDeltaMinorUnits) / 100,
+        price: (o.priceOverrideMinorUnits ?? 0) / 100,
+        followsProduct: o.priceOverrideMinorUnits == null,
       }))
     );
     const next: Record<string, boolean> = {};
@@ -92,7 +95,10 @@ export default function VariantFormPage() {
   });
 
   const addOption = () =>
-    setOptions((prev) => [...prev, { _id: rowSeq++, label: "", price: 0 }]);
+    setOptions((prev) => [
+      ...prev,
+      { _id: rowSeq++, label: "", price: 0, followsProduct: true },
+    ]);
 
   const removeOption = (id: number) => {
     if (options.length <= 1) {
@@ -127,9 +133,10 @@ export default function VariantFormPage() {
         id: o.dbId,
         label: o.label,
         priceDeltaMinorUnits: 0,
-        // 0 / empty = follow the parent product price — never a Rp 0 item.
         priceOverrideMinorUnits:
-          o.price > 0 ? Math.round(o.price) * 100 : null,
+          o.followsProduct || o.price <= 0
+            ? null
+            : Math.round(o.price) * 100,
       })),
       productIds:
         productsQuery
@@ -252,8 +259,8 @@ export default function VariantFormPage() {
               Opsi Varian
             </span>
             <p class="mb-2.5 text-caption text-muted-foreground">
-              Harga di sini adalah harga penuh varian. Kosong / 0 = ikut harga
-              produk.
+              "Ikut produk" = varian dijual seharga produk induknya. "Harga
+              sendiri" = harga penuh varian, wajib diisi.
             </p>
 
             <div class="flex flex-col gap-2.5">
@@ -275,13 +282,62 @@ export default function VariantFormPage() {
                         value={opt.label}
                       />
                       <div class="flex items-center gap-2">
+                        <div class="flex h-11 shrink-0 overflow-hidden rounded-sm border-2 border-input">
+                          <button
+                            class={cn(
+                              "px-2.5 font-medium text-caption transition-colors",
+                              opt.followsProduct
+                                ? "bg-primary/10 text-primary"
+                                : "bg-background text-muted-foreground hover:text-foreground"
+                            )}
+                            onClick={() => {
+                              setOptions(
+                                (o) => o._id === opt._id,
+                                "followsProduct",
+                                true
+                              );
+                              setOptions((o) => o._id === opt._id, "price", 0);
+                            }}
+                            title="Dijual seharga produk induknya"
+                            type="button"
+                          >
+                            Ikut
+                          </button>
+                          <button
+                            class={cn(
+                              "px-2.5 font-medium text-caption transition-colors",
+                              opt.followsProduct
+                                ? "bg-background text-muted-foreground hover:text-foreground"
+                                : "bg-primary/10 text-primary"
+                            )}
+                            onClick={() =>
+                              setOptions(
+                                (o) => o._id === opt._id,
+                                "followsProduct",
+                                false
+                              )
+                            }
+                            title="Harga penuh milik varian ini"
+                            type="button"
+                          >
+                            Sendiri
+                          </button>
+                        </div>
                         <NumberField class="flex flex-1 flex-row items-center gap-1.5 sm:flex-none">
-                          <span class="shrink-0 font-medium text-caption text-primary dark:text-accent">
+                          <span
+                            classList={{
+                              "shrink-0 font-medium text-caption": true,
+                              "text-primary dark:text-accent":
+                                !opt.followsProduct,
+                              "text-faint-foreground": opt.followsProduct,
+                            }}
+                          >
                             Rp
                           </span>
                           <NumberFieldInput
                             ariaLabel={`Harga opsi ${opt.label || ""}`}
-                            class="h-11 w-full px-3 text-right font-bold tabular-nums"
+                            class="h-11 w-full px-3 text-right font-bold tabular-nums disabled:opacity-50"
+                            disabled={opt.followsProduct}
                             onChange={(v) =>
                               setOptions(
                                 (o) => o._id === opt._id,
@@ -289,7 +345,7 @@ export default function VariantFormPage() {
                                 Math.max(0, v)
                               )
                             }
-                            placeholder="0"
+                            placeholder={opt.followsProduct ? "ikut" : "0"}
                             value={opt.price || 0}
                           />
                         </NumberField>
