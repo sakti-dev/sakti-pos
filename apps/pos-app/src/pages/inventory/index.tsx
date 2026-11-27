@@ -15,13 +15,16 @@ import { VariantTab } from "./components/variant-tab";
 const SUBTITLES: Record<string, string> = {
   retail: "Pantau dan atur stok semua produk yang Anda jual",
   ingredient: "Pantau dan atur stok semua bahan yang Anda pakai",
+  varian: "Pantau stok per varian — misal tiap rasa satu produk",
 };
 
 export default function InventoryPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = () =>
-    params.tab === "ingredient" || params.tab === "retail"
+    params.tab === "ingredient" ||
+    params.tab === "retail" ||
+    params.tab === "varian"
       ? params.tab
       : "retail";
 
