@@ -59,7 +59,7 @@ export default function VariantFormPage() {
     createSignal<SelectionType>("single");
   const [isRequired, setIsRequired] = createSignal(true);
   const [options, setOptions] = createStore<OptionRow[]>([
-    { _id: rowSeq++, label: "", price: 0, absolute: false },
+    { _id: rowSeq++, label: "", price: 0, absolute: true },
   ]);
   const [attached, setAttached] = createStore<Record<string, boolean>>({});
   const [hydrated, setHydrated] = createSignal(false);
@@ -97,7 +97,7 @@ export default function VariantFormPage() {
   const addOption = () =>
     setOptions((prev) => [
       ...prev,
-      { _id: rowSeq++, label: "", price: 0, absolute: false },
+      { _id: rowSeq++, label: "", price: 0, absolute: true },
     ]);
 
   const removeOption = (id: number) => {
@@ -123,6 +123,13 @@ export default function VariantFormPage() {
     }
     if (valid.length !== options.length) {
       toast.error("Ada opsi tanpa nama — isi atau hapus dulu");
+      return;
+    }
+    const freeAbsolute = valid.find((o) => o.absolute && o.price <= 0);
+    if (freeAbsolute) {
+      toast.error(
+        `Harga "${freeAbsolute.label || "opsi"}" masih 0 padahal mode harga tetap — isi harganya, atau ganti ke +Rp biar ikut harga produk`
+      );
       return;
     }
     const input = {
