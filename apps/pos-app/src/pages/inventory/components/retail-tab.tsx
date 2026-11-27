@@ -1,5 +1,11 @@
 import { useNavigate } from "@solidjs/router";
-import { FiAlertTriangle, FiClipboard, FiInbox } from "solid-icons/fi";
+import {
+  FiAlertTriangle,
+  FiChevronDown,
+  FiChevronRight,
+  FiClipboard,
+  FiInbox,
+} from "solid-icons/fi";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
 import { SearchBar } from "~/components/search-bar";
@@ -7,8 +13,11 @@ import { Button } from "~/components/ui/button";
 import { FadeIn } from "~/components/ui/fade-in";
 import {
   getProductStockList,
+  getProductVariantStocks,
   type StockListItem,
+  startTrackingWithOptions,
   stopTracking,
+  type VariantStockGroup,
 } from "~/db/inventory";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { stockStatus } from "./lib/stats";
@@ -24,6 +33,13 @@ export function RetailTab() {
   );
   const list = () => listQuery.data() ?? [];
   const invalidate = () => listQuery.refetch();
+
+  const variantsQuery = useDrizzleQuery(
+    ["drizzle", "inventory", "product-variant-stocks"],
+    () => getProductVariantStocks()
+  );
+  const variantsByProduct = () => variantsQuery.data() ?? new Map();
+  const invalidateVariants = () => variantsQuery.refetch();
 
   const tracked = createMemo(() => list().filter((p) => p.tracked));
 
@@ -74,6 +90,15 @@ export function RetailTab() {
           >
             <FiClipboard class="h-4 w-4" /> Stock Opname
           </Button>
+          <Button
+            class="justify-center rounded-xl"
+            look="outline"
+            onClick={() => navigate("/inventory/stocktake/new?scope=varian")}
+            size="sm"
+            tone="neutral"
+          >
+            <FiClipboard class="h-4 w-4" /> Opname Varian
+          </Button>
         </div>
 
         {/* Search — sticks while the cards above scroll away.
@@ -104,7 +129,12 @@ export function RetailTab() {
           >
             {(p, i) => (
               <FadeIn delay={0.05 + i() * 0.02} duration={0.3} y={8}>
-                <ProductRow item={p} onChanged={invalidate} />
+                <ProductRow
+                  groups={variantsByProduct().get(p.id) ?? []}
+                  invalidateVariants={invalidateVariants}
+                  item={p}
+                  onChanged={invalidate}
+                />
               </FadeIn>
             )}
           </For>
@@ -114,9 +144,18 @@ export function RetailTab() {
   );
 }
 
-function ProductRow(props: { item: StockListItem; onChanged: () => void }) {
+function ProductRow(props: {
+  item: StockListItem;
+  groups: VariantStockGroup[];
+  onChanged: () => void;
+  invalidateVariants: () => void;
+}) {
   const navigate = useNavigate();
   const p = () => props.item;
+  // A product with attached variant groups manages stock per variant — the
+  // parent itself is never stock-tracked (no double counting).
+  const variantManaged = () => props.groups.length > 0;
+  const [expanded, setExpanded] = createSignal(false);
 
   const handleStop = () => {
     stopTracking("product", p().id)
@@ -132,16 +171,65 @@ function ProductRow(props: { item: StockListItem; onChanged: () => void }) {
   };
 
   return (
-    <div class="mb-2 flex items-center gap-3 rounded-xl border border-border bg-card p-3">
-      <div class="min-w-0 flex-1">
-        <h3 class="truncate font-semibold text-body-sm text-foreground">
-          {p().name}
-        </h3>
-        <p class="mt-0.5 text-caption-sm text-faint-foreground">Menu jualan</p>
-      </div>
-      <div class="shrink-0">
-        <Show
-          fallback={
+    <div class="mb-2 rounded-xl border border-border bg-card p-3">
+      <div class="flex items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <h3 class="truncate font-semibold text-body-sm text-foreground">
+            <Show fallback={null} when={variantManaged()}>
+              <button
+                aria-label={`Buka stok varian ${p().name}`}
+                class="mr-1.5 inline-flex items-center"
+                onClick={() => setExpanded(!expanded())}
+                type="button"
+              >
+                <Show
+                  fallback={<FiChevronRight class="h-4 w-4" />}
+                  when={expanded()}
+                >
+                  <FiChevronDown class="h-4 w-4" />
+                </Show>
+              </button>
+            </Show>
+            {p().name}
+          </h3>
+          <p class="mt-0.5 text-caption-sm text-faint-foreground">
+            Menu jualan
+          </p>
+        </div>
+        <div class="shrink-0">
+          <Show when={variantManaged()}>
+            <button
+              class="flex items-center gap-1.5"
+              onClick={() => setExpanded(!expanded())}
+              type="button"
+            >
+              <span class="text-caption-sm text-muted-foreground">
+                {props.groups.reduce((sum, g) => sum + g.options.length, 0)}{" "}
+                varian
+              </span>
+              <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
+                stok per varian
+              </span>
+            </button>
+          </Show>
+          <Show when={!variantManaged() && p().tracked}>
+            <div class="flex items-center gap-1.5">
+              <BadgeStock
+                qty={p().onHandQty}
+                threshold={p().lowStockThreshold}
+              />
+              <button
+                aria-label={`Berhenti pantau ${p().name}`}
+                class="rounded-full p-1.5 text-faint-foreground transition hover:bg-muted hover:text-foreground"
+                onClick={handleStop}
+                title="Berhenti pantau"
+                type="button"
+              >
+                ✕
+              </button>
+            </div>
+          </Show>
+          <Show when={!(variantManaged() || p().tracked)}>
             <Button
               look="outline"
               onClick={() =>
@@ -152,16 +240,108 @@ function ProductRow(props: { item: StockListItem; onChanged: () => void }) {
             >
               Mulai Pantau
             </Button>
+          </Show>
+        </div>
+      </div>
+
+      <Show when={variantManaged() && expanded()}>
+        <div class="mt-2 border-border border-l-2 pl-3">
+          <For each={props.groups}>
+            {(group) => (
+              <div class="mb-1">
+                <div class="mb-0.5 font-semibold text-caption-sm text-muted-foreground">
+                  {group.groupName}
+                </div>
+                <For each={group.options}>
+                  {(option) => (
+                    <VariantOptionRow
+                      onChanged={() => {
+                        props.invalidateVariants();
+                        props.onChanged();
+                      }}
+                      option={option}
+                    />
+                  )}
+                </For>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function VariantOptionRow(props: {
+  option: {
+    id: string;
+    label: string;
+    tracked: boolean;
+    onHandQty: number;
+    lowStockThreshold: number;
+  };
+  onChanged: () => void;
+}) {
+  const [starting, setStarting] = createSignal(false);
+  const [qty, setQty] = createSignal("");
+  const [min, setMin] = createSignal(5);
+
+  const o = () => props.option;
+
+  const handleStart = () => {
+    const parsedQty = Math.max(0, Math.round(Number(qty()) || 0));
+    startTrackingWithOptions("modifier_option", o().id, {
+      lowStockThreshold: Math.max(0, Math.round(min())),
+      onHandQty: parsedQty,
+    })
+      .then(() => {
+        toast.success(`Mulai pantau stok ${o().label}`);
+        setStarting(false);
+        props.onChanged();
+      })
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof Error ? error.message : "Gagal memantau varian"
+        );
+      });
+  };
+
+  const handleStop = () => {
+    stopTracking("modifier_option", o().id)
+      .then(() => {
+        toast.success(`Berhenti pantau stok ${o().label}`);
+        props.onChanged();
+      })
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof Error ? error.message : "Gagal berhenti pantau"
+        );
+      });
+  };
+
+  return (
+    <div class="py-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="min-w-0 flex-1 truncate text-body-sm">{o().label}</span>
+        <Show
+          fallback={
+            <button
+              class="shrink-0 rounded-lg border border-border px-2.5 py-1 font-semibold text-accent text-caption-sm"
+              onClick={() => setStarting(true)}
+              type="button"
+            >
+              Mulai Pantau
+            </button>
           }
-          when={p().tracked}
+          when={o().tracked}
         >
           <div class="flex items-center gap-1.5">
-            <BadgeStock qty={p().onHandQty} threshold={p().lowStockThreshold} />
+            <BadgeStock qty={o().onHandQty} threshold={o().lowStockThreshold} />
             <button
-              aria-label={`Berhenti pantau ${p().name}`}
-              class="rounded-full p-1.5 text-faint-foreground transition hover:bg-muted hover:text-foreground"
+              aria-label={`Berhenti pantau ${o().label}`}
+              class="rounded-full p-1 text-faint-foreground transition hover:bg-muted hover:text-foreground"
               onClick={handleStop}
-              title="Berhenti pantau"
+              title="Berhenti pantau — koreksi stok lewat Stock Opname Varian"
               type="button"
             >
               ✕
@@ -169,6 +349,43 @@ function ProductRow(props: { item: StockListItem; onChanged: () => void }) {
           </div>
         </Show>
       </div>
+      <Show when={starting()}>
+        <div class="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
+          <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+            Stok
+            <input
+              class="w-14 rounded-md border border-input bg-background px-2 py-1 text-right font-semibold text-foreground tabular-nums"
+              onInput={(e) => setQty(e.currentTarget.value)}
+              placeholder="0"
+              type="number"
+              value={qty()}
+            />
+          </label>
+          <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+            Min
+            <input
+              class="w-12 rounded-md border border-input bg-background px-2 py-1 text-right text-foreground tabular-nums"
+              onInput={(e) => setMin(e.currentTarget.valueAsNumber || 0)}
+              type="number"
+              value={min()}
+            />
+          </label>
+          <button
+            class="ml-auto rounded-lg bg-primary px-3 py-1 font-semibold text-caption-sm text-primary-foreground"
+            onClick={handleStart}
+            type="button"
+          >
+            Simpan
+          </button>
+          <button
+            class="text-caption-sm text-muted-foreground hover:text-foreground"
+            onClick={() => setStarting(false)}
+            type="button"
+          >
+            Batal
+          </button>
+        </div>
+      </Show>
     </div>
   );
 }

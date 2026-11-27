@@ -3,6 +3,7 @@ import {
   createEffect,
   createResource,
   createSignal,
+  For,
   onMount,
   Show,
 } from "solid-js";
@@ -34,8 +35,10 @@ import {
 import { getIngredients } from "~/db/ingredients";
 import {
   getProductStock,
+  getTrackedOptionQty,
   seedProductStock,
   setLowStockThreshold,
+  startTrackingWithOptions,
   stopTracking,
 } from "~/db/inventory";
 import {
@@ -137,6 +140,44 @@ export default function ProductFormPage() {
     (groupsQuery.data() ?? [])
       .filter((g) => attachedGroups[g.id])
       .map((g) => g.id);
+
+  // Tracked modifier-option balances for the adaptive stock card.
+  const variantQtyQuery = useDrizzleQuery(
+    ["drizzle", "inventory", "option-qty-form"],
+    () => getTrackedOptionQty()
+  );
+  const optionQtyMap = () =>
+    variantQtyQuery.data() ?? new Map<string, number>();
+  const [startingOption, setStartingOption] = createStore<
+    Record<string, { qty: string; min: string }>
+  >({});
+
+  const beginStartOption = (optionId: string) => {
+    setStartingOption(optionId, { qty: "", min: "5" });
+  };
+  const cancelStartOption = (optionId: string) => {
+    setStartingOption(optionId, undefined as never);
+  };
+  const saveStartOption = (optionId: string, label: string) => {
+    const entry = startingOption[optionId];
+    if (!entry) {
+      return;
+    }
+    startTrackingWithOptions("modifier_option", optionId, {
+      lowStockThreshold: Math.max(0, Math.round(Number(entry.min) || 0)),
+      onHandQty: Math.max(0, Math.round(Number(entry.qty) || 0)),
+    })
+      .then(() => {
+        toast.success(`Mulai pantau stok ${label}`);
+        setStartingOption(optionId, undefined as never);
+        void variantQtyQuery.refetch();
+      })
+      .catch((error: unknown) => {
+        toast.error(
+          error instanceof Error ? error.message : "Gagal memantau varian"
+        );
+      });
+  };
 
   // Recipe items: active bahan plus any linked-but-deactivated ones so
   // the warning state can render (spec: never silently drop).
@@ -449,75 +490,195 @@ export default function ProductFormPage() {
                 <CardTitle>Stok</CardTitle>
               </CardHeader>
               <CardContent class="p-5 pt-3">
-                <RadioGroup
-                  onChange={(v) => {
-                    setStockMode(v as StockMode);
-                    setStokHighlight(false);
-                  }}
-                  value={stockMode()}
-                >
-                  <RadioOption
-                    description="Stok tidak dipantau — produk selalu bisa dijual"
-                    label="Tidak terbatas"
-                    value="unlimited"
-                  />
-                  <RadioOption
-                    description="Pantau stok — kelola via Stok & Opname"
-                    label="Terbatas"
-                    value="limited"
-                  />
-                </RadioGroup>
-
-                <Show when={stockMode() === "limited"}>
-                  <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Show
-                      fallback={
-                        <NumberField class="gap-1.5">
-                          <NumberFieldLabel>Stok Saat Ini</NumberFieldLabel>
-                          <NumberFieldInput
-                            onChange={(v) => setInitialQty(String(v))}
-                            placeholder="0"
-                            value={
-                              Number.parseInt(initialQty(), 10) || undefined
-                            }
-                          />
-                        </NumberField>
-                      }
-                      when={isEditing() && wasTracked()}
-                    >
-                      <div class="flex flex-col gap-1.5">
-                        <span class={labelClass}>Stok Saat Ini</span>
-                        <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/40 px-3">
-                          <span class="font-sans text-body-sm text-foreground">
-                            {trackedOnHand()}
-                          </span>
-                          <A
-                            class="font-medium text-caption-sm text-primary"
-                            href="/inventory/stocktake/new"
-                          >
-                            Atur via Opname
-                          </A>
-                        </div>
-                      </div>
-                    </Show>
-
-                    <NumberField class="gap-1.5">
-                      <NumberFieldLabel>
-                        Stok Minimum (opsional)
-                      </NumberFieldLabel>
-                      <NumberFieldInput
-                        onChange={(v) => setThreshold(String(v))}
-                        placeholder="5"
-                        value={Number.parseInt(threshold(), 10) || undefined}
-                      />
-                    </NumberField>
+                <Show when={selectedGroupIds().length > 0}>
+                  <div class="flex flex-col gap-3">
+                    <p class="text-caption-sm text-muted-foreground">
+                      Produk ini bervarian — stok dipantau per varian. Kosong =
+                      belum dipantau; koreksi lewat Stock Opname Varian.
+                    </p>
+                    <For each={selectedGroupIds()}>
+                      {(groupId) => {
+                        const group = (groupsQuery.data() ?? []).find(
+                          (g) => g.id === groupId
+                        );
+                        if (!group) {
+                          return null;
+                        }
+                        return (
+                          <div>
+                            <div class="mb-1 font-semibold text-caption-sm text-muted-foreground">
+                              {group.name}
+                            </div>
+                            <For each={group.options}>
+                              {(option) => {
+                                const qtyEntry = () =>
+                                  startingOption[option.id];
+                                const trackedQty = () =>
+                                  optionQtyMap().get(option.id);
+                                return (
+                                  <div class="py-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                      <span class="flex-1 truncate text-body-sm">
+                                        {option.label}
+                                      </span>
+                                      <Show
+                                        fallback={
+                                          <button
+                                            class="rounded-lg border border-border px-2.5 py-1 font-semibold text-accent text-caption-sm"
+                                            onClick={() =>
+                                              beginStartOption(option.id)
+                                            }
+                                            type="button"
+                                          >
+                                            Mulai Pantau
+                                          </button>
+                                        }
+                                        when={trackedQty() != null}
+                                      >
+                                        <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
+                                          {trackedQty()} tersimpan
+                                        </span>
+                                      </Show>
+                                    </div>
+                                    <Show when={qtyEntry()}>
+                                      {(entry) => (
+                                        <div class="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
+                                          <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+                                            Stok
+                                            <input
+                                              class="w-14 rounded-md border border-input bg-background px-2 py-1 text-right font-semibold text-foreground tabular-nums"
+                                              onInput={(e) =>
+                                                setStartingOption(
+                                                  option.id,
+                                                  "qty",
+                                                  e.currentTarget.value
+                                                )
+                                              }
+                                              placeholder="0"
+                                              type="number"
+                                              value={entry().qty}
+                                            />
+                                          </label>
+                                          <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+                                            Min
+                                            <input
+                                              class="w-12 rounded-md border border-input bg-background px-2 py-1 text-right text-foreground tabular-nums"
+                                              onInput={(e) =>
+                                                setStartingOption(
+                                                  option.id,
+                                                  "min",
+                                                  e.currentTarget.value
+                                                )
+                                              }
+                                              type="number"
+                                              value={Number(entry().min) || 0}
+                                            />
+                                          </label>
+                                          <button
+                                            class="ml-auto rounded-lg bg-primary px-3 py-1 font-semibold text-caption-sm text-primary-foreground"
+                                            onClick={() =>
+                                              saveStartOption(
+                                                option.id,
+                                                option.label
+                                              )
+                                            }
+                                            type="button"
+                                          >
+                                            Simpan
+                                          </button>
+                                          <button
+                                            class="text-caption-sm text-muted-foreground hover:text-foreground"
+                                            onClick={() =>
+                                              cancelStartOption(option.id)
+                                            }
+                                            type="button"
+                                          >
+                                            Batal
+                                          </button>
+                                        </div>
+                                      )}
+                                    </Show>
+                                  </div>
+                                );
+                              }}
+                            </For>
+                          </div>
+                        );
+                      }}
+                    </For>
                   </div>
                 </Show>
+                <Show when={selectedGroupIds().length === 0}>
+                  <RadioGroup
+                    onChange={(v) => {
+                      setStockMode(v as StockMode);
+                      setStokHighlight(false);
+                    }}
+                    value={stockMode()}
+                  >
+                    <RadioOption
+                      description="Stok tidak dipantau — produk selalu bisa dijual"
+                      label="Tidak terbatas"
+                      value="unlimited"
+                    />
+                    <RadioOption
+                      description="Pantau stok — kelola via Stok & Opname"
+                      label="Terbatas"
+                      value="limited"
+                    />
+                  </RadioGroup>
 
-                <Show when={wasTracked() && stockMode() === "unlimited"}>
-                  <p class="mt-3 text-caption-sm text-faint-foreground">
-                    Riwayat stok tetap tersimpan di Riwayat Stok.
-                  </p>
+                  <Show when={stockMode() === "limited"}>
+                    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Show
+                        fallback={
+                          <NumberField class="gap-1.5">
+                            <NumberFieldLabel>Stok Saat Ini</NumberFieldLabel>
+                            <NumberFieldInput
+                              onChange={(v) => setInitialQty(String(v))}
+                              placeholder="0"
+                              value={
+                                Number.parseInt(initialQty(), 10) || undefined
+                              }
+                            />
+                          </NumberField>
+                        }
+                        when={isEditing() && wasTracked()}
+                      >
+                        <div class="flex flex-col gap-1.5">
+                          <span class={labelClass}>Stok Saat Ini</span>
+                          <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/40 px-3">
+                            <span class="font-sans text-body-sm text-foreground">
+                              {trackedOnHand()}
+                            </span>
+                            <A
+                              class="font-medium text-caption-sm text-primary"
+                              href="/inventory/stocktake/new"
+                            >
+                              Atur via Opname
+                            </A>
+                          </div>
+                        </div>
+                      </Show>
+
+                      <NumberField class="gap-1.5">
+                        <NumberFieldLabel>
+                          Stok Minimum (opsional)
+                        </NumberFieldLabel>
+                        <NumberFieldInput
+                          onChange={(v) => setThreshold(String(v))}
+                          placeholder="5"
+                          value={Number.parseInt(threshold(), 10) || undefined}
+                        />
+                      </NumberField>
+                    </div>
+                  </Show>
+
+                  <Show when={wasTracked() && stockMode() === "unlimited"}>
+                    <p class="mt-3 text-caption-sm text-faint-foreground">
+                      Riwayat stok tetap tersimpan di Riwayat Stok.
+                    </p>
+                  </Show>
                 </Show>
               </CardContent>
             </Card>

@@ -125,6 +125,96 @@ export async function getProductStockList(): Promise<StockListItem[]> {
   });
 }
 
+export interface VariantStockOption {
+  readonly id: string;
+  readonly label: string;
+  readonly lowStockThreshold: number;
+  readonly onHandQty: number;
+  readonly tracked: boolean;
+}
+
+export interface VariantStockGroup {
+  readonly groupId: string;
+  readonly groupName: string;
+  readonly options: VariantStockOption[];
+  readonly trackedAny: boolean;
+}
+
+/**
+ * Variant stock story per product: groups attached to each product with
+ * their options' tracking state. Products with no tracked groups render
+ * exactly like before (the caller decides).
+ */
+export async function getProductVariantStocks(): Promise<
+  Map<string, VariantStockGroup[]>
+> {
+  const merchantId = requireMerchantId();
+  const [links, groups, options, balances] = await Promise.all([
+    db
+      .select({
+        productId: TABLE.productModifierGroups.productId,
+        groupId: TABLE.productModifierGroups.groupId,
+      })
+      .from(TABLE.productModifierGroups),
+    db
+      .select({ id: TABLE.modifierGroups.id, name: TABLE.modifierGroups.name })
+      .from(TABLE.modifierGroups)
+      .where(
+        and(
+          eq(TABLE.modifierGroups.merchantId, merchantId),
+          isNull(TABLE.modifierGroups.deletedAt)
+        )
+      ),
+    db
+      .select({
+        id: TABLE.modifierOptions.id,
+        groupId: TABLE.modifierOptions.groupId,
+        label: TABLE.modifierOptions.label,
+        sortOrder: TABLE.modifierOptions.sortOrder,
+      })
+      .from(TABLE.modifierOptions)
+      .where(
+        and(
+          eq(TABLE.modifierOptions.merchantId, merchantId),
+          isNull(TABLE.modifierOptions.deletedAt)
+        )
+      )
+      .orderBy(TABLE.modifierOptions.sortOrder),
+    balancesByTarget("modifier_option"),
+  ]);
+
+  const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
+  const result = new Map<string, VariantStockGroup[]>();
+  for (const link of links) {
+    const groupOptions = options
+      .filter((o) => o.groupId === link.groupId)
+      .map((o) => {
+        const balance = balances.get(o.id);
+        return {
+          id: o.id,
+          label: o.label,
+          tracked: balance !== undefined,
+          onHandQty: balance?.onHandQty ?? 0,
+          lowStockThreshold: balance?.lowStockThreshold ?? 0,
+        };
+      });
+    if (groupOptions.length === 0) {
+      continue;
+    }
+    const groupName = groupNameById.get(link.groupId) ?? "";
+    const entry: VariantStockGroup = {
+      groupId: link.groupId,
+      groupName,
+      trackedAny: groupOptions.some((o) => o.tracked),
+      options: groupOptions,
+    };
+    const list = result.get(link.productId) ?? [];
+    list.push(entry);
+    result.set(link.productId, list);
+  }
+  return result;
+}
+
 /** Modifier options (variants) with stock state at the active outlet. */
 export async function getModifierOptionStockList(): Promise<
   (StockListItem & { groupName: string })[]
@@ -306,7 +396,8 @@ async function writeBalance(
   tx: DbTx,
   targetType: StockTargetType,
   targetId: string,
-  nextQty: number
+  nextQty: number,
+  lowStockThreshold?: number
 ): Promise<void> {
   const outletId = requireOutletId();
   const now = dayjs().toISOString();
@@ -314,7 +405,12 @@ async function writeBalance(
   if (existing && existing.deletedAt === null) {
     await tx
       .update(TABLE.inventoryStocks)
-      .set({ onHandQty: nextQty, updatedAt: now, isSynced: false })
+      .set({
+        onHandQty: nextQty,
+        ...(lowStockThreshold == null ? {} : { lowStockThreshold }),
+        updatedAt: now,
+        isSynced: false,
+      })
       .where(eq(TABLE.inventoryStocks.id, existing.id));
     await getSyncClient().enqueueChange(tx, {
       operation: "update",
@@ -419,6 +515,28 @@ export async function startTracking(
     await ensureTracked(tx, targetType, targetId);
   });
   inventoryLogger.info("tracking_started", { targetId, targetType });
+}
+
+/** Start tracking with an initial on-hand count and threshold in one go. */
+export async function startTrackingWithOptions(
+  targetType: StockTargetType,
+  targetId: string,
+  initial: { onHandQty: number; lowStockThreshold: number }
+): Promise<void> {
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    await ensureTracked(tx, targetType, targetId);
+    if (initial.onHandQty !== 0) {
+      await setStockCount(tx, targetType, targetId, initial.onHandQty);
+    }
+    await writeBalance(
+      tx,
+      targetType,
+      targetId,
+      initial.onHandQty,
+      initial.lowStockThreshold
+    );
+  });
+  inventoryLogger.info("tracking_started", { targetId, targetType, initial });
 }
 
 export async function stopTracking(

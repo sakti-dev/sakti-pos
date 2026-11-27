@@ -19,7 +19,8 @@ export default function StocktakePage() {
         ? "Opname Varian"
         : "Opname Barang Jadi";
 
-  const backHref = () => `/inventory?tab=${scope()}`;
+  const backHref = () =>
+    `/inventory?tab=${scope() === "varian" ? "retail" : scope()}`;
 
   return (
     <SubPageShell

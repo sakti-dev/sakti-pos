@@ -28,11 +28,11 @@ interface OptionRow {
   _id: number;
   /** Present when editing an existing option row. */
   dbId?: string;
+  /** true = priced like its parent product (no override in the DB). */
+  followsProduct: boolean;
   label: string;
   /** Whole Rupiah — the variant's own ABSOLUTE price (not a delta). */
   price: number;
-  /** true = priced like its parent product (no override in the DB). */
-  followsProduct: boolean;
 }
 
 let rowSeq = 0;
@@ -134,9 +134,7 @@ export default function VariantFormPage() {
         label: o.label,
         priceDeltaMinorUnits: 0,
         priceOverrideMinorUnits:
-          o.followsProduct || o.price <= 0
-            ? null
-            : Math.round(o.price) * 100,
+          o.followsProduct || o.price <= 0 ? null : Math.round(o.price) * 100,
       })),
       productIds:
         productsQuery

@@ -85,6 +85,7 @@ const {
   seedProductStock,
   setLowStockThreshold,
   setStockCount,
+  startTrackingWithOptions,
   stopTracking,
 } = await import("../inventory");
 
@@ -184,6 +185,33 @@ describe("ensureTracked (Mulai Lacak Stok)", () => {
     await ensureTracked(tx, "product", "p1");
     const insert = insertCalls.find((c) => c.table === inventoryStocks);
     expect(insert?.values.onHandQty).toBe(0);
+  });
+});
+
+describe("startTrackingWithOptions (varian Mulai Pantau gate)", () => {
+  test("sets the given initial qty and threshold", async () => {
+    balanceRow = { id: "bal-1", onHandQty: 0, deletedAt: null };
+    await startTrackingWithOptions("modifier_option", "opt-jeruk", {
+      lowStockThreshold: 5,
+      onHandQty: 12,
+    });
+    const update = updateCalls
+      .filter((c) => c.table === inventoryStocks)
+      .at(-1);
+    expect(update?.set.onHandQty).toBe(12);
+    expect(update?.set.lowStockThreshold).toBe(5);
+    expect(update?.set.isSynced).toBe(false);
+  });
+
+  test("qty 0 still updates the threshold (zero stock is a valid start)", async () => {
+    balanceRow = { id: "bal-1", onHandQty: 0, deletedAt: null };
+    await startTrackingWithOptions("modifier_option", "opt-mango", {
+      lowStockThreshold: 3,
+      onHandQty: 0,
+    });
+    const update = updateCalls.find((c) => c.table === inventoryStocks);
+    expect(update?.set.onHandQty).toBe(0);
+    expect(update?.set.lowStockThreshold).toBe(3);
   });
 });
 

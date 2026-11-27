@@ -27,10 +27,8 @@ export const ShiftCard = () => {
   const open = () => shift() != null;
   const drawerLabel = () =>
     formatRupiah((snapshot()?.expectedInDrawerMinorUnits ?? 0) / 100);
-  const cashLabel = () =>
-    formatRupiah((snapshot()?.cashMinorUnits ?? 0) / 100);
-  const qrisLabel = () =>
-    formatRupiah((snapshot()?.qrisMinorUnits ?? 0) / 100);
+  const cashLabel = () => formatRupiah((snapshot()?.cashMinorUnits ?? 0) / 100);
+  const qrisLabel = () => formatRupiah((snapshot()?.qrisMinorUnits ?? 0) / 100);
   const totalLabel = () =>
     formatRupiah(
       ((snapshot()?.cashMinorUnits ?? 0) + (snapshot()?.qrisMinorUnits ?? 0)) /
