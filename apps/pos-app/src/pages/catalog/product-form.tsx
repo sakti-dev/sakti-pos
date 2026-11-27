@@ -182,11 +182,13 @@ export default function ProductFormPage() {
     }
     setCreatingGroup(false);
     try {
-      await createGroupWithOption({
+      const groupId = await createGroupWithOption({
         name: groupName,
         optionLabel,
         productIds: [],
       });
+      // A freshly created group is immediately attached to this product.
+      setAttachedGroups(groupId, true);
       await groupsQuery.refetch();
       setGroupQuery("");
       setFirstOption("");
