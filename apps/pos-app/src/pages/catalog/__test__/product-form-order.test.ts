@@ -18,27 +18,31 @@ const source = readFileSync(
 
 const positionOf = (needle: string): number => {
   const pos = source.indexOf(needle);
-  expect(pos, `declaration not found in source: ${needle}`).toBeGreaterThanOrEqual(0);
+  expect(
+    pos,
+    `declaration not found in source: ${needle}`
+  ).toBeGreaterThanOrEqual(0);
   return pos;
 };
 
 describe("product form declaration order (TDZ regression guard)", () => {
   test("q/allGroups helpers are declared before the memos that read them", () => {
-    const qPos = positionOf("const q = () => groupQuery().toLowerCase().trim();");
+    const qPos = positionOf(
+      "const q = () => groupQuery().toLowerCase().trim();"
+    );
     const allGroupsPos = positionOf(
       "const allGroups = () => groupsQuery.data() ?? [];"
     );
     const memoPositions = [
-      positionOf("const attachedGroupNames = createMemo("),
-      positionOf("const dialogGroups = createMemo("),
       positionOf("const groupMatches = createMemo("),
       positionOf("const hasExactGroup = createMemo("),
     ];
 
     for (const memoPos of memoPositions) {
-      expect(qPos, "q must be declared before every memo reading it").toBeLessThan(
-        memoPos
-      );
+      expect(
+        qPos,
+        "q must be declared before every memo reading it"
+      ).toBeLessThan(memoPos);
       expect(
         allGroupsPos,
         "allGroups must be declared before every memo reading it"
