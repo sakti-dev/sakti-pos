@@ -62,6 +62,7 @@ import { RecipeField, type RecipeRowState } from "./components/recipe-field";
 import { resolveStockSteps, type StockMode } from "./stock-steps";
 
 const logger = createLogger({ domain: "POS", module: "product-form" });
+let renderSeq = 0;
 
 const labelClass =
   "font-medium text-body-sm text-foreground leading-none tracking-normal";
@@ -73,6 +74,11 @@ interface StagedPhoto {
 
 export default function ProductFormPage() {
   const params = useParams();
+  renderSeq += 1;
+  logger.info("form_render_enter", {
+    productId: params.id ?? "new",
+    renderSeq,
+  });
 
   const isEditing = () => Boolean(params.id) && params.id !== "new";
 
@@ -130,6 +136,7 @@ export default function ProductFormPage() {
 
   // Edit mode: pre-check groups currently linked to this product.
   createEffect(() => {
+    logger.info("hydrate_groups_effect", { renderSeq });
     if (!isEditing() || groupsHydrated() || !product()) {
       return;
     }
@@ -158,13 +165,15 @@ export default function ProductFormPage() {
   // ── Inline search-or-create (grup + opsi) ──
   const [variantDialogOpen, setVariantDialogOpen] = createSignal(false);
 
-  const attachedGroupNames = createMemo(() =>
-    selectedGroupIds().map(
+  const attachedGroupNames = createMemo(() => {
+    logger.info("memo_attached_group_names", { renderSeq });
+    return selectedGroupIds().map(
       (id) => allGroups().find((g) => g.id === id)?.name ?? id
-    )
-  );
+    );
+  });
 
   const dialogGroups = createMemo(() => {
+    logger.info("memo_dialog_groups", { renderSeq });
     if (!q()) {
       return allGroups();
     }
@@ -178,14 +187,16 @@ export default function ProductFormPage() {
   const q = () => groupQuery().toLowerCase().trim();
   const allGroups = () => groupsQuery.data() ?? [];
   const groupMatches = createMemo(() => {
+    logger.info("memo_group_matches", { renderSeq });
     if (!q()) {
       return [];
     }
     return allGroups().filter((g) => g.name.toLowerCase().includes(q()));
   });
-  const hasExactGroup = createMemo(() =>
-    allGroups().some((g) => g.name.toLowerCase() === q())
-  );
+  const hasExactGroup = createMemo(() => {
+    logger.info("memo_has_exact_group", { renderSeq });
+    return allGroups().some((g) => g.name.toLowerCase() === q());
+  });
 
   const createGroupInline = async () => {
     const groupName = groupQuery().trim();
@@ -440,6 +451,7 @@ export default function ProductFormPage() {
     }
   };
 
+  logger.info("form_render_exit", { renderSeq });
   return (
     <SubPageShell
       backHref="/catalog"
@@ -572,9 +584,12 @@ export default function ProductFormPage() {
             </CardContent>
           </Card>
 
+          {/* Mount only while open: a closed corvu Drawer still keeps its
+              sheet layers mounted and swallows every tap on the page. */}
+          <Show when={variantDialogOpen()}>
           <AdaptiveDialog
             onOpenChange={(open) => setVariantDialogOpen(open)}
-            open={variantDialogOpen()}
+            open
           >
             <AdaptiveDialogContent class="flex max-h-[80vh] flex-col">
               <div class="flex items-center justify-between">
@@ -679,6 +694,7 @@ export default function ProductFormPage() {
               </div>
             </AdaptiveDialogContent>
           </AdaptiveDialog>
+          </Show>
 
           {/* ── Stok ── */}
           <div
