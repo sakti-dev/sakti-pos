@@ -172,23 +172,35 @@ function ProductRow(props: {
 
   return (
     <div class="mb-2 rounded-xl border border-border bg-card p-3">
-      <div class="flex items-center gap-3">
+      <div
+        classList={{
+          "flex items-center gap-3": true,
+          "cursor-pointer": variantManaged(),
+        }}
+        onClick={() => {
+          if (variantManaged()) {
+            setExpanded(!expanded());
+          }
+        }}
+        onKeyDown={(e) => {
+          if (variantManaged() && (e.key === "Enter" || e.key === " ")) {
+            setExpanded(!expanded());
+          }
+        }}
+        role={variantManaged() ? "button" : undefined}
+        tabindex={variantManaged() ? 0 : undefined}
+      >
         <div class="min-w-0 flex-1">
           <h3 class="truncate font-semibold text-body-sm text-foreground">
             <Show fallback={null} when={variantManaged()}>
-              <button
-                aria-label={`Buka stok varian ${p().name}`}
-                class="mr-1.5 inline-flex items-center"
-                onClick={() => setExpanded(!expanded())}
-                type="button"
-              >
+              <span aria-hidden="true" class="mr-1.5 inline-flex items-center">
                 <Show
                   fallback={<FiChevronRight class="h-4 w-4" />}
                   when={expanded()}
                 >
                   <FiChevronDown class="h-4 w-4" />
                 </Show>
-              </button>
+              </span>
             </Show>
             {p().name}
           </h3>
@@ -198,11 +210,7 @@ function ProductRow(props: {
         </div>
         <div class="shrink-0">
           <Show when={variantManaged()}>
-            <button
-              class="flex items-center gap-1.5"
-              onClick={() => setExpanded(!expanded())}
-              type="button"
-            >
+            <span class="flex items-center gap-1.5">
               <span class="text-caption-sm text-muted-foreground">
                 {props.groups.reduce((sum, g) => sum + g.options.length, 0)}{" "}
                 varian
@@ -210,7 +218,7 @@ function ProductRow(props: {
               <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
                 stok per varian
               </span>
-            </button>
+            </span>
           </Show>
           <Show when={!variantManaged() && p().tracked}>
             <div class="flex items-center gap-1.5">
