@@ -164,6 +164,16 @@ export default function ProductFormPage() {
 
   // ── Inline search-or-create (grup + opsi) ──
   const [variantDialogOpen, setVariantDialogOpen] = createSignal(false);
+  const [groupQuery, setGroupQuery] = createSignal("");
+  const [creatingGroup, setCreatingGroup] = createSignal(false);
+  const [firstOption, setFirstOption] = createSignal("");
+  const [optionDraft, setOptionDraft] = createStore<Record<string, string>>({});
+
+  // Inputs BEFORE the memos that read them — a memo created above its own
+  // dependencies hits a TDZ ReferenceError on eager evaluation and silently
+  // kills the whole page render.
+  const q = () => groupQuery().toLowerCase().trim();
+  const allGroups = () => groupsQuery.data() ?? [];
 
   const attachedGroupNames = createMemo(() => {
     logger.info("memo_attached_group_names", { renderSeq });
@@ -179,13 +189,7 @@ export default function ProductFormPage() {
     }
     return groupMatches();
   });
-  const [groupQuery, setGroupQuery] = createSignal("");
-  const [creatingGroup, setCreatingGroup] = createSignal(false);
-  const [firstOption, setFirstOption] = createSignal("");
-  const [optionDraft, setOptionDraft] = createStore<Record<string, string>>({});
 
-  const q = () => groupQuery().toLowerCase().trim();
-  const allGroups = () => groupsQuery.data() ?? [];
   const groupMatches = createMemo(() => {
     logger.info("memo_group_matches", { renderSeq });
     if (!q()) {
