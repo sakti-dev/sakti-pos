@@ -1,6 +1,7 @@
 import { A, useLocation, useParams, useSearchParams } from "@solidjs/router";
 import {
   createEffect,
+  createMemo,
   createResource,
   createSignal,
   For,
@@ -42,6 +43,8 @@ import {
   stopTracking,
 } from "~/db/inventory";
 import {
+  addOptionToGroup,
+  createGroupWithOption,
   getModifierGroups,
   setProductModifierGroups,
 } from "~/db/modifier-groups";
@@ -51,7 +54,6 @@ import { pickProductImage } from "~/lib/assets/product-image";
 import { resolveImageUrl } from "~/lib/assets/resolve";
 import { goBackTo } from "~/lib/nav/history-stack";
 import { createLogger } from "~/lib/utils";
-import { AttachmentField } from "./components/attachment-field";
 import { RecipeField, type RecipeRowState } from "./components/recipe-field";
 import { resolveStockSteps, type StockMode } from "./stock-steps";
 
@@ -148,6 +150,63 @@ export default function ProductFormPage() {
   );
   const optionQtyMap = () =>
     variantQtyQuery.data() ?? new Map<string, number>();
+
+  // ── Inline search-or-create (grup + opsi) ──
+  const [groupQuery, setGroupQuery] = createSignal("");
+  const [creatingGroup, setCreatingGroup] = createSignal(false);
+  const [firstOption, setFirstOption] = createSignal("");
+  const [optionDraft, setOptionDraft] = createStore<Record<string, string>>({});
+
+  const q = () => groupQuery().toLowerCase().trim();
+  const allGroups = () => groupsQuery.data() ?? [];
+  const groupMatches = createMemo(() => {
+    if (!q()) {
+      return [];
+    }
+    return allGroups().filter((g) => g.name.toLowerCase().includes(q()));
+  });
+  const hasExactGroup = createMemo(() =>
+    allGroups().some((g) => g.name.toLowerCase() === q())
+  );
+
+  const createGroupInline = async () => {
+    const groupName = groupQuery().trim();
+    const optionLabel = firstOption().trim();
+    if (!(groupName && optionLabel)) {
+      toast.error("Isi nama grup dan opsi pertamanya dulu");
+      return;
+    }
+    setCreatingGroup(false);
+    try {
+      await createGroupWithOption({
+        name: groupName,
+        optionLabel,
+        productIds: [],
+      });
+      await groupsQuery.refetch();
+      setGroupQuery("");
+      setFirstOption("");
+      toast.success(`Grup "${groupName}" dibuat dan ditempel`);
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error ? error.message : "Gagal membuat grup varian"
+      );
+    }
+  };
+
+  const createOptionInline = async (groupId: string, label: string) => {
+    try {
+      await addOptionToGroup(groupId, label);
+      setOptionDraft(groupId, "");
+      await groupsQuery.refetch();
+      await variantQtyQuery.refetch();
+      toast.success(`Opsi "${label.trim()}" ditambahkan`);
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error ? error.message : "Gagal menambah opsi"
+      );
+    }
+  };
   const [startingOption, setStartingOption] = createStore<
     Record<string, { qty: string; min: string }>
   >({});
@@ -458,19 +517,168 @@ export default function ProductFormPage() {
               <CardTitle>Varian</CardTitle>
             </CardHeader>
             <CardContent class="p-5 pt-3">
-              <AttachmentField
-                addLabel="Tambah Varian"
-                emptyMessage="Belum ada varian — buat dulu di tab Varian"
-                items={(groupsQuery.data() ?? []).map((g) => ({
-                  id: g.id,
-                  subtitle: `${g.selectionType === "single" ? "Pilih satu" : "Bisa beberapa"} · ${g.isRequired ? "Wajib" : "Opsional"} · ${g.options.length} opsi`,
-                  title: g.name,
-                }))}
-                label="Varian"
-                onToggle={(id) => setAttachedGroups(id, (on) => !on)}
-                selected={attachedGroups}
-                sheetTitle="Pilih Varian"
-              />
+              <div class="flex flex-col gap-2">
+                <TextField class="gap-1.5">
+                  <TextFieldLabel>Cari / buat grup varian</TextFieldLabel>
+                  <TextFieldInput
+                    onInput={(e) => setGroupQuery(e.currentTarget.value)}
+                    placeholder="mis. Rasa, Ukuran, Hot/Cold..."
+                    value={groupQuery()}
+                  />
+                </TextField>
+                <Show when={q().length > 0}>
+                  <div class="flex flex-col gap-1.5">
+                    <For each={groupMatches()}>
+                      {(g) => (
+                        <button
+                          class="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left"
+                          onClick={() => setAttachedGroups(g.id, (on) => !on)}
+                          type="button"
+                        >
+                          <span class="min-w-0 flex-1 truncate text-body-sm">
+                            {g.name}
+                            <span class="ml-1.5 text-caption-sm text-faint-foreground">
+                              {g.options.length} opsi
+                            </span>
+                          </span>
+                          <Show
+                            fallback={
+                              <span class="font-semibold text-accent text-caption-sm">
+                                + Tempel
+                              </span>
+                            }
+                            when={attachedGroups[g.id]}
+                          >
+                            <span class="font-semibold text-caption-sm text-primary">
+                              ✓ Nempel
+                            </span>
+                          </Show>
+                        </button>
+                      )}
+                    </For>
+                    <Show when={!hasExactGroup()}>
+                      <Show
+                        fallback={
+                          <div class="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+                            <span class="flex-1 truncate text-caption-sm">
+                              Opsi pertama untuk "{groupQuery().trim()}":
+                            </span>
+                            <input
+                              class="w-28 rounded-md border border-input bg-background px-2 py-1 text-caption-sm"
+                              onInput={(e) =>
+                                setFirstOption(e.currentTarget.value)
+                              }
+                              placeholder="mis. Jeruk"
+                              type="text"
+                              value={firstOption()}
+                            />
+                            <button
+                              class="shrink-0 rounded-lg bg-primary px-2.5 py-1 font-semibold text-caption-sm text-primary-foreground"
+                              onClick={() => void createGroupInline()}
+                              type="button"
+                            >
+                              Simpan
+                            </button>
+                            <button
+                              class="text-caption-sm text-muted-foreground"
+                              onClick={() => setCreatingGroup(false)}
+                              type="button"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        }
+                        when={creatingGroup()}
+                      >
+                        <button
+                          class="flex items-center gap-2 rounded-lg border border-accent border-dashed px-3 py-2 text-left font-semibold text-accent text-caption-sm"
+                          onClick={() => setCreatingGroup(true)}
+                          type="button"
+                        >
+                          + Buat grup "{groupQuery().trim()}" (pilih satu ·
+                          wajib)
+                        </button>
+                      </Show>
+                    </Show>
+                  </div>
+                </Show>
+                <Show
+                  fallback={
+                    <p class="text-caption-sm text-faint-foreground">
+                      Belum ada grup varian yang ditempel.
+                    </p>
+                  }
+                  when={selectedGroupIds().length > 0}
+                >
+                  <div class="flex flex-col gap-1.5">
+                    <For each={selectedGroupIds()}>
+                      {(groupId) => {
+                        const g = allGroups().find((x) => x.id === groupId);
+                        if (!g) {
+                          return null;
+                        }
+                        return (
+                          <div class="rounded-lg border border-border p-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="font-semibold text-caption-sm">
+                                {g.name}
+                              </span>
+                              <Show when={g.products.length > 1}>
+                                <span class="text-caption text-faint-foreground">
+                                  dipakai {g.products.length} produk
+                                </span>
+                              </Show>
+                            </div>
+                            <div class="mt-1 flex flex-wrap gap-1.5">
+                              <For each={g.options}>
+                                {(o) => (
+                                  <span class="rounded-full border border-border bg-muted/50 px-2 py-0.5 text-caption">
+                                    {o.label}
+                                  </span>
+                                )}
+                              </For>
+                            </div>
+                            <input
+                              class="mt-2 w-full rounded-md border border-input bg-background px-2 py-1 text-caption-sm"
+                              onInput={(e) =>
+                                setOptionDraft(g.id, e.currentTarget.value)
+                              }
+                              placeholder="Tambah opsi — ketik nama, lalu buat..."
+                              type="text"
+                              value={optionDraft[g.id] ?? ""}
+                            />
+                            <Show
+                              when={
+                                (optionDraft[g.id] ?? "").trim().length > 0 &&
+                                !g.options.some(
+                                  (o) =>
+                                    o.label.toLowerCase() ===
+                                    (optionDraft[g.id] ?? "")
+                                      .trim()
+                                      .toLowerCase()
+                                )
+                              }
+                            >
+                              <button
+                                class="mt-1.5 w-full rounded-md border border-accent border-dashed px-2 py-1 font-semibold text-accent text-caption-sm"
+                                onClick={() =>
+                                  void createOptionInline(
+                                    g.id,
+                                    optionDraft[g.id] ?? ""
+                                  )
+                                }
+                                type="button"
+                              >
+                                + Buat opsi "{(optionDraft[g.id] ?? "").trim()}"
+                              </button>
+                            </Show>
+                          </div>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </Show>
+              </div>
             </CardContent>
           </Card>
 

@@ -308,6 +308,60 @@ async function syncProductLinks(
   }
 }
 
+/**
+ * Quick-create from the product form: a single-select, required group with
+ * one option, already attached to the given products.
+ */
+export async function createGroupWithOption(input: {
+  name: string;
+  optionLabel: string;
+  productIds: string[];
+}): Promise<string> {
+  return createModifierGroup({
+    isRequired: true,
+    name: input.name,
+    options: [
+      {
+        label: input.optionLabel,
+        priceDeltaMinorUnits: 0,
+        priceOverrideMinorUnits: null,
+      },
+    ],
+    productIds: input.productIds,
+    selectionType: "single",
+  });
+}
+
+/** Append one option to an existing group (shared across its products). */
+export async function addOptionToGroup(
+  groupId: string,
+  label: string
+): Promise<void> {
+  const group = (await getModifierGroups()).find((g) => g.id === groupId);
+  if (!group) {
+    throw new Error(`addOptionToGroup: group not found: ${groupId}`);
+  }
+  await updateModifierGroup(groupId, {
+    isRequired: group.isRequired,
+    name: group.name,
+    options: [
+      ...group.options.map((o) => ({
+        id: o.id,
+        label: o.label,
+        priceDeltaMinorUnits: o.priceDeltaMinorUnits,
+        priceOverrideMinorUnits: o.priceOverrideMinorUnits,
+      })),
+      {
+        label: label.trim(),
+        priceDeltaMinorUnits: 0,
+        priceOverrideMinorUnits: null,
+      },
+    ],
+    productIds: group.products.map((p) => p.id),
+    selectionType: group.selectionType,
+  });
+}
+
 export async function createModifierGroup(
   input: ModifierGroupInput
 ): Promise<string> {
