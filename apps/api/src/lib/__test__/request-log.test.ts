@@ -41,7 +41,7 @@ describe("requestLog", () => {
     expect(lines.length).toBe(0);
   });
 
-  test("logs thrown errors at lvl=error with name+status, no message leak", async () => {
+  test("logs thrown errors at lvl=error with name, message and stack", async () => {
     const app = new Elysia().use(requestLog).get("/boom", () => {
       throw new Error("secret-internal-detail");
     });
@@ -52,10 +52,13 @@ describe("requestLog", () => {
       (l) => (parseLine(l) as Record<string, unknown>).lvl === "error"
     );
     expect(errLine).toBeDefined();
-    const parsed = parseLine(errLine!);
+    const parsed = parseLine(errLine!) as Record<string, unknown>;
     expect(parsed.name).toBe("Error");
     expect(parsed.status).toBe(500);
-    expect(JSON.stringify(parsed)).not.toContain("secret-internal-detail");
+    // message + stack are what make worker 500s diagnosable at all — a
+    // bare {name, status} turned every presign 500 into a dead end.
+    expect(parsed.error_message).toBe("secret-internal-detail");
+    expect(String(parsed.stack)).toContain("secret-internal-detail");
   });
 
   test("does not log OPTIONS even when the route throws", async () => {

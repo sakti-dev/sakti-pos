@@ -151,6 +151,17 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
           line.qty
         );
       }
+
+      // Tracked modifier options (e.g. a flavor) decrement too — a no-op
+      // for options nobody tracks stock of.
+      for (const modifier of line.modifiers) {
+        await decrementStockForSale(
+          tx,
+          "modifier_option",
+          modifier.optionId,
+          line.qty
+        );
+      }
     }
 
     /* Wallet deposit at the tail: order failure ⇒ no wallet write. The
@@ -256,11 +267,7 @@ export async function cancelOrder(input: {
           // so the reversal loop below is a natural no-op. Preparing (paid,
           // not yet made) and completed reverse their deposits. Cancelled
           // stays refused (idempotence).
-          inArray(TABLE.orders.status, [
-            "draft",
-            "preparing",
-            "completed",
-          ])
+          inArray(TABLE.orders.status, ["draft", "preparing", "completed"])
         )
       )
       .returning({ id: TABLE.orders.id });
@@ -708,6 +715,14 @@ export async function payDraft(input: {
       if (line.productId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
       }
+      for (const modifier of line.modifiers) {
+        await decrementStockForSale(
+          tx,
+          "modifier_option",
+          modifier.optionId,
+          line.qty
+        );
+      }
     }
 
     if (wallet) {
@@ -798,10 +813,7 @@ export async function updateDraft(
         updatedAt: now,
       })
       .where(
-        and(
-          eq(TABLE.orders.id, orderId),
-          eq(TABLE.orders.status, "draft")
-        )
+        and(eq(TABLE.orders.id, orderId), eq(TABLE.orders.status, "draft"))
       )
       .returning({ id: TABLE.orders.id });
     if (!updated) {

@@ -1,5 +1,5 @@
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { FiFileText, FiPackage, FiShoppingBag } from "solid-icons/fi";
+import { FiFileText, FiPackage, FiShoppingBag, FiTag } from "solid-icons/fi";
 import { Button } from "~/components/ui/button";
 import {
   Tabs,
@@ -10,6 +10,7 @@ import {
 } from "~/components/ui/tabs";
 import { IngredientTab } from "./components/ingredient-tab";
 import { RetailTab } from "./components/retail-tab";
+import { VariantTab } from "./components/variant-tab";
 
 const SUBTITLES: Record<string, string> = {
   retail: "Pantau dan atur stok semua produk yang Anda jual",
@@ -54,7 +55,7 @@ export default function InventoryPage() {
         value={tab()}
       >
         <div class="shrink-0 border-border border-b">
-          <TabsList class="relative grid grid-cols-2">
+          <TabsList class="relative grid grid-cols-3">
             <TabsIndicator class="bg-primary data-[orientation=horizontal]:h-0.5" />
             <TabsTrigger
               class="justify-center gap-2 px-4 py-2.5 lg:px-6"
@@ -70,11 +71,21 @@ export default function InventoryPage() {
             >
               <FiPackage class="h-4 w-4" /> Bahan Baku
             </TabsTrigger>
+            <TabsTrigger
+              class="justify-center gap-2 px-4 py-2.5 lg:px-6"
+              value="varian"
+              variant="underline"
+            >
+              <FiTag class="h-4 w-4" /> Varian
+            </TabsTrigger>
           </TabsList>
         </div>
 
         <TabsContent class="min-h-0 flex-1 overflow-hidden" value="retail">
           <RetailTab />
+        </TabsContent>
+        <TabsContent class="min-h-0 flex-1 overflow-hidden" value="varian">
+          <VariantTab />
         </TabsContent>
         <TabsContent class="min-h-0 flex-1 overflow-hidden" value="ingredient">
           <IngredientTab />

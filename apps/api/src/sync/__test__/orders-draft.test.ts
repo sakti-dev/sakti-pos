@@ -15,7 +15,7 @@ function paidPayload() {
     outletId: "out-1",
     registerId: null,
     staffId: null,
-    orderNumber: "2026-11-26-001",
+    orderNumber: "2026-11-27-001",
     totalMinorUnits: 5_000_000,
     paymentMethod: "cash",
     customerName: null,

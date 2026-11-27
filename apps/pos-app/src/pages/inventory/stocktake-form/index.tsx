@@ -6,12 +6,18 @@ import { StocktakeCount } from "./components/stocktake-count";
 export default function StocktakePage() {
   const [params] = useSearchParams();
   const scope = () =>
-    params.scope === "ingredient" || params.scope === "retail"
+    params.scope === "ingredient" ||
+    params.scope === "retail" ||
+    params.scope === "varian"
       ? params.scope
       : "ingredient";
 
   const title = () =>
-    scope() === "ingredient" ? "Opname Bahan Baku" : "Opname Barang Jadi";
+    scope() === "ingredient"
+      ? "Opname Bahan Baku"
+      : scope() === "varian"
+        ? "Opname Varian"
+        : "Opname Barang Jadi";
 
   const backHref = () => `/inventory?tab=${scope()}`;
 

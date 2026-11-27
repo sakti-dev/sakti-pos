@@ -10,7 +10,7 @@ import { goBackTo } from "~/lib/nav/history-stack";
 import type { EmptyState } from "./empty-state";
 import { varianceRows, varianceValue } from "./utils";
 
-export type StocktakeScope = "ingredient" | "retail";
+export type StocktakeScope = "ingredient" | "retail" | "varian";
 
 export interface StocktakeItem {
   readonly id: string;
@@ -49,7 +49,11 @@ export function useStocktake(scope: StocktakeScope) {
   );
 
   const scopeType = (): StockTargetType =>
-    scope === "ingredient" ? "ingredient" : "product";
+    scope === "ingredient"
+      ? "ingredient"
+      : scope === "varian"
+        ? "modifier_option"
+        : "product";
 
   const scopeItems = createMemo<StocktakeItem[]>(() =>
     (itemsQuery.data() ?? [])

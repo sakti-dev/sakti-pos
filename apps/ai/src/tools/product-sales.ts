@@ -3,7 +3,7 @@ import {
   orderItems,
   orders,
   products,
-} from "@sync-contract/generated/2026-11-26/api-synced-schema";
+} from "@sync-contract/generated/2026-11-27/api-synced-schema";
 import { and, between, eq, inArray, isNull, like, sql, sum } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
 import { tokenizeFilter } from "./recipes";

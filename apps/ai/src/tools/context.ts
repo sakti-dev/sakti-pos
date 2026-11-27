@@ -7,7 +7,7 @@ import {
   outlets,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-26/api-synced-schema";
+} from "@sync-contract/generated/2026-11-27/api-synced-schema";
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 
 export const aiSchema = {
