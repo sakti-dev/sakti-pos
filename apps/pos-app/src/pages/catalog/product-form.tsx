@@ -18,7 +18,15 @@ import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
 import { UploadIcon, XCloseIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
-import { PickerField } from "~/components/picker-field";
+import {
+  PickerField,
+  PickerFieldContent,
+  PickerFieldCreateOption,
+  PickerFieldEmpty,
+  PickerFieldOptions,
+  PickerFieldRoot,
+  PickerFieldTrigger,
+} from "~/components/picker-field";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -600,7 +608,7 @@ export default function ProductFormPage() {
                   }}
                 </For>
                 <div class="mt-2">
-                  <PickerField
+                  <PickerFieldRoot
                     multiple
                     onCreateNavigate={(query) => {
                       const forPart = isEditing()
@@ -619,7 +627,16 @@ export default function ProductFormPage() {
                     placeholder="Pilih varian"
                     selectedValues={selectedGroupIds()}
                     title="Pilih Varian"
-                  />
+                  >
+                    <PickerFieldTrigger class="justify-center border-accent border-dashed font-semibold text-accent text-caption-sm">
+                      + Varian
+                    </PickerFieldTrigger>
+                    <PickerFieldContent title="Pilih Varian">
+                      <PickerFieldCreateOption />
+                      <PickerFieldOptions />
+                      <PickerFieldEmpty />
+                    </PickerFieldContent>
+                  </PickerFieldRoot>
                 </div>
               </div>
             </CardContent>
