@@ -512,6 +512,17 @@ export default function ProductFormPage() {
               <CardTitle>Varian</CardTitle>
             </CardHeader>
             <CardContent class="p-5 pt-3">
+              <Show when={selectedGroupIds().length === 0}>
+                <div class="mb-3 flex flex-col items-center gap-1 rounded-lg border border-border border-dashed py-5 text-center">
+                  <p class="text-body-sm text-muted-foreground">
+                    Belum ada varian
+                  </p>
+                  <p class="text-caption text-faint-foreground">
+                    Produk dijual tanpa pilihan varian. Pilih grup di bawah
+                    untuk menambah — mis. Rasa atau Ukuran.
+                  </p>
+                </div>
+              </Show>
               <div class="flex flex-col gap-2">
                 <For each={selectedGroupIds()}>
                   {(groupId) => {
