@@ -204,6 +204,7 @@ export function PickerFieldRoot(props: PickerFieldRootProps) {
 /** Field-style trigger (input look + chevron). Children override the
     label; `class` restyles it into a plain action button. */
 export function PickerFieldTrigger(props: {
+  readonly chevron?: boolean;
   readonly children?: JSX.Element;
   readonly class?: string;
 }) {
@@ -226,7 +227,9 @@ export function PickerFieldTrigger(props: {
       >
         {props.children ?? ctx.triggerLabel()}
       </span>
-      <ChevronDownIcon class="size-4 shrink-0 text-muted-foreground" />
+      <Show when={props.chevron !== false}>
+        <ChevronDownIcon class="size-4 shrink-0 text-muted-foreground" />
+      </Show>
     </button>
   );
 }

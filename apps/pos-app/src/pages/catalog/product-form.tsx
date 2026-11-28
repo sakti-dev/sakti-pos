@@ -628,8 +628,11 @@ export default function ProductFormPage() {
                     selectedValues={selectedGroupIds()}
                     title="Pilih Varian"
                   >
-                    <PickerFieldTrigger class="justify-center font-semibold text-accent text-caption-sm">
-                      + Varian
+                    <PickerFieldTrigger
+                      class="justify-center font-semibold text-accent text-caption-sm"
+                      chevron={false}
+                    >
+                      Tambah Varian
                     </PickerFieldTrigger>
                     <PickerFieldContent title="Pilih Varian">
                       <PickerFieldCreateOption />
