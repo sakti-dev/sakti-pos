@@ -1,13 +1,58 @@
 import CorvuDialog from "@corvu/dialog";
 import Drawer from "@corvu/drawer";
 import type { ComponentProps, JSX } from "solid-js";
-import { createMemo, Show, splitProps } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  onCleanup,
+  Show,
+  splitProps,
+} from "solid-js";
 
 import { XCloseIcon } from "~/assets";
 import { useBreakpoints } from "~/lib/ui/breakpoints";
 import { useDismissibleVisibility } from "~/lib/ui/dismissible-stack";
 import { createKeyboardInset } from "~/lib/ui/keyboard-inset";
 import { cn } from "~/lib/utils";
+
+/**
+ * Android hardware back closes the sheet instead of navigating the page.
+ * While open, one same-path guard entry is pushed onto the history stack;
+ * a popstate while the guard is current closes the sheet (the back press
+ * consumed its own entry). Closing the sheet any other way (select,
+ * outside tap, ✕) pops the guard back off — unless navigation already
+ * moved off it (e.g. the variant create-redirect), in which case the
+ * guard entry stays behind harmlessly as a same-path entry that
+ * `goBackTo` resolves to like any other.
+ */
+function useDialogBackGuard(props: {
+  onOpenChange?: (open: boolean) => void;
+  open?: boolean;
+}) {
+  createEffect(() => {
+    if (props.open !== true) {
+      return;
+    }
+    let closedByBack = false;
+    window.history.pushState(
+      { ...(window.history.state as object), __dialogGuard: true },
+      "",
+      window.location.href
+    );
+    const guardState = window.history.state;
+    const onPop = () => {
+      closedByBack = true;
+      props.onOpenChange?.(false);
+    };
+    window.addEventListener("popstate", onPop);
+    onCleanup(() => {
+      window.removeEventListener("popstate", onPop);
+      if (!closedByBack && window.history.state === guardState) {
+        window.history.back();
+      }
+    });
+  });
+}
 
 // ── Root ─────────────────────────────────────────────────────────
 // Swaps between corvu Dialog (tablet+) and Drawer (mobile).
@@ -28,6 +73,7 @@ interface AdaptiveDialogProps {
 
 function AdaptiveDialog(props: AdaptiveDialogProps) {
   const breakpoints = useBreakpoints();
+  useDialogBackGuard(props);
 
   return (
     <Show
