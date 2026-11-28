@@ -531,20 +531,34 @@ export default function ProductFormPage() {
                                   · {g().isRequired ? "wajib" : "opsional"}
                                 </span>
                               </span>
-                              <button
-                                class="shrink-0 rounded-md border border-border px-2 py-0.5 text-caption-sm text-foreground hover:bg-muted"
-                                onClick={() => {
-                                  const suffix = isEditing()
-                                    ? `?forProduct=${params.id}&return=product`
-                                    : "?return=product";
-                                  navigate(
-                                    `/catalog/variant/${g().id}${suffix}`
-                                  );
-                                }}
-                                type="button"
-                              >
-                                Edit
-                              </button>
+                              <div class="flex shrink-0 items-center gap-1.5">
+                                <button
+                                  class="rounded-md border border-border px-2 py-0.5 text-caption-sm text-foreground hover:bg-muted"
+                                  onClick={() => {
+                                    setAttachedGroups(g().id, false);
+                                    toast.success(
+                                      `${g().name} dilepas — simpan produk untuk terapkan`
+                                    );
+                                  }}
+                                  type="button"
+                                >
+                                  Lepas
+                                </button>
+                                <button
+                                  class="rounded-md border border-border px-2 py-0.5 text-caption-sm text-foreground hover:bg-muted"
+                                  onClick={() => {
+                                    const suffix = isEditing()
+                                      ? `?forProduct=${params.id}&return=product`
+                                      : "?return=product";
+                                    navigate(
+                                      `/catalog/variant/${g().id}${suffix}`
+                                    );
+                                  }}
+                                  type="button"
+                                >
+                                  Edit
+                                </button>
+                              </div>
                             </div>
                             <div class="mt-1.5 flex flex-col gap-1">
                               <For each={g().options}>
@@ -574,28 +588,31 @@ export default function ProductFormPage() {
                     );
                   }}
                 </For>
+                <div class="mt-2">
+                  <PickerField
+                    multiple
+                    onCreateNavigate={(query) => {
+                      const forPart = isEditing()
+                        ? `&forProduct=${params.id}`
+                        : "";
+                      navigate(
+                        `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`
+                      );
+                    }}
+                    onToggle={(id) => setAttachedGroups(id, (on) => !on)}
+                    options={(groupsQuery.data() ?? []).map((g) => ({
+                      label: g.name,
+                      meta: `${g.options.length} opsi`,
+                      value: g.id,
+                    }))}
+                    placeholder="Pilih varian"
+                    selectedValues={selectedGroupIds()}
+                    title="Pilih Varian"
+                  />
+                </div>
               </div>
             </CardContent>
           </Card>
-
-          <PickerField
-            multiple
-            onCreateNavigate={(query) => {
-              const forPart = isEditing() ? `&forProduct=${params.id}` : "";
-              navigate(
-                `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`
-              );
-            }}
-            onToggle={(id) => setAttachedGroups(id, (on) => !on)}
-            options={(groupsQuery.data() ?? []).map((g) => ({
-              label: g.name,
-              meta: `${g.options.length} opsi`,
-              value: g.id,
-            }))}
-            placeholder="Pilih varian"
-            selectedValues={selectedGroupIds()}
-            title="Pilih Varian"
-          />
 
           {/* ── Stok ── */}
           <div

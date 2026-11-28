@@ -4,6 +4,10 @@ import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
 import { PlusIcon, XCloseIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { NumberField, NumberFieldInput } from "~/components/ui/number-field";
 import {
@@ -193,7 +197,9 @@ export default function VariantFormPage() {
     }
   };
 
-  const handleDelete = async () => {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = createSignal(false);
+
+  const handleDelete = async (closeConfirm: () => void) => {
     if (params.id == null) {
       return;
     }
@@ -201,6 +207,7 @@ export default function VariantFormPage() {
     try {
       await softDeleteModifierGroup(params.id);
       toast.success("Varian dihapus");
+      closeConfirm();
       goBackTo("/catalog");
     } catch (error) {
       toast.error(
@@ -425,6 +432,47 @@ export default function VariantFormPage() {
             />
           </div>
 
+          {/* ── Hapus: konfirmasi + jelaskan efeknya ── */}
+          <Show when={confirmDeleteOpen()}>
+            <AdaptiveDialog onOpenChange={setConfirmDeleteOpen} open>
+              <AdaptiveDialogContent class="max-w-md">
+                <h2 class="font-bold font-display text-foreground text-h4">
+                  Hapus varian "{name()}"?
+                </h2>
+                <p class="mt-2 text-body-sm text-muted-foreground">
+                  Grup ini akan dihapus dari <b>semua produk</b> yang
+                  memakainya, beserta opsi-opsinya (harga dan pantauan stoknya
+                  ikut berhenti).
+                </p>
+                <p class="mt-1.5 text-caption-sm text-faint-foreground">
+                  Riwayat penjualan yang sudah terjadi tidak berubah.
+                </p>
+                <div class="mt-4 flex gap-2">
+                  <Button
+                    class="flex-1"
+                    disabled={saving()}
+                    look="outline"
+                    onClick={() => setConfirmDeleteOpen(false)}
+                    type="button"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    class="flex-1"
+                    disabled={saving()}
+                    onClick={() =>
+                      void handleDelete(() => setConfirmDeleteOpen(false))
+                    }
+                    tone="danger"
+                    type="button"
+                  >
+                    Hapus Varian
+                  </Button>
+                </div>
+              </AdaptiveDialogContent>
+            </AdaptiveDialog>
+          </Show>
+
           {/* ── Actions ── */}
           <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <Show when={isEdit()}>
@@ -432,7 +480,7 @@ export default function VariantFormPage() {
                 class="sm:mr-auto"
                 disabled={saving()}
                 look="ghost"
-                onClick={handleDelete}
+                onClick={() => setConfirmDeleteOpen(true)}
                 tone="danger"
                 type="button"
               >
