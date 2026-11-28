@@ -7,7 +7,6 @@ import {
 } from "@solidjs/router";
 import {
   createEffect,
-  createMemo,
   createResource,
   createSignal,
   For,
@@ -20,10 +19,6 @@ import { toast } from "solid-sonner";
 import { UploadIcon, XCloseIcon } from "~/assets";
 import { SubPageShell } from "~/components/layout/sub-page-shell/sub-page-shell";
 import { PickerField } from "~/components/picker-field";
-import {
-  AdaptiveDialog,
-  AdaptiveDialogContent,
-} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -171,19 +166,6 @@ export default function ProductFormPage() {
   );
   const optionQtyMap = () =>
     variantQtyQuery.data() ?? new Map<string, number>();
-
-  // ── Varian picker dialog (search + create-redirect) ──
-  const [variantDialogOpen, setVariantDialogOpen] = createSignal(false);
-  const [groupQuery, setGroupQuery] = createSignal("");
-
-  const dialogGroups = createMemo(() => {
-    const query = groupQuery().toLowerCase().trim();
-    const groups = groupsQuery.data() ?? [];
-    if (!query) {
-      return groups;
-    }
-    return groups.filter((g) => g.name.toLowerCase().includes(query));
-  });
 
   // Restore the draft (name, price, photo, resep, attachments) — only in
   // add mode; edit mode re-hydrates everything from the DB.
@@ -530,176 +512,90 @@ export default function ProductFormPage() {
               <CardTitle>Varian</CardTitle>
             </CardHeader>
             <CardContent class="p-5 pt-3">
-              <Show
-                fallback={
-                  <button
-                    class="flex w-full items-center justify-center gap-2 rounded-lg border border-accent border-dashed px-3 py-2.5 font-semibold text-accent text-caption-sm"
-                    onClick={() => setVariantDialogOpen(true)}
-                    type="button"
-                  >
-                    + Varian
-                  </button>
-                }
-                when={selectedGroupIds().length > 0}
-              >
-                <div class="flex flex-col gap-2">
-                  <For each={selectedGroupIds()}>
-                    {(groupId) => {
-                      const g = () =>
-                        (groupsQuery.data() ?? []).find(
-                          (x) => x.id === groupId
-                        );
-                      return (
-                        <Show when={g()}>
-                          {(grp) => (
-                            <div class="rounded-lg border border-border bg-muted/30 p-3">
-                              <div class="flex items-center justify-between gap-2">
-                                <span class="font-semibold text-caption-sm">
-                                  {grp().name}
-                                  <span class="ml-1.5 font-normal text-faint-foreground">
-                                    {grp().selectionType === "single"
-                                      ? "pilih satu"
-                                      : "bisa beberapa"}{" "}
-                                    · {grp().isRequired ? "wajib" : "opsional"}
-                                  </span>
+              <div class="flex flex-col gap-2">
+                <For each={selectedGroupIds()}>
+                  {(groupId) => {
+                    const grp = () =>
+                      (groupsQuery.data() ?? []).find((x) => x.id === groupId);
+                    return (
+                      <Show when={grp()}>
+                        {(g) => (
+                          <div class="rounded-lg border border-border bg-muted/30 p-3">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="font-semibold text-caption-sm">
+                                {g().name}
+                                <span class="ml-1.5 font-normal text-faint-foreground">
+                                  {g().selectionType === "single"
+                                    ? "pilih satu"
+                                    : "bisa beberapa"}{" "}
+                                  · {g().isRequired ? "wajib" : "opsional"}
                                 </span>
-                                <button
-                                  class="shrink-0 rounded-md border border-border px-2 py-0.5 text-caption-sm text-foreground hover:bg-muted"
-                                  onClick={() => {
-                                    const suffix = isEditing()
-                                      ? `?forProduct=${params.id}&return=product`
-                                      : "?return=product";
-                                    navigate(
-                                      `/catalog/variant/${grp().id}${suffix}`
-                                    );
-                                  }}
-                                  type="button"
-                                >
-                                  Edit
-                                </button>
-                              </div>
-                              <div class="mt-1.5 flex flex-col gap-1">
-                                <For each={grp().options}>
-                                  {(o) => (
-                                    <div class="flex items-center justify-between gap-2 rounded-md bg-background px-2.5 py-1.5">
-                                      <span class="truncate text-body-sm">
-                                        {o.label}
-                                      </span>
-                                      <span class="text-caption-sm text-muted-foreground tabular-nums">
-                                        {o.priceOverrideMinorUnits == null
-                                          ? "ikut produk"
-                                          : `Rp ${(o.priceOverrideMinorUnits / 100).toLocaleString("id-ID")}`}
-                                      </span>
-                                    </div>
-                                  )}
-                                </For>
-                              </div>
-                              <Show when={grp().products.length > 1}>
-                                <p class="mt-1 text-caption text-faint-foreground">
-                                  dipakai {grp().products.length} produk —
-                                  perubahan opsi muncul di semuanya
-                                </p>
-                              </Show>
+                              </span>
+                              <button
+                                class="shrink-0 rounded-md border border-border px-2 py-0.5 text-caption-sm text-foreground hover:bg-muted"
+                                onClick={() => {
+                                  const suffix = isEditing()
+                                    ? `?forProduct=${params.id}&return=product`
+                                    : "?return=product";
+                                  navigate(
+                                    `/catalog/variant/${g().id}${suffix}`
+                                  );
+                                }}
+                                type="button"
+                              >
+                                Edit
+                              </button>
                             </div>
-                          )}
-                        </Show>
-                      );
-                    }}
-                  </For>
-                </div>
-              </Show>
-              <button
-                class="mt-2 w-full rounded-lg border border-accent border-dashed px-3 py-2 font-semibold text-accent text-caption-sm"
-                onClick={() => setVariantDialogOpen(true)}
-                type="button"
-              >
-                + Varian
-              </button>
+                            <div class="mt-1.5 flex flex-col gap-1">
+                              <For each={g().options}>
+                                {(o) => (
+                                  <div class="flex items-center justify-between gap-2 rounded-md bg-background px-2.5 py-1.5">
+                                    <span class="truncate text-body-sm">
+                                      {o.label}
+                                    </span>
+                                    <span class="text-caption-sm text-muted-foreground tabular-nums">
+                                      {o.priceOverrideMinorUnits == null
+                                        ? "ikut produk"
+                                        : `Rp ${(o.priceOverrideMinorUnits / 100).toLocaleString("id-ID")}`}
+                                    </span>
+                                  </div>
+                                )}
+                              </For>
+                            </div>
+                            <Show when={g().products.length > 1}>
+                              <p class="mt-1 text-caption text-faint-foreground">
+                                dipakai {g().products.length} produk — perubahan
+                                opsi muncul di semuanya
+                              </p>
+                            </Show>
+                          </div>
+                        )}
+                      </Show>
+                    );
+                  }}
+                </For>
+              </div>
             </CardContent>
           </Card>
 
-          <Show when={variantDialogOpen()}>
-            <AdaptiveDialog
-              onOpenChange={(open) => setVariantDialogOpen(open)}
-              open
-            >
-              <AdaptiveDialogContent class="flex max-h-[80vh] flex-col">
-                <div class="flex items-center justify-between">
-                  <h2 class="font-bold font-display text-foreground text-h4">
-                    Pilih Varian
-                  </h2>
-                  <button
-                    aria-label="Tutup"
-                    class="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
-                    onClick={() => setVariantDialogOpen(false)}
-                    type="button"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <TextField class="mt-3 gap-1.5">
-                  <TextFieldInput
-                    onInput={(e) => setGroupQuery(e.currentTarget.value)}
-                    placeholder="🔍 cari grup varian..."
-                    value={groupQuery()}
-                  />
-                </TextField>
-                <div class="mt-2 flex-1 overflow-y-auto">
-                  <Show
-                    fallback={
-                      <p class="px-1 py-4 text-caption-sm text-faint-foreground">
-                        Tidak ada grup varian.
-                      </p>
-                    }
-                    when={dialogGroups().length > 0}
-                  >
-                    <For each={dialogGroups()}>
-                      {(g) => (
-                        <button
-                          class="flex w-full items-center justify-between gap-2 border-border border-b px-1 py-2.5 text-left"
-                          onClick={() => setAttachedGroups(g.id, (on) => !on)}
-                          type="button"
-                        >
-                          <span class="flex-1 truncate text-body-sm">
-                            {g.name}
-                            <span class="ml-1.5 text-caption-sm text-faint-foreground">
-                              · {g.options.length} opsi
-                            </span>
-                          </span>
-                          <Show
-                            fallback={
-                              <span class="font-semibold text-accent text-caption-sm">
-                                + Tempel
-                              </span>
-                            }
-                            when={attachedGroups[g.id]}
-                          >
-                            <span class="font-semibold text-caption-sm text-primary">
-                              ✓ Nempel
-                            </span>
-                          </Show>
-                        </button>
-                      )}
-                    </For>
-                  </Show>
-                </div>
-                <button
-                  class="mt-2 w-full rounded-lg border border-accent border-dashed px-3 py-2.5 font-semibold text-accent text-caption-sm"
-                  onClick={() => {
-                    const forPart = isEditing()
-                      ? `&forProduct=${params.id}`
-                      : "";
-                    navigate(
-                      `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(groupQuery().trim())}`
-                    );
-                  }}
-                  type="button"
-                >
-                  + Buat grup "{groupQuery().trim() || "varian baru"}"
-                </button>
-              </AdaptiveDialogContent>
-            </AdaptiveDialog>
-          </Show>
+          <PickerField
+            multiple
+            onCreateNavigate={(query) => {
+              const forPart = isEditing() ? `&forProduct=${params.id}` : "";
+              navigate(
+                `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`
+              );
+            }}
+            onToggle={(id) => setAttachedGroups(id, (on) => !on)}
+            options={(groupsQuery.data() ?? []).map((g) => ({
+              label: g.name,
+              meta: `${g.options.length} opsi`,
+              value: g.id,
+            }))}
+            placeholder="Pilih varian"
+            selectedValues={selectedGroupIds()}
+            title="Pilih Varian"
+          />
 
           {/* ── Stok ── */}
           <div

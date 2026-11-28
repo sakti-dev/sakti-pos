@@ -11,15 +11,27 @@ import { cn } from "~/lib/utils";
 
 export interface PickerOption {
   readonly label: string;
+  /** Quiet suffix inside the row, e.g. "· 3 opsi". */
+  readonly meta?: string;
   readonly value: string;
 }
 
 interface PickerFieldProps {
   readonly class?: string;
+  /** Multi-select: rows toggle attach and the sheet stays open. */
+  readonly multiple?: boolean;
+  /** Single mode. */
   readonly onChange?: (value: string) => void;
+  /** Inline creation: returns the new id, which becomes the selection. */
   readonly onCreate?: (query: string) => Promise<string> | string;
+  /** Multi mode creation is a redirect (e.g. to a full form page). */
+  readonly onCreateNavigate?: (query: string) => void;
+  /** Multi mode: attach/detach without closing the sheet. */
+  readonly onToggle?: (value: string) => void;
   readonly options: PickerOption[];
   readonly placeholder?: string;
+  /** Multi mode: currently attached ids. */
+  readonly selectedValues?: readonly string[];
   readonly title: string;
   readonly value?: string;
 }
@@ -44,6 +56,8 @@ export function PickerField(props: PickerFieldProps) {
     }
   });
 
+  const isMulti = () => props.multiple === true;
+
   /** Selected option — or the inline-created label — or the raw value. */
   const selected = (): PickerOption | undefined => {
     const match = props.options.find((o) => o.value === props.value);
@@ -57,6 +71,10 @@ export function PickerField(props: PickerFieldProps) {
     return props.value ? { label: props.value, value: props.value } : undefined;
   };
 
+  /** Multi mode: attached options, in `options` order. */
+  const selectedOptions = (): PickerOption[] =>
+    props.options.filter((o) => props.selectedValues?.includes(o.value));
+
   const filtered = () => {
     const q = query().toLowerCase().trim();
     if (!q) {
@@ -66,7 +84,7 @@ export function PickerField(props: PickerFieldProps) {
   };
 
   const canCreate = () => {
-    if (!(props.onCreate && query().trim())) {
+    if (!(query().trim() && (props.onCreate || props.onCreateNavigate))) {
       return false;
     }
     return !props.options.some(
@@ -74,7 +92,16 @@ export function PickerField(props: PickerFieldProps) {
     );
   };
 
+  const isSelected = (value: string) =>
+    isMulti()
+      ? (props.selectedValues?.includes(value) ?? false)
+      : props.value === value;
+
   const handleSelect = (value: string) => {
+    if (isMulti()) {
+      props.onToggle?.(value);
+      return; // sheet stays open — multiple picks per open
+    }
     if (createdLabel()?.value !== value) {
       setCreatedLabel(null);
     }
@@ -87,9 +114,16 @@ export function PickerField(props: PickerFieldProps) {
     if (creating()) {
       return;
     }
+    const label = query().trim();
     try {
       setCreating(true);
-      const label = query().trim();
+      if (props.onCreateNavigate) {
+        // Creation happens on a dedicated page — hand off and close here.
+        props.onCreateNavigate(label);
+        setOpen(false);
+        setQuery("");
+        return;
+      }
       const result = props.onCreate!(label);
       const newValue = result instanceof Promise ? await result : result;
       setCreatedLabel({ label, value: newValue });
@@ -97,6 +131,14 @@ export function PickerField(props: PickerFieldProps) {
     } finally {
       setCreating(false);
     }
+  };
+
+  const triggerLabel = () => {
+    if (isMulti()) {
+      const names = selectedOptions().map((o) => o.label);
+      return names.length > 0 ? names.join(", ") : props.placeholder;
+    }
+    return selected()?.label ?? props.placeholder;
   };
 
   return (
@@ -114,8 +156,13 @@ export function PickerField(props: PickerFieldProps) {
         onClick={() => setOpen(true)}
         type="button"
       >
-        <span class={selected() ? "text-foreground" : "text-muted-foreground"}>
-          {selected()?.label ?? props.placeholder}
+        <span
+          class={cn(
+            "truncate",
+            triggerLabel() ? "text-foreground" : "text-muted-foreground"
+          )}
+        >
+          {triggerLabel()}
         </span>
         <ChevronDownIcon class="size-4 shrink-0 text-muted-foreground" />
       </button>
@@ -141,16 +188,11 @@ export function PickerField(props: PickerFieldProps) {
             <button
               class="flex w-full items-center gap-2.5 px-3 py-3 text-left transition-colors hover:bg-muted disabled:opacity-50"
               disabled={creating()}
-              onClick={handleCreate}
+              onClick={() => void handleCreate()}
               type="button"
             >
               <span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                <Show
-                  fallback={<PlusIcon class="size-4 animate-spin" />}
-                  when={!creating()}
-                >
-                  <PlusIcon class="size-4" />
-                </Show>
+                <PlusIcon class="size-4" />
               </span>
               <span class="text-body-sm text-muted-foreground">
                 Buat{" "}
@@ -169,8 +211,15 @@ export function PickerField(props: PickerFieldProps) {
                 onClick={() => handleSelect(option.value)}
                 type="button"
               >
-                <span class="text-body-sm text-foreground">{option.label}</span>
-                <Show when={option.value === props.value}>
+                <span class="text-body-sm text-foreground">
+                  {option.label}
+                  <Show when={option.meta}>
+                    <span class="ml-1.5 text-caption-sm text-faint-foreground">
+                      {option.meta}
+                    </span>
+                  </Show>
+                </span>
+                <Show when={isSelected(option.value)}>
                   <CheckIcon class="size-4 shrink-0 text-primary" />
                 </Show>
               </button>
