@@ -201,36 +201,54 @@ export function PickerFieldRoot(props: PickerFieldRootProps) {
 
 /* ── Compound parts ────────────────────────────────────────────────── */
 
-/** Field-style trigger (input look + chevron). Children override the
-    label; `class` restyles it into a plain action button. */
+/** Trigger. `isSelect` true (default) = dropdown-select look: field-styled
+    button + chevron, label from children or the context. False = fully
+    custom: children render as-is, only the open wiring is provided. */
 export function PickerFieldTrigger(props: {
-  readonly chevron?: boolean;
   readonly children?: JSX.Element;
   readonly class?: string;
+  readonly isSelect?: boolean;
 }) {
   const ctx = usePickerFieldContext();
   return (
-    <button
-      class={cn(
-        "flex h-12 w-full items-center justify-between rounded-sm border-2 border-input bg-background px-3.5 font-sans text-body-sm outline-none transition-colors duration-standard ease-standard",
-        "hover:border-primary/50 dark:hover:border-accent/50",
-        props.class
-      )}
-      onClick={() => ctx.setOpen(true)}
-      type="button"
+    <Show
+      fallback={
+        <span
+          class={cn("block w-full cursor-pointer", props.class)}
+          onClick={() => ctx.setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              ctx.setOpen(true);
+            }
+          }}
+          role="button"
+          tabindex={0}
+        >
+          {props.children}
+        </span>
+      }
+      when={props.isSelect !== false}
     >
-      <span
+      <button
         class={cn(
-          "truncate",
-          ctx.triggerLabel() ? "text-foreground" : "text-muted-foreground"
+          "flex h-12 w-full items-center justify-between rounded-sm border-2 border-input bg-background px-3.5 font-sans text-body-sm outline-none transition-colors duration-standard ease-standard",
+          "hover:border-primary/50 dark:hover:border-accent/50",
+          props.class
         )}
+        onClick={() => ctx.setOpen(true)}
+        type="button"
       >
-        {props.children ?? ctx.triggerLabel()}
-      </span>
-      <Show when={props.chevron !== false}>
+        <span
+          class={cn(
+            "truncate",
+            ctx.triggerLabel() ? "text-foreground" : "text-muted-foreground"
+          )}
+        >
+          {props.children ?? ctx.triggerLabel()}
+        </span>
         <ChevronDownIcon class="size-4 shrink-0 text-muted-foreground" />
-      </Show>
-    </button>
+      </button>
+    </Show>
   );
 }
 
