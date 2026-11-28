@@ -443,7 +443,7 @@ export default function VariantFormPage() {
               <Button
                 disabled={saving()}
                 look="outline"
-                onClick={() => goBackTo("/catalog?tab=varian")}
+                onClick={() => goBackTo("/catalog")}
                 tone="neutral"
                 type="button"
               >
