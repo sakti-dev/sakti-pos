@@ -1,4 +1,4 @@
-import { useLocation, useParams } from "@solidjs/router";
+import { useLocation, useParams, useSearchParams } from "@solidjs/router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
@@ -23,6 +23,7 @@ import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { goBackTo } from "~/lib/nav/history-stack";
 import { cn, formatRupiah } from "~/lib/utils";
 import { AttachmentField } from "./components/attachment-field";
+import { setPendingAttach } from "./product-form-draft";
 
 interface OptionRow {
   _id: number;
@@ -39,6 +40,14 @@ let rowSeq = 0;
 
 export default function VariantFormPage() {
   const params = useParams();
+  const [searchParams] = useSearchParams();
+  // Variant round-trip from the product form: ?forProduct=<id>&name=<q>&return=product
+  const returnToProduct = () => searchParams.return === "product";
+  const forProductId = () =>
+    typeof searchParams.forProduct === "string" &&
+    searchParams.forProduct.length > 0
+      ? searchParams.forProduct
+      : undefined;
 
   const isEdit = () => Boolean(params.id && params.id !== "new");
 
@@ -55,6 +64,11 @@ export default function VariantFormPage() {
     isEdit() ? groupsQuery.data()?.find((g) => g.id === params.id) : undefined;
 
   const [name, setName] = createSignal("");
+
+  // Round-trip from the product form: ?name=<typed group name> prefills.
+  if (!isEdit() && typeof searchParams.name === "string") {
+    setName(searchParams.name);
+  }
   const [selectionType, setSelectionType] =
     createSignal<SelectionType>("single");
   const [isRequired, setIsRequired] = createSignal(true);
@@ -62,6 +76,9 @@ export default function VariantFormPage() {
     { _id: rowSeq++, label: "", price: 0, followsProduct: true },
   ]);
   const [attached, setAttached] = createStore<Record<string, boolean>>({});
+  if (forProductId()) {
+    setAttached(forProductId() as string, true);
+  }
   const [hydrated, setHydrated] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
 
@@ -145,14 +162,28 @@ export default function VariantFormPage() {
     };
     setSaving(true);
     try {
+      let groupId: string | undefined = params.id;
       if (isEdit() && params.id != null) {
         await updateModifierGroup(params.id, input);
         toast.success("Varian diperbarui");
       } else {
-        await createModifierGroup(input);
+        groupId = await createModifierGroup(input);
         toast.success("Varian ditambahkan");
       }
-      goBackTo("/catalog?tab=varian");
+      if (returnToProduct()) {
+        // Round-trip to the product form: the created group is attached
+        // there via pending-attach (add mode) or the forProduct link.
+        if (groupId) {
+          setPendingAttach(groupId);
+        }
+        goBackTo(
+          forProductId()
+            ? `/catalog/product/${forProductId()}`
+            : "/catalog/product/new"
+        );
+        return;
+      }
+      goBackTo("/catalog");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menyimpan varian"
@@ -170,7 +201,7 @@ export default function VariantFormPage() {
     try {
       await softDeleteModifierGroup(params.id);
       toast.success("Varian dihapus");
-      goBackTo("/catalog?tab=varian");
+      goBackTo("/catalog");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Gagal menghapus varian"
