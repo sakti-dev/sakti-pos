@@ -741,7 +741,16 @@ export async function payDraft(input: {
         rowId: itemRow.id,
         table: TABLE.orderItems,
       });
-      if (line.productId) {
+      const draftVariantId = variantIdOf(line);
+      if (draftVariantId) {
+        await decrementStockForSale(
+          tx,
+          "product_variant",
+          draftVariantId,
+          line.qty
+        );
+      }
+      if (line.productId && !draftVariantId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
       }
       for (const modifier of

@@ -153,73 +153,52 @@ export async function getProductVariantStocks(): Promise<
   Map<string, VariantStockGroup[]>
 > {
   const merchantId = requireMerchantId();
-  const [links, groups, options, balances] = await Promise.all([
+  const [variants, balances] = await Promise.all([
     db
       .select({
-        productId: TABLE.productModifierGroups.productId,
-        groupId: TABLE.productModifierGroups.groupId,
+        id: TABLE.productVariants.id,
+        productId: TABLE.productVariants.productId,
+        name: TABLE.productVariants.name,
+        sortOrder: TABLE.productVariants.sortOrder,
       })
-      .from(TABLE.productModifierGroups),
-    db
-      .select({ id: TABLE.modifierGroups.id, name: TABLE.modifierGroups.name })
-      .from(TABLE.modifierGroups)
+      .from(TABLE.productVariants)
       .where(
         and(
-          eq(TABLE.modifierGroups.merchantId, merchantId),
-          isNull(TABLE.modifierGroups.deletedAt)
-        )
-      ),
-    db
-      .select({
-        id: TABLE.modifierOptions.id,
-        groupId: TABLE.modifierOptions.groupId,
-        label: TABLE.modifierOptions.label,
-        sortOrder: TABLE.modifierOptions.sortOrder,
-      })
-      .from(TABLE.modifierOptions)
-      .where(
-        and(
-          eq(TABLE.modifierOptions.merchantId, merchantId),
-          isNull(TABLE.modifierOptions.deletedAt)
+          eq(TABLE.productVariants.merchantId, merchantId),
+          isNull(TABLE.productVariants.deletedAt)
         )
       )
-      .orderBy(TABLE.modifierOptions.sortOrder),
-    balancesByTarget("modifier_option"),
+      .orderBy(TABLE.productVariants.sortOrder),
+    balancesByTarget("product_variant"),
   ]);
 
-  const groupNameById = new Map(groups.map((g) => [g.id, g.name]));
+  // One pseudo-group per product so the existing expand UI works unchanged:
+  // tracked variants expand into one row each; untracked variants keep the
+  // parent row plain (parent stock is not tracked for variant products).
   const result = new Map<string, VariantStockGroup[]>();
-  for (const link of links) {
-    const groupOptions = options
-      .filter((o) => o.groupId === link.groupId)
-      .map((o) => {
-        const balance = balances.get(o.id);
-        return {
-          id: o.id,
-          label: o.label,
-          tracked: balance !== undefined,
-          onHandQty: balance?.onHandQty ?? 0,
+  for (const v of variants) {
+    const balance = balances.get(v.id);
+    const tracked = balance !== undefined;
+    const list = result.get(v.productId) ?? [];
+    list.push({
+      groupId: v.id,
+      groupName: "Varian",
+      options: [
+        {
+          id: v.id,
+          label: v.name,
           lowStockThreshold: balance?.lowStockThreshold ?? 0,
-        };
-      });
-    if (groupOptions.length === 0) {
-      continue;
-    }
-    const groupName = groupNameById.get(link.groupId) ?? "";
-    const entry: VariantStockGroup = {
-      groupId: link.groupId,
-      groupName,
-      trackedAny: groupOptions.some((o) => o.tracked),
-      options: groupOptions,
-    };
-    const list = result.get(link.productId) ?? [];
-    list.push(entry);
-    result.set(link.productId, list);
+          onHandQty: balance?.onHandQty ?? 0,
+          tracked,
+        },
+      ],
+      trackedAny: tracked,
+    });
+    result.set(v.productId, list);
   }
   return result;
 }
 
-/** Modifier options (variants) with stock state at the active outlet. */
 export async function getModifierOptionStockList(): Promise<
   (StockListItem & { groupName: string })[]
 > {
@@ -362,11 +341,59 @@ export async function getProductStock(productId: string): Promise<{
 
 /** Tracked items (products + ingredients) for the stocktake picker. */
 export async function getTrackedItems(): Promise<StockListItem[]> {
-  const [products, ingredients] = await Promise.all([
-    getProductStockList(),
-    getIngredientStockList(),
-  ]);
-  return [...products, ...ingredients].filter((item) => item.tracked);
+  const merchantId = requireMerchantId();
+  const [products, ingredients, variants, productRows, variantBalances] =
+    await Promise.all([
+      getProductStockList(),
+      getIngredientStockList(),
+      db
+        .select({
+          id: TABLE.productVariants.id,
+          productId: TABLE.productVariants.productId,
+          name: TABLE.productVariants.name,
+          priceMinorUnits: TABLE.productVariants.priceMinorUnits,
+        })
+        .from(TABLE.productVariants)
+        .where(
+          and(
+            eq(TABLE.productVariants.merchantId, merchantId),
+            isNull(TABLE.productVariants.deletedAt)
+          )
+        )
+        .orderBy(TABLE.productVariants.sortOrder),
+      db
+        .select({ id: TABLE.products.id, name: TABLE.products.name })
+        .from(TABLE.products)
+        .where(
+          and(
+            eq(TABLE.products.merchantId, merchantId),
+            isNull(TABLE.products.deletedAt)
+          )
+        ),
+      balancesByTarget("product_variant"),
+    ]);
+
+  const productNameById = new Map(productRows.map((p) => [p.id, p.name]));
+  const variantItems: StockListItem[] = variants
+    .filter((v) => variantBalances.has(v.id))
+    .map((v) => {
+      const balance = variantBalances.get(v.id)!;
+      const parent = productNameById.get(v.productId);
+      return {
+        id: v.id,
+        name: parent ? `${parent} · ${v.name}` : v.name,
+        priceMinorUnits: v.priceMinorUnits,
+        unit: "Pcs",
+        targetType: "product_variant" as const,
+        tracked: true,
+        onHandQty: balance.onHandQty,
+        lowStockThreshold: balance.lowStockThreshold,
+      };
+    });
+
+  return [...products, ...ingredients, ...variantItems].filter(
+    (item) => item.tracked
+  );
 }
 
 /* ── Transaction helpers (caller owns writeTransaction) ─────────── */

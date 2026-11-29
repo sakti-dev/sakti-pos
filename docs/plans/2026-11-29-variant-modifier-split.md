@@ -131,9 +131,10 @@ untuk uji sync lokal bila perlu.
 - ✅ Tahap 2 (migrasi data, lokal: 78 varian/28 produk, stok pindah) — selesai
 - ✅ Tahap 3 (form produk: card Varian toggle+inline, Modifier card, Stok kontekstual) — selesai
 - ✅ Tahap 4 (form modifier delta pricing + route /catalog/modifier/*) — selesai
-- 🔶 Tahap 5 (kasir: pill varian wajib + delta sheet + variant_id) — inti selesai;
-  sisanya: decrement stok varian di jalur bayar-draft (persistDraft)
-- ⬜ Tahap 6 (inventory/menu jualan baca product_variants + stocktake scope) — belum
+- ✅ Tahap 5 (kasir: pill varian wajib + delta sheet + variant_id, decrement
+  varian di commit & payDraft) — selesai
+- ✅ Tahap 6 (inventory: expand per varian dari product_variants; stocktake
+  list includes tracked varian) — selesai
 - ⬜ Tahap 7 (bersih-bersih) — belum
 - ⬜ Tahap 8 (go-live: deploy worker, migrasi prod, build + pasang) — belum
 
