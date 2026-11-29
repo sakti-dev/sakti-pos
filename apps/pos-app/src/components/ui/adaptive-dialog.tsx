@@ -49,15 +49,22 @@ function useDialogBackGuard(props: {
     window.addEventListener("popstate", onPop);
     onCleanup(() => {
       window.removeEventListener("popstate", onPop);
-      const stillOnGuard = window.history.state === guardState;
-      logger.debug("back_guard_cleanup", {
-        closed_by_back: closedByBack,
-        still_on_guard: stillOnGuard,
-        path: window.location.pathname,
-      });
-      if (!closedByBack && stillOnGuard) {
-        window.history.back();
-      }
+      // Defer the guard-pop past the current microtask queue: when a
+      // navigation was requested right before the sheet closed (picker
+      // create-redirect), the router's pushState lands AFTER this cleanup
+      // runs — checking immediately would still see the guard entry and
+      // history.back() straight into the bounce.
+      setTimeout(() => {
+        const stillOnGuard = window.history.state === guardState;
+        logger.debug("back_guard_cleanup", {
+          closed_by_back: closedByBack,
+          still_on_guard: stillOnGuard,
+          path: window.location.pathname,
+        });
+        if (!closedByBack && stillOnGuard) {
+          window.history.back();
+        }
+      }, 0);
     });
   });
 }
