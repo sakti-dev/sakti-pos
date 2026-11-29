@@ -95,13 +95,43 @@ Untuk setiap produk dengan link `product_modifier_groups` hidup:
 4. Semua row yang di-update di-bump `sync_updated_at` (epoch ms) agar
    ke-pull device.
 
+## Tahap 0: Environment development (WAJIB sebelum Tahap 1)
+
+Keputusan: refactor dijalankan **full lokal** — prod ga tersentuh sampai
+tahap akhir. Alasan: skema + data diobrak-abrik aman, device tetap jalan di
+APK prod, dan iterasi ga perlu deploy.
+
+Fakta infrastruktur yang sudah diverifikasi:
+- `bun api:dev` (`apps/api/scripts/dev`) sudah menjalankan: `turso dev
+  --port 8080 --db-file .db/api/local.db` (sqld lokal) → `drizzle-kit push`
+  → `wrangler dev` → `drizzle-kit studio`. `.dev.vars` memuat env lokal.
+- Yang belum ada: **seed data** — `local.db` kosong, makanya dulu lari ke
+  `app:dev:cloud`.
+- `turso` CLI terinstall (`~/.nix-profile/bin/turso`, user sudah login);
+  `sqlite3` CLI TIDAK ada — pakai `bun:sqlite` (`db.exec` dukung multi
+  statement). Dump bisnis ±1.2 MB → clone hitungan detik.
+
+Perubahan pada `apps/api/scripts/dev`:
+1. Sebelum sqld start, **auto-clone** dari prod: `turso db shell
+   umkm-smart-eekrain .dump` → dump.sql → buat `local.db` baru →
+   `bun:sqlite` exec dump. Data = snapshot prod terbaru (termasuk
+   `schema_migrations` — migrasi baru 0011+ ke-apply lokal otomatis).
+2. Escape hatch: `SKIP_CLONE=1 bun run api:dev` untuk iterasi tanpa refresh.
+3. Data lokal **di-overwrite tiap start** — disengaja, agar tidak drift dari
+   prod (lokal saja, aman).
+
+App: `bun app:dev` (LAN, menunjuk API lokal) menggantikan
+`app:dev:cloud` selama refactor. Device tetap di APK prod; build DEV hanya
+untuk uji sync lokal bila perlu.
+
 ## Tahapan eksekusi
 
-1. **Kontrak + skema**: tabel/kolom (atas), generate, pointer
-   (lib.rs/service/routes/registry/ai), Turso 0011, device 0009, validator,
-   deploy worker, migrasi.
-2. **Migrasi data**: script konversi + verifikasi (Turso read: jumlah
-   variant per produk, stok pindah, link lama ter-soft-delete).
+1. **Kontrak + skema (LOKAL)**: tabel/kolom (atas), generate, pointer
+   (lib.rs/service/routes/registry/ai), device 0009, validator — semuanya
+   diuji via `api:dev` + `local.db` hasil clone. Belum deploy/migrasi prod.
+2. **Migrasi data (LOKAL dulu)**: script konversi diuji di clone lokal +
+   verifikasi. Versi prod dijalankan di Tahap 8 setelah worker terdeploy
+   (sebelum device di-update).
 3. **Form produk**: card Varian inline + toggle, card Modifier (PickerField),
    card Stok kontekstual, hapus radio Per produk/Per varian.
 4. **Form modifier**: repurpose variant-form → modifier-form (delta pricing,
@@ -112,7 +142,10 @@ Untuk setiap produk dengan link `product_modifier_groups` hidup:
    varian scope pindah ke target `product_variant`.
 7. **Pembersihan**: hapus sisa kode picker varian lama, DIAG probes,
    loggers investigasi.
-8. **Build + pasang vivo & tablet**, verification guide.
+8. **Go-live prod**: deploy worker (kontrak baru) → jalankan migrasi prod
+   (Turso 0011 + script data) → build + pasang vivo & tablet (device lama
+   tetap aman: kolom baru nullable, validator menerima shape lama) →
+   verification guide.
 
 ## Risiko & catatan
 
