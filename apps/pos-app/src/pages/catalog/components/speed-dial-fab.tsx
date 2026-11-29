@@ -12,7 +12,7 @@ interface SpeedDialAction {
 
 const actions: readonly SpeedDialAction[] = [
   { Icon: GridDetailIcon, href: "/catalog/product/new", label: "Produk Baru" },
-  { Icon: LayersIcon, href: "/catalog/variant/new", label: "Varian Baru" },
+  { Icon: LayersIcon, href: "/catalog/modifier/new", label: "Varian Baru" },
   { Icon: GridIcon, href: "/catalog/category/new", label: "Kategori Baru" },
 ] as const;
 

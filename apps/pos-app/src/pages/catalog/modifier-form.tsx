@@ -34,7 +34,6 @@ interface OptionRow {
   /** Present when editing an existing option row. */
   dbId?: string;
   /** true = priced like its parent product (no override in the DB). */
-  followsProduct: boolean;
   label: string;
   /** Whole Rupiah — the variant's own ABSOLUTE price (not a delta). */
   price: number;
@@ -77,7 +76,7 @@ export default function VariantFormPage() {
     createSignal<SelectionType>("single");
   const [isRequired, setIsRequired] = createSignal(true);
   const [options, setOptions] = createStore<OptionRow[]>([
-    { _id: rowSeq++, label: "", price: 0, followsProduct: true },
+    { _id: rowSeq++, label: "", price: 0 },
   ]);
   const [attached, setAttached] = createStore<Record<string, boolean>>({});
   if (forProductId()) {
@@ -103,8 +102,7 @@ export default function VariantFormPage() {
         _id: rowSeq++,
         dbId: o.id,
         label: o.label,
-        price: (o.priceOverrideMinorUnits ?? 0) / 100,
-        followsProduct: o.priceOverrideMinorUnits == null,
+        price: (o.priceDeltaMinorUnits ?? 0) / 100,
       }))
     );
     const next: Record<string, boolean> = {};
@@ -116,10 +114,7 @@ export default function VariantFormPage() {
   });
 
   const addOption = () =>
-    setOptions((prev) => [
-      ...prev,
-      { _id: rowSeq++, label: "", price: 0, followsProduct: true },
-    ]);
+    setOptions((prev) => [...prev, { _id: rowSeq++, label: "", price: 0 }]);
 
   const removeOption = (id: number) => {
     if (options.length <= 1) {
@@ -134,7 +129,7 @@ export default function VariantFormPage() {
   const handleSave = async () => {
     const trimmed = name().trim();
     if (!trimmed) {
-      toast.error("Nama varian wajib diisi");
+      toast.error("Nama modifier wajib diisi");
       return;
     }
     const valid = options.filter((o) => o.label.trim());
@@ -153,9 +148,8 @@ export default function VariantFormPage() {
       options: valid.map((o) => ({
         id: o.dbId,
         label: o.label,
-        priceDeltaMinorUnits: 0,
-        priceOverrideMinorUnits:
-          o.followsProduct || o.price <= 0 ? null : Math.round(o.price) * 100,
+        priceDeltaMinorUnits: Math.round(o.price) * 100,
+        priceOverrideMinorUnits: null,
       })),
       productIds:
         productsQuery
@@ -169,10 +163,10 @@ export default function VariantFormPage() {
       let groupId: string | undefined = params.id;
       if (isEdit() && params.id != null) {
         await updateModifierGroup(params.id, input);
-        toast.success("Varian diperbarui");
+        toast.success("Modifier diperbarui");
       } else {
         groupId = await createModifierGroup(input);
-        toast.success("Varian ditambahkan");
+        toast.success("Modifier ditambahkan");
       }
       if (returnToProduct()) {
         // Round-trip to the product form: the created group is attached
@@ -221,7 +215,7 @@ export default function VariantFormPage() {
     <SubPageShell
       backHref="/catalog"
       data-ssgoi-transition={useLocation().pathname}
-      title={isEdit() ? "Edit Varian" : "Tambah Varian"}
+      title={isEdit() ? "Edit Modifier" : "Tambah Modifier"}
     >
       <div class="scrollbar-none flex-1 overflow-y-auto px-5 py-6 pb-28">
         <div class="mx-auto w-full max-w-2xl sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-6">
@@ -292,11 +286,11 @@ export default function VariantFormPage() {
           {/* ── Options & prices ── */}
           <div class="mb-6">
             <span class="mb-2.5 block font-medium text-body-sm text-foreground leading-none tracking-normal">
-              Opsi Varian
+              Opsi Modifier
             </span>
             <p class="mb-2.5 text-caption text-muted-foreground">
-              "Ikut produk" = varian dijual seharga produk induknya. "Harga
-              sendiri" = harga penuh varian, wajib diisi.
+              Harga = tambahan (+Rp) di atas harga varian yang dipilih. Isi 0
+              kalau gratis.
             </p>
 
             <div class="flex flex-col gap-2.5">
@@ -318,62 +312,13 @@ export default function VariantFormPage() {
                         value={opt.label}
                       />
                       <div class="flex items-center gap-2">
-                        <div class="flex h-11 shrink-0 overflow-hidden rounded-sm border-2 border-input">
-                          <button
-                            class={cn(
-                              "px-2.5 font-medium text-caption transition-colors",
-                              opt.followsProduct
-                                ? "bg-primary/10 text-primary"
-                                : "bg-background text-muted-foreground hover:text-foreground"
-                            )}
-                            onClick={() => {
-                              setOptions(
-                                (o) => o._id === opt._id,
-                                "followsProduct",
-                                true
-                              );
-                              setOptions((o) => o._id === opt._id, "price", 0);
-                            }}
-                            title="Dijual seharga produk induknya"
-                            type="button"
-                          >
-                            Ikut
-                          </button>
-                          <button
-                            class={cn(
-                              "px-2.5 font-medium text-caption transition-colors",
-                              opt.followsProduct
-                                ? "bg-background text-muted-foreground hover:text-foreground"
-                                : "bg-primary/10 text-primary"
-                            )}
-                            onClick={() =>
-                              setOptions(
-                                (o) => o._id === opt._id,
-                                "followsProduct",
-                                false
-                              )
-                            }
-                            title="Harga penuh milik varian ini"
-                            type="button"
-                          >
-                            Sendiri
-                          </button>
-                        </div>
                         <NumberField class="flex flex-1 flex-row items-center gap-1.5 sm:flex-none">
-                          <span
-                            classList={{
-                              "shrink-0 font-medium text-caption": true,
-                              "text-primary dark:text-accent":
-                                !opt.followsProduct,
-                              "text-faint-foreground": opt.followsProduct,
-                            }}
-                          >
-                            Rp
+                          <span class="shrink-0 font-medium text-caption text-primary dark:text-accent">
+                            +Rp
                           </span>
                           <NumberFieldInput
-                            ariaLabel={`Harga opsi ${opt.label || ""}`}
-                            class="h-11 w-full px-3 text-right font-bold tabular-nums disabled:opacity-50"
-                            disabled={opt.followsProduct}
+                            ariaLabel={`Tambahan harga opsi ${opt.label || ""}`}
+                            class="h-11 w-full px-3 text-right font-bold tabular-nums"
                             onChange={(v) =>
                               setOptions(
                                 (o) => o._id === opt._id,
@@ -381,7 +326,7 @@ export default function VariantFormPage() {
                                 Math.max(0, v)
                               )
                             }
-                            placeholder={opt.followsProduct ? "ikut" : "0"}
+                            placeholder="0"
                             value={opt.price || 0}
                           />
                         </NumberField>
@@ -437,7 +382,7 @@ export default function VariantFormPage() {
             <AdaptiveDialog onOpenChange={setConfirmDeleteOpen} open>
               <AdaptiveDialogContent class="max-w-md">
                 <h2 class="font-bold font-display text-foreground text-h4">
-                  Hapus varian "{name()}"?
+                  Hapus modifier "{name()}"?
                 </h2>
                 <p class="mt-2 text-body-sm text-muted-foreground">
                   Grup ini akan dihapus dari <b>semua produk</b> yang

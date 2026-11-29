@@ -758,7 +758,7 @@ export default function ProductFormPage() {
                                       ? `?forProduct=${params.id}&return=product`
                                       : "?return=product";
                                     navigate(
-                                      `/catalog/variant/${g().id}${suffix}`
+                                      `/catalog/modifier/${g().id}${suffix}`
                                     );
                                   }}
                                   type="button"
@@ -802,7 +802,7 @@ export default function ProductFormPage() {
                       const forPart = isEditing()
                         ? `&forProduct=${params.id}`
                         : "";
-                      const target = `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`;
+                      const target = `/catalog/modifier/new?return=product${forPart}&name=${encodeURIComponent(query)}`;
                       logger.info("form_create_navigate", {
                         target,
                         path_before: window.location.pathname,

@@ -17,8 +17,8 @@ import PinLoginPage from "./pages/auth/pin";
 import RegisterPage from "./pages/auth/register";
 import CatalogPage from "./pages/catalog";
 import CategoryFormPage from "./pages/catalog/category-form";
+import ModifierFormPage from "./pages/catalog/modifier-form";
 import ProductFormPage from "./pages/catalog/product-form";
-import VariantFormPage from "./pages/catalog/variant-form";
 import CookingRecipeListPage from "./pages/cooking-recipe";
 import CookingRecipeFormPage from "./pages/cooking-recipe/form";
 import CookingRecipeTimerPage from "./pages/cooking-recipe/timer";
@@ -133,8 +133,8 @@ export default function AppRoutes() {
       <Route component={MemberDetailPage} path="/setting/teams/:id" />
       <Route component={CategoryFormPage} path="/catalog/category/new" />
       <Route component={CategoryFormPage} path="/catalog/category/:id" />
-      <Route component={VariantFormPage} path="/catalog/variant/new" />
-      <Route component={VariantFormPage} path="/catalog/variant/:id" />
+      <Route component={ModifierFormPage} path="/catalog/modifier/new" />
+      <Route component={ModifierFormPage} path="/catalog/modifier/:id" />
       <Route component={ProductFormPage} path="/catalog/product/new" />
       <Route component={ProductFormPage} path="/catalog/product/:id" />
       <Route component={InventoryPage} path="/inventory" />

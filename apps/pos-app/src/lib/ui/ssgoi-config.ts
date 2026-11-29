@@ -88,7 +88,7 @@ export function createRootConfig(isPortrait: boolean): SsgoiConfig {
         type: "parallax",
       }),
       drill({
-        enter: "/catalog/variant/*",
+        enter: "/catalog/modifier/*",
         exit: "/catalog",
         type: "parallax",
       }),
