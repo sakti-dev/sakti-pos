@@ -76,6 +76,7 @@ export {
   orderItems,
   orders,
   outletProducts,
+  merchantSettings,
   outlets,
   paymentSettings,
   products,

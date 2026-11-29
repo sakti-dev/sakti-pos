@@ -1,5 +1,5 @@
 {
-  "contractVersion": "2026-11-27",
+  "contractVersion": "2026-11-29",
   "generatorVersion": "0.1.0",
   "tables": [
     {
@@ -827,6 +827,27 @@
       "fieldNumbers": {
         "id": 1,
         "merchant_id": 2,
+        "allow_sell_when_out_of_stock": 3,
+        "deleted_at": 4,
+        "is_synced": 5,
+        "created_at": 6,
+        "updated_at": 7
+      },
+      "name": "merchant_settings",
+      "fields": [
+        "id",
+        "merchant_id",
+        "allow_sell_when_out_of_stock",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "fieldNumbers": {
+        "id": 1,
+        "merchant_id": 2,
         "qris_static_payload": 3,
         "qris_statis_enabled": 4,
         "qris_dinamis_enabled": 5,
@@ -959,6 +980,10 @@
       "field": "outletId"
     },
     {
+      "table": "merchant_settings",
+      "field": "merchantId"
+    },
+    {
       "table": "payment_settings",
       "field": "merchantId"
     }
@@ -992,10 +1017,12 @@
       "wallets",
       "wallet_transactions",
       "order_item_modifiers",
+      "merchant_settings",
       "payment_settings"
     ],
     "delete": [
       "payment_settings",
+      "merchant_settings",
       "order_item_modifiers",
       "wallet_transactions",
       "wallets",

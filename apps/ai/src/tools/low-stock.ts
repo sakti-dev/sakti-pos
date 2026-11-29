@@ -1,4 +1,4 @@
-import { inventoryStocks } from "@sync-contract/generated/2026-11-27/api-synced-schema";
+import { inventoryStocks } from "@sync-contract/generated/2026-11-29/api-synced-schema";
 import { and, asc, inArray, isNull, lte } from "drizzle-orm";
 import type { AiDb, ToolContext } from "./context";
 import { scopedOutletIds } from "./scope";

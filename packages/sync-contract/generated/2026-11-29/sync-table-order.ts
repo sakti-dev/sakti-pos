@@ -28,11 +28,13 @@ export const SYNC_UPSERT_ORDER = [
   "wallets",
   "wallet_transactions",
   "order_item_modifiers",
+  "merchant_settings",
   "payment_settings",
 ] as const;
 
 export const SYNC_DELETE_ORDER = [
   "payment_settings",
+  "merchant_settings",
   "order_item_modifiers",
   "wallet_transactions",
   "wallets",

@@ -16,6 +16,7 @@ import {
   orders,
   outletProducts,
   outlets,
+  merchantSettings,
   paymentSettings,
   productIngredients,
   productModifierGroups,
@@ -27,7 +28,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-27/api-synced-schema";
+} from "@sync-contract/generated/2026-11-29/api-synced-schema";
 import {
   configureSyncDbGuard,
   createDrizzleSyncRepository,
@@ -1968,6 +1969,66 @@ export const repository = createDrizzleSyncRepository({
               modifierGroup: sql.raw("excluded.modifier_group"),
               priceDeltaMinorUnits: sql.raw("excluded.price_delta_minor_units"),
               quantity: sql.raw("excluded.quantity"),
+              deletedAt: sql.raw("excluded.deleted_at"),
+              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
+              updatedAt: sql.raw("excluded.updated_at"),
+            },
+          }),
+    },
+    merchant_settings: {
+      buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
+        id: requiredString(row.id, "merchant_settings.id"),
+        merchantId: requiredString(
+          row.merchantId,
+          "merchant_settings.merchantId"
+        ),
+        allowSellWhenOutOfStock: requiredBoolean(
+          row.allowSellWhenOutOfStock
+        ),
+        deletedAt: optionalString(row.deletedAt),
+        syncUpdatedAt,
+        createdAt: requiredString(
+          row.createdAt,
+          "merchant_settings.createdAt"
+        ),
+        updatedAt,
+      }),
+      readLatestRow: ({ scopeId }) =>
+        db
+          .select()
+          .from(merchantSettings)
+          .where(eq(merchantSettings.merchantId, scopeId))
+          .orderBy(sql`${merchantSettings.syncUpdatedAt} DESC`)
+          .limit(1),
+      readRows: ({ cursorTimestamp, scopeId }) =>
+        db
+          .select()
+          .from(merchantSettings)
+          .where(
+            and(
+              eq(merchantSettings.merchantId, scopeId),
+              cursorTimestamp > 0
+                ? gt(merchantSettings.syncUpdatedAt, cursorTimestamp)
+                : undefined
+            )
+          )
+          .orderBy(asc(merchantSettings.syncUpdatedAt), asc(merchantSettings.id)),
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
+          .update(merchantSettings)
+          .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
+          .where(eq(merchantSettings.id, id)),
+      upsertRow: (row) =>
+        db
+          .insert(merchantSettings)
+          .values(row as never)
+          .onConflictDoUpdate({
+            target: merchantSettings.id,
+            set: {
+              merchantId: sql.raw("excluded.merchant_id"),
+              allowSellWhenOutOfStock: sql.raw(
+                "excluded.allow_sell_when_out_of_stock"
+              ),
               deletedAt: sql.raw("excluded.deleted_at"),
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),

@@ -6,6 +6,7 @@ import {
 } from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { getTrackedOptionQty } from "~/db/inventory";
+import { getAllowSellWhenOutOfStock } from "~/db/merchant-settings";
 import type { ModifierGroupRow } from "~/db/modifier-groups";
 import type { LineModifier, Product } from "~/lib/sales/types";
 import { cn, formatRupiah } from "~/lib/utils";
@@ -85,10 +86,14 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
     return (absolute?.absolutePrice ?? props.product?.price ?? 0) + delta;
   };
 
-  // Tracked options at zero stock cannot be picked — "habis" out.
+  // Tracked options at zero stock show "Habis"; whether they can still be
+  // picked is the merchant's "sell when out of stock" setting (default on).
   const [qtyById] = createResource(async () => getTrackedOptionQty());
+  const [allowSell] = createResource(getAllowSellWhenOutOfStock);
   const soldOut = (optionId: string): boolean =>
     (qtyById.latest?.get(optionId) ?? Number.POSITIVE_INFINITY) <= 0;
+  const blocked = (optionId: string): boolean =>
+    allowSell.latest === false && soldOut(optionId);
 
   return (
     <Show when={props.product != null}>
@@ -134,17 +139,18 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
                             : (selection.multi[group.id]?.has(option.id) ??
                               false);
                         const out = () => soldOut(option.id);
+                        const isBlocked = () => blocked(option.id);
                         return (
                           <button
                             class={cn(
                               "rounded-full border px-3.5 py-2 font-medium text-caption-sm transition-colors",
-                              out()
+                              isBlocked()
                                 ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-60"
                                 : selected()
                                   ? "cursor-pointer border-primary bg-primary/10 text-primary"
                                   : "cursor-pointer border-border bg-background text-foreground hover:border-primary/40"
                             )}
-                            disabled={out()}
+                            disabled={isBlocked()}
                             onClick={() => {
                               if (group.selectionType === "single") {
                                 if (!group.isRequired && selected()) {

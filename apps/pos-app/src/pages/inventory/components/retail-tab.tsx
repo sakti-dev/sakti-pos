@@ -152,9 +152,11 @@ function ProductRow(props: {
 }) {
   const navigate = useNavigate();
   const p = () => props.item;
-  // A product with attached variant groups manages stock per variant — the
-  // parent itself is never stock-tracked (no double counting).
-  const variantManaged = () => props.groups.length > 0;
+  // Stock level per product: SKU-like groups track per variant (the row
+  // expands); serving-choice groups (Hot/Ice) leave the parent tracked —
+  // those render like a plain product and never expand.
+  const variantTracked = () =>
+    props.groups.some((g) => g.options.some((o) => o.tracked));
   const [expanded, setExpanded] = createSignal(false);
 
   const handleStop = () => {
@@ -175,24 +177,24 @@ function ProductRow(props: {
       <div
         classList={{
           "flex items-center gap-3": true,
-          "cursor-pointer": variantManaged(),
+          "cursor-pointer": variantTracked(),
         }}
         onClick={() => {
-          if (variantManaged()) {
+          if (variantTracked()) {
             setExpanded(!expanded());
           }
         }}
         onKeyDown={(e) => {
-          if (variantManaged() && (e.key === "Enter" || e.key === " ")) {
+          if (variantTracked() && (e.key === "Enter" || e.key === " ")) {
             setExpanded(!expanded());
           }
         }}
-        role={variantManaged() ? "button" : undefined}
-        tabindex={variantManaged() ? 0 : undefined}
+        role={variantTracked() ? "button" : undefined}
+        tabindex={variantTracked() ? 0 : undefined}
       >
         <div class="min-w-0 flex-1">
           <h3 class="truncate font-semibold text-body-sm text-foreground">
-            <Show fallback={null} when={variantManaged()}>
+            <Show fallback={null} when={variantTracked()}>
               <span aria-hidden="true" class="mr-1.5 inline-flex items-center">
                 <Show
                   fallback={<FiChevronRight class="h-4 w-4" />}
@@ -209,7 +211,7 @@ function ProductRow(props: {
           </p>
         </div>
         <div class="shrink-0">
-          <Show when={variantManaged()}>
+          <Show when={variantTracked()}>
             <span class="flex items-center gap-1.5">
               <span class="text-caption-sm text-muted-foreground">
                 {props.groups.reduce((sum, g) => sum + g.options.length, 0)}{" "}
@@ -220,7 +222,7 @@ function ProductRow(props: {
               </span>
             </span>
           </Show>
-          <Show when={!variantManaged() && p().tracked}>
+          <Show when={!variantTracked() && p().tracked}>
             <div class="flex items-center gap-1.5">
               <BadgeStock
                 qty={p().onHandQty}
@@ -237,7 +239,7 @@ function ProductRow(props: {
               </button>
             </div>
           </Show>
-          <Show when={!(variantManaged() || p().tracked)}>
+          <Show when={!(variantTracked() || p().tracked)}>
             <Button
               look="outline"
               onClick={() =>
@@ -252,7 +254,7 @@ function ProductRow(props: {
         </div>
       </div>
 
-      <Show when={variantManaged() && expanded()}>
+      <Show when={variantTracked() && expanded()}>
         <div class="mt-2 border-border border-l-2 pl-3">
           <For each={props.groups}>
             {(group) => (

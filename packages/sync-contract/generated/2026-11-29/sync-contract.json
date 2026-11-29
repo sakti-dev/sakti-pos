@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-27",
+  "version": "2026-11-29",
   "generatorVersion": "0.1.0",
   "upsertOrder": [
     "merchants",
@@ -29,10 +29,12 @@
     "wallets",
     "wallet_transactions",
     "order_item_modifiers",
+    "merchant_settings",
     "payment_settings"
   ],
   "deleteOrder": [
     "payment_settings",
+    "merchant_settings",
     "order_item_modifiers",
     "wallet_transactions",
     "wallets",
@@ -617,6 +619,22 @@
       ],
       "scope": {
         "field": "outletId"
+      },
+      "localOnlyColumns": ["isSynced"],
+      "serverOnlyColumns": ["syncUpdatedAt"]
+    },
+    "merchant_settings": {
+      "columns": [
+        "id",
+        "merchant_id",
+        "allow_sell_when_out_of_stock",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ],
+      "scope": {
+        "field": "merchantId"
       },
       "localOnlyColumns": ["isSynced"],
       "serverOnlyColumns": ["syncUpdatedAt"]

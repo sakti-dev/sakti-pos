@@ -723,6 +723,29 @@ export const paymentSettings = sqliteTable(
   ]
 );
 
+export const merchantSettings = sqliteTable(
+  "merchant_settings",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    allowSellWhenOutOfStock: integer("allow_sell_when_out_of_stock", {
+      mode: "boolean",
+    })
+      .notNull()
+      .default(true),
+    ...localSyncColumns(),
+  },
+  (table) => [
+    index("merchant_settings_is_synced_idx").on(table.isSynced),
+    uniqueIndex("merchant_settings_merchant_idx").on(table.merchantId),
+  ]
+);
+
+
 export const wallets = sqliteTable(
   "wallets",
   {

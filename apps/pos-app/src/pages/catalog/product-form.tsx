@@ -126,6 +126,12 @@ export default function ProductFormPage() {
   const [category, setCategory] = createSignal<string>("");
   const [price, setPrice] = createSignal("");
   const [stockMode, setStockMode] = createSignal<StockMode>("unlimited");
+  /** Variant products only: whose stock is watched — the beng-beng case
+      (Hot/Ice are serving choices) tracks the parent, SKU groups track
+      per variant. */
+  const [stockLevel, setStockLevel] = createSignal<"product" | "variant">(
+    "variant"
+  );
   const [initialQty, setInitialQty] = createSignal("");
   const [threshold, setThreshold] = createSignal("");
   const [wasTracked, setWasTracked] = createSignal(false);
@@ -308,6 +314,9 @@ export default function ProductFormPage() {
           setStockMode(stock?.tracked ? "limited" : "unlimited");
           setTrackedOnHand(stock?.onHandQty ?? null);
           setThreshold(stock?.tracked ? String(stock.lowStockThreshold) : "");
+          /* A parent-tracked product with variants = "per produk" level
+             (the beng-beng case); anything else starts at "per varian". */
+          setStockLevel(stock?.tracked ? "product" : "variant");
         })
         .catch(() => undefined);
       const row = existing();
@@ -339,6 +348,15 @@ export default function ProductFormPage() {
    * persisted, so we log and move on.
    */
   const applyStockSteps = async (productId: string) => {
+    /* Variant products choose a stock level: "per varian" must not leave
+       a parent row behind (double counting), "per produk" must leave no
+       per-option rows — evakuasi runs here, at save, where the other
+       stock steps live. */
+    const hasVariants = selectedGroupIds().length > 0;
+    if (hasVariants && stockLevel() === "variant") {
+      await stopTracking("product", productId);
+      return;
+    }
     const steps = resolveStockSteps({
       mode: stockMode(),
       wasTracked: wasTracked(),
@@ -352,6 +370,11 @@ export default function ProductFormPage() {
         await setLowStockThreshold("product", productId, step.value);
       } else {
         await stopTracking("product", productId);
+      }
+    }
+    if (hasVariants) {
+      for (const optionId of optionQtyMap().keys()) {
+        await stopTracking("modifier_option", optionId);
       }
     }
   };
@@ -662,10 +685,34 @@ export default function ProductFormPage() {
               <CardContent class="p-5 pt-3">
                 <Show when={selectedGroupIds().length > 0}>
                   <div class="flex flex-col gap-3">
-                    <p class="text-caption-sm text-muted-foreground">
-                      Produk ini bervarian — stok dipantau per varian. Kosong =
-                      belum dipantau; koreksi lewat Stock Opname Varian.
-                    </p>
+                    <RadioGroup
+                      onChange={(v) => {
+                        setStockLevel(v as "product" | "variant");
+                        setStokHighlight(false);
+                      }}
+                      value={stockLevel()}
+                    >
+                      <RadioOption
+                        description="Satu stok untuk produk — varian hanya pilihan sajian (mis. Hot/Ice)"
+                        label="Per produk"
+                        value="product"
+                      />
+                      <RadioOption
+                        description="Tiap varian punya stok sendiri (mis. per rasa)"
+                        label="Per varian"
+                        value="variant"
+                      />
+                    </RadioGroup>
+                    <Show when={stockLevel() === "variant"}>
+                      <p class="text-caption-sm text-muted-foreground">
+                        Stok dipantau per varian. Kosong = belum dipantau;
+                        koreksi lewat Stock Opname Varian.
+                      </p>
+                    </Show>
+                  </div>
+                </Show>
+                <Show when={stockLevel() === "variant"}>
+                  <div class="flex flex-col gap-3">
                     <For each={selectedGroupIds()}>
                       {(groupId) => {
                         const group = (groupsQuery.data() ?? []).find(
@@ -778,7 +825,12 @@ export default function ProductFormPage() {
                     </For>
                   </div>
                 </Show>
-                <Show when={selectedGroupIds().length === 0}>
+                <Show
+                  when={
+                    selectedGroupIds().length === 0 ||
+                    stockLevel() === "product"
+                  }
+                >
                   <RadioGroup
                     onChange={(v) => {
                       setStockMode(v as StockMode);

@@ -1,7 +1,13 @@
 import { useColorMode } from "@kobalte/core";
-import { createSignal, For } from "solid-js";
+import { createResource, createSignal, For } from "solid-js";
+import { toast } from "solid-sonner";
 import { MoonIcon, SunIcon } from "~/assets";
+import {
+  getMerchantSettings,
+  upsertMerchantSettings,
+} from "~/db/merchant-settings";
 import { Button } from "~/components/ui/button";
+import { createLogger } from "~/lib/utils";
 import {
   BtnRow,
   CardDesc,
@@ -11,10 +17,26 @@ import {
   FormLabel,
   FormSelect,
   SectionCard,
+  ToggleRow,
 } from "./primitives";
+
+const logger = createLogger({ domain: "SETTINGS", module: "general" });
 
 export function SectionGeneral() {
   const { setColorMode } = useColorMode();
+
+  const [allowSell, { refetch: refetchAllowSell }] = createResource(
+    getMerchantSettings
+  );
+  const setAllowSell = (next: boolean) => {
+    upsertMerchantSettings({ allowSellWhenOutOfStock: next })
+      .then(() => refetchAllowSell())
+      .catch((error: unknown) => {
+        logger.error("merchant_settings_update_failed", String(error));
+        toast.error("Gagal menyimpan pengaturan");
+        refetchAllowSell();
+      });
+  };
 
   /* Kobalte stores the *preference* in localStorage under "kb-color-mode".
      colorMode() returns the resolved value ("light"/"dark"), not the preference.
@@ -100,6 +122,16 @@ export function SectionGeneral() {
             }}
           </For>
         </div>
+      </div>
+
+      {/* Stock behavior — synced across the merchant's devices */}
+      <div class="mt-1 border-border border-t pt-1">
+        <ToggleRow
+          checked={allowSell()?.allowSellWhenOutOfStock ?? true}
+          desc="Produk/varian yang stoknya habis tetap bisa dijual (badge Habis tetap tampil). Matikan kalau mau checkout diblokir saat stok nol."
+          onChange={setAllowSell}
+          title="Boleh jual walau stok habis"
+        />
       </div>
 
       <BtnRow>
