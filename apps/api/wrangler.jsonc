@@ -3,6 +3,7 @@
   "name": "umkm-smart-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
   "routes": [
     {
       "pattern": "umkm-smart.hieka.id/api/*",
