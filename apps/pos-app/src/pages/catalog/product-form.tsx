@@ -439,6 +439,7 @@ export default function ProductFormPage() {
           product_id: productId,
           kind: "update",
         });
+        toast.success("Produk diperbarui");
       } else {
         const created = await createProduct({
           categoryId: category(),
