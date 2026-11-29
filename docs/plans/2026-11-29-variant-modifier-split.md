@@ -124,6 +124,33 @@ App: `bun app:dev` (LAN, menunjuk API lokal) menggantikan
 `app:dev:cloud` selama refactor. Device tetap di APK prod; build DEV hanya
 untuk uji sync lokal bila perlu.
 
+## Tahap 2b — Koreksi data hasil konversi (1 toko, keputusan manual)
+
+**Konteks**: migrasi Tahap 2 mengubah SEMUA grup live jadi varian per-produk.
+Setelah review data (lokal, 14 grup live), pemisahan yang benar:
+
+- **Jadi varian (SKU-like, benar)**: Chocolatos, Telur Nasi Goreng/Mie,
+  Good Day, Nutrisari, Energen, Nescafe, TeaJus, Kental Manis, Milo, Hilo,
+  Fried Chicken, Extrajoss — rasa/ukuran milik satu produk, harga absolut.
+- **Harusnya TETAP modifier (serving-choice)**: **Hot/Cold** (44 produk,
+  1 opsi per produk di data lama). Semantik: pilihan penyajian, harga delta
+  (+Rp) di atas harga produk, TIDAK dipantau stoknya. Kalau jadi varian:
+  produk minuman kehilangan stok parent + harga jadi absolut (salah).
+
+**Keputusan (user, 1 toko)**: koreksi manual terencana —
+
+1. `migrate-variant-split.ts` dapet **exempt list** berbasis nama grup
+   (`Hot/Cold`): grup exempt TIDAK dikonversi — tetap hidup sebagai
+   template modifier; `price_delta_minor_units` = `price_override ?? 0`;
+   link produk tetap; aturan tampilan = wajib pilih satu (default rule).
+2. Konversi data BUKAN one-off: `api:dev` re-clone dari prod tiap start →
+   dev script jalanin `db-migrate` + `migrate-variant-split` otomatis
+   setelah clone, supaya local.db selalu = "prod + split".
+3. Verifikasi lokal: 34 varian (78 − 44 Hot/Cold), Hot/Cold masih hidup
+   sebagai modifier, produk minuman pegang stok parent.
+4. Tahap 8 (prod): jalanin `db-migrate` (0011) + `migrate-variant-split`
+   (dgn exempt) ke Turso — satu jalan untuk dev & go-live.
+
 ## Status eksekusi
 
 - ✅ Tahap 0 (env dev lokal auto-clone) — selesai
