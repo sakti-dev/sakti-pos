@@ -60,7 +60,12 @@ done
 
 echo "Turso ready"
 if [[ "${CLONED:-0}" == "1" ]]; then
-  echo "[dev] schema came with the clone — skipping drizzle-kit push"
+  # The clone is a PROD snapshot: it carries the applied migrations but may
+  # be BEHIND the repo (pending migrations). Apply the repo's own migrations
+  # (db-migrate, non-destructive, journal-tracked) — never drizzle-kit push,
+  # which misreads clone-drift as table renames and drops things.
+  echo "[dev] applying pending migrations to the clone..."
+  BUSINESS_TURSO_DATABASE_URL="http://127.0.0.1:$TURSO_PORT" bun scripts/db-migrate.ts
 else
   echo "Pushing schema (fresh empty DB)..."
   bunx drizzle-kit push --force
