@@ -673,9 +673,20 @@ export default function ProductFormPage() {
                       const forPart = isEditing()
                         ? `&forProduct=${params.id}`
                         : "";
-                      navigate(
-                        `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`
-                      );
+                      const target = `/catalog/variant/new?return=product${forPart}&name=${encodeURIComponent(query)}`;
+                      logger.info("form_create_navigate", {
+                        target,
+                        path_before: window.location.pathname,
+                      });
+                      navigate(target);
+                      logger.info("form_create_navigated", {
+                        path_after: window.location.pathname,
+                      });
+                      setTimeout(() => {
+                        logger.info("form_create_path_settled", {
+                          path_settled: window.location.pathname,
+                        });
+                      }, 300);
                     }}
                     onToggle={(id) => setAttachedGroups(id, (on) => !on)}
                     options={(groupsQuery.data() ?? []).map((g) => ({

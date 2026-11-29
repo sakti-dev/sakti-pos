@@ -19,6 +19,10 @@
  * the closed page.
  */
 
+import { createLogger } from "~/lib/utils";
+
+const logger = createLogger({ domain: "POS", module: "nav" });
+
 const STACK_IDX_KEY = "__stackIdx";
 
 const pathByIdx = new Map<number, string>();
@@ -67,6 +71,7 @@ export function installHistoryStack(): void {
     // index from the current position, never from a global counter.
     const idx = currentIdx() + 1;
     pathByIdx.set(idx, pathnameOf(url));
+    logger.info("nav_push", { idx, path: pathnameOf(url) });
     nativePushState?.(
       { ...(data as object), [STACK_IDX_KEY]: idx },
       unused,
@@ -79,6 +84,7 @@ export function installHistoryStack(): void {
     // initial entry if the app replaced before anything was pushed).
     const idx = currentIdx();
     pathByIdx.set(idx, pathnameOf(url));
+    logger.info("nav_replace", { idx, path: pathnameOf(url) });
     nativeReplaceState?.(
       { ...(data as object), [STACK_IDX_KEY]: idx },
       unused,

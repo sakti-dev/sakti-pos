@@ -13,7 +13,9 @@ import { XCloseIcon } from "~/assets";
 import { useBreakpoints } from "~/lib/ui/breakpoints";
 import { useDismissibleVisibility } from "~/lib/ui/dismissible-stack";
 import { createKeyboardInset } from "~/lib/ui/keyboard-inset";
-import { cn } from "~/lib/utils";
+import { cn, createLogger } from "~/lib/utils";
+
+const logger = createLogger({ domain: "POS", module: "dialog" });
 
 /**
  * Android hardware back closes the sheet instead of navigating the page.
@@ -47,7 +49,13 @@ function useDialogBackGuard(props: {
     window.addEventListener("popstate", onPop);
     onCleanup(() => {
       window.removeEventListener("popstate", onPop);
-      if (!closedByBack && window.history.state === guardState) {
+      const stillOnGuard = window.history.state === guardState;
+      logger.debug("back_guard_cleanup", {
+        closed_by_back: closedByBack,
+        still_on_guard: stillOnGuard,
+        path: window.location.pathname,
+      });
+      if (!closedByBack && stillOnGuard) {
         window.history.back();
       }
     });
