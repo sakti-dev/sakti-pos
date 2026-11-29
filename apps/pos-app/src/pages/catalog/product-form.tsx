@@ -353,6 +353,13 @@ export default function ProductFormPage() {
        per-option rows — evakuasi runs here, at save, where the other
        stock steps live. */
     const hasVariants = selectedGroupIds().length > 0;
+    logger.info("stock_steps_enter", {
+      product_id: productId,
+      has_variants: hasVariants,
+      stock_level: stockLevel(),
+      stock_mode: stockMode(),
+      tracked_options: optionQtyMap().size,
+    });
     if (hasVariants && stockLevel() === "variant") {
       await stopTracking("product", productId);
       return;
@@ -411,6 +418,12 @@ export default function ProductFormPage() {
       return;
     }
 
+    logger.info("product_save_started", {
+      mode: isEditing() ? "edit" : "create",
+      stock_mode: stockMode(),
+      stock_level: stockLevel(),
+      variant_groups: selectedGroupIds().length,
+    });
     setSaving(true);
     try {
       let productId: string;
@@ -422,7 +435,10 @@ export default function ProductFormPage() {
           price: valid.price,
         });
         productId = existing()!.id;
-        toast.success("Produk diperbarui");
+        logger.info("product_persisted", {
+          product_id: productId,
+          kind: "update",
+        });
       } else {
         const created = await createProduct({
           categoryId: category(),
@@ -431,6 +447,10 @@ export default function ProductFormPage() {
           price: valid.price,
         });
         productId = created.id;
+        logger.info("product_persisted", {
+          product_id: productId,
+          kind: "create",
+        });
         toast.success(
           photo()?.assetId
             ? "Produk ditambahkan — foto akan diproses di background"
@@ -438,11 +458,20 @@ export default function ProductFormPage() {
         );
       }
       await setProductModifierGroups(productId, selectedGroupIds());
+      logger.info("pmg_saved", {
+        product_id: productId,
+        groups: selectedGroupIds().length,
+      });
       await runStockSteps(productId);
+      logger.info("stock_steps_done", { product_id: productId });
       await setProductIngredients(productId, [...recipeRows]);
+      logger.info("product_save_done", { product_id: productId });
       goBackTo("/catalog?tab=produk");
     } catch (error) {
-      logger.error("PRODUCT_SAVE_FAILED", { error: String(error) });
+      logger.error("PRODUCT_SAVE_FAILED", {
+        error: String(error),
+        message: error instanceof Error ? error.message : undefined,
+      });
       toast.error("Gagal menyimpan produk");
       setSaving(false);
     }

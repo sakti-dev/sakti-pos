@@ -267,6 +267,12 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [INVENTORY:ADJUSTMENT_CREATED]` | `db/inventory.ts` — penyesuaian persisted + delta applied, includes `targetId`, `qtyDelta`, `reason` |
 | `[JS] [INVENTORY:STOCK_SEEDED]` | `db/inventory.ts` — product form seeded the initial balance on tracking start, includes `targetId`, `targetType`, `initialQty` |
 | `[JS] [INVENTORY:STOCK_STEP_FAILED]` | `pages/catalog/product-form.tsx` — a stock step failed after the product was saved (non-blocking), includes `error` |
+| `[JS] [POS:PRODUCT_SAVE_STARTED]` | `pages/catalog/product-form.tsx` — save flow begins, includes `mode`, `stock_mode`, `stock_level`, `variant_groups` |
+| `[JS] [POS:PRODUCT_PERSISTED]` | `pages/catalog/product-form.tsx` — product row written, includes `product_id`, `kind` (create/update) |
+| `[JS] [POS:PMG_SAVED]` | `pages/catalog/product-form.tsx` — variant-group links applied, includes `product_id`, `groups` |
+| `[JS] [POS:STOCK_STEPS_ENTER]` | `pages/catalog/product-form.tsx` — stock steps begin, includes `has_variants`, `stock_level`, `stock_mode`, `tracked_options` |
+| `[JS] [POS:STOCK_STEPS_DONE]` / `[POS:PRODUCT_SAVE_DONE]` | `pages/catalog/product-form.tsx` — milestones after stock steps and full save |
+| `[JS] [POS:PRODUCT_SAVE_FAILED]` | `pages/catalog/product-form.tsx` — save threw, includes `error`, `message` |
 | `[JS] [INVENTORY:CREATED]` | `db/ingredients.ts` — bahan baku created + zero balance seeded, includes `id`, `name` |
 | `[JS] [INVENTORY:CATEGORY_CREATED]` | `db/ingredient-categories.ts` — inline category created + enqueued, includes `name` |
 | `[JS] [INVENTORY:UPDATED]` | `db/ingredients.ts` — bahan baku fields updated |
