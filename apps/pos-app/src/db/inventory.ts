@@ -199,47 +199,6 @@ export async function getProductVariantStocks(): Promise<
   return result;
 }
 
-export async function getModifierOptionStockList(): Promise<
-  (StockListItem & { groupName: string })[]
-> {
-  const merchantId = requireMerchantId();
-  const [options, balances] = await Promise.all([
-    db
-      .select({
-        id: TABLE.modifierOptions.id,
-        name: TABLE.modifierOptions.label,
-        groupName: TABLE.modifierGroups.name,
-      })
-      .from(TABLE.modifierOptions)
-      .innerJoin(
-        TABLE.modifierGroups,
-        eq(TABLE.modifierOptions.groupId, TABLE.modifierGroups.id)
-      )
-      .where(
-        and(
-          eq(TABLE.modifierOptions.merchantId, merchantId),
-          isNull(TABLE.modifierOptions.deletedAt)
-        )
-      )
-      .orderBy(TABLE.modifierGroups.name, TABLE.modifierOptions.label),
-    balancesByTarget("modifier_option"),
-  ]);
-  return options.map((o) => {
-    const balance = balances.get(o.id);
-    return {
-      id: o.id,
-      name: o.name,
-      groupName: o.groupName,
-      priceMinorUnits: null,
-      unit: "Pcs",
-      targetType: "modifier_option" as const,
-      tracked: balance !== undefined,
-      onHandQty: balance?.onHandQty ?? 0,
-      lowStockThreshold: balance?.lowStockThreshold ?? 0,
-    };
-  });
-}
-
 /**
  * Tracked modifier-option balances at the active outlet — optionId → qty.
  * Untracked options are absent (never "habis").

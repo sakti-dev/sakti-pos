@@ -135,7 +135,8 @@ untuk uji sync lokal bila perlu.
   varian di commit & payDraft) — selesai
 - ✅ Tahap 6 (inventory: expand per varian dari product_variants; stocktake
   list includes tracked varian) — selesai
-- ⬜ Tahap 7 (bersih-bersih) — belum
+- ✅ Tahap 7 (bersih-bersih: legacy stock list dihapus, test flake
+  goBackTo diperbaiki — settle 10 tick) — selesai
 - ⬜ Tahap 8 (go-live: deploy worker, migrasi prod, build + pasang) — belum
 
 ## Tahapan eksekusi

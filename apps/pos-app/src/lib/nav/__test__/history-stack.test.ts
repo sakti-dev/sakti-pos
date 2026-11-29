@@ -42,7 +42,13 @@ describe("goBackTo", () => {
     options?: { prefix?: boolean }
   ): Promise<boolean> {
     const popped = goBackTo(path, options);
-    await tick();
+    // The walk pops entries asynchronously: a single tick raced with
+    // in-flight pops under load (flaky full-suite runs). Settle fixed:
+    // waitForPath can't be used here — prefix/exact-mismatch and
+    // query-carrying pops intentionally do NOT land on `path`.
+    for (let i = 0; i < 10; i++) {
+      await tick();
+    }
     return popped;
   }
 
