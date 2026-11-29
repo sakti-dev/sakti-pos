@@ -105,7 +105,7 @@ vi.mock("@solidjs/router", () => ({
   useNavigate: () => vi.fn(),
   useLocation: () => ({ pathname: "/catalog/product/p-1" }),
   useSearchParams: () => [{}, vi.fn()],
-  A: (props: { children: unknown; href: string }) => (
+  A: (props: { children: import("solid-js").JSX.Element; href: string }) => (
     <a href={props.href}>{props.children}</a>
   ),
 }));
