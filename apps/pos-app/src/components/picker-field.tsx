@@ -16,7 +16,9 @@ import {
   AdaptiveDialogHeader,
   AdaptiveDialogTitle,
 } from "~/components/ui/adaptive-dialog";
-import { cn } from "~/lib/utils";
+import { cn, createLogger } from "~/lib/utils";
+
+const logger = createLogger({ domain: "POS", module: "picker" });
 
 export interface PickerOption {
   readonly label: string;
@@ -150,8 +152,13 @@ export function PickerFieldRoot(props: PickerFieldRootProps) {
       return;
     }
     const label = query().trim();
+    logger.info("picker_create_started", {
+      label,
+      mode: props.onCreateNavigate ? "navigate" : "inline",
+    });
     if (props.onCreateNavigate) {
       // Creation happens on a dedicated page — hand off and close here.
+      logger.info("picker_create_navigating", { label });
       props.onCreateNavigate(label);
       setOpen(false);
       setQuery("");
@@ -298,7 +305,10 @@ export function PickerFieldCreateOption() {
       <button
         class="flex w-full items-center gap-2.5 px-3 py-3 text-left transition-colors hover:bg-muted disabled:opacity-50"
         disabled={ctx.creating()}
-        onClick={() => ctx.handleCreate()}
+        onClick={() => {
+          logger.info("picker_create_clicked", { query: ctx.query().trim() });
+          ctx.handleCreate();
+        }}
         type="button"
       >
         <span class="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">

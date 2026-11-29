@@ -273,6 +273,7 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [POS:STOCK_STEPS_ENTER]` | `pages/catalog/product-form.tsx` — stock steps begin, includes `has_variants`, `stock_level`, `stock_mode`, `tracked_options` |
 | `[JS] [POS:STOCK_STEPS_DONE]` / `[POS:PRODUCT_SAVE_DONE]` | `pages/catalog/product-form.tsx` — milestones after stock steps and full save |
 | `[JS] [POS:PRODUCT_SAVE_FAILED]` | `pages/catalog/product-form.tsx` — save threw, includes `error`, `message` |
+| `[JS] [POS:PICKER_*]` | `components/picker-field.tsx` — create-row flow: `picker_create_clicked` (query), `picker_create_started` (label + mode navigate/inline), `picker_create_navigating` (hand-off to the create page) |
 | `[JS] [INVENTORY:CREATED]` | `db/ingredients.ts` — bahan baku created + zero balance seeded, includes `id`, `name` |
 | `[JS] [INVENTORY:CATEGORY_CREATED]` | `db/ingredient-categories.ts` — inline category created + enqueued, includes `name` |
 | `[JS] [INVENTORY:UPDATED]` | `db/ingredients.ts` — bahan baku fields updated |
