@@ -149,13 +149,16 @@ Setelah review data (lokal, 14 grup live), pemisahan yang benar:
 3. Verifikasi lokal: 34 varian (78 − 44 Hot/Cold), Hot/Cold masih hidup
    sebagai modifier, produk minuman pegang stok parent.
 4. Tahap 8 (prod): jalanin `db-migrate` (0011) + `migrate-variant-split`
-   (dgn exempt) ke Turso — satu jalan untuk dev & go-live.
+   (dgn exempt) ke Turso. (User: koreksi lokal di-skip — eksekusi data
+   cukup sekali di go-live; deploy-time checklist wajib diingatkan.)
 
 ## Status eksekusi
 
 - ✅ Tahap 0 (env dev lokal auto-clone) — selesai
 - ✅ Tahap 1 (kontrak + skema + validator, lokal) — selesai
 - ✅ Tahap 2 (migrasi data, lokal: 78 varian/28 produk, stok pindah) — selesai
+- ✅ Tahap 2b (exempt Hot/Cold sbg modifier + delta flip di script) — script siap
+  (local.db kosong lagi karena re-clone; eksekusi data dikerjakan di Tahap 8)
 - ✅ Tahap 3 (form produk: card Varian toggle+inline, Modifier card, Stok kontekstual) — selesai
 - ✅ Tahap 4 (form modifier delta pricing + route /catalog/modifier/*) — selesai
 - ✅ Tahap 5 (kasir: pill varian wajib + delta sheet + variant_id, decrement

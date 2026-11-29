@@ -54,23 +54,43 @@ for (const r of links.rows) {
   byProduct.get(pid)!.push({ linkId: String(r.link_id), basePrice: scalar(r.base_price) });
 }
 
+/** Serving-choice groups stay MODIFIER templates (delta pricing), never
+    become per-product variants. Manual decision — 1 store (plan 2b). */
+const KEEP_AS_MODIFIER = new Set(["Hot/Cold"]);
+
 const groupIds: string[] = [];
+const exemptGroupIds: string[] = [];
 let variantCount = 0;
 let stockMoved = 0;
 let productCount = 0;
 
 for (const [productId, linksOfProduct] of byProduct) {
-  // Resolve group ids from the links.
+  // Resolve group ids + names from the links.
   const linkIds = linksOfProduct.map((l) => l.linkId);
   const ph = linkIds.map(() => "?").join(",");
   const gRes = await client.execute({
-    sql: `SELECT group_id FROM product_modifier_groups WHERE id IN (${ph})`,
+    sql: `SELECT pmg.group_id AS gid, g.name AS gname
+          FROM product_modifier_groups pmg
+          JOIN modifier_groups g ON g.id = pmg.group_id
+          WHERE pmg.id IN (${ph})`,
     args: linkIds,
   });
-  const gIds = gRes.rows.map((r) => String(r.group_id));
-  groupIds.push(...gIds);
+  const convertedGIds: string[] = [];
+  for (const r of gRes.rows) {
+    if (KEEP_AS_MODIFIER.has(String(r.gname))) {
+      exemptGroupIds.push(String(r.gid));
+    } else {
+      convertedGIds.push(String(r.gid));
+    }
+  }
+  groupIds.push(...convertedGIds);
 
+  const gIds = convertedGIds;
   const gPh = gIds.map(() => "?").join(",");
+  if (gIds.length === 0) {
+    // Every group on this product stays a modifier — nothing to convert.
+    continue;
+  }
   const optRes = await client.execute({
     sql: `SELECT id, label, price_override_minor_units FROM modifier_options
           WHERE group_id IN (${gPh}) AND deleted_at IS NULL
@@ -119,13 +139,37 @@ for (const [productId, linksOfProduct] of byProduct) {
   }
 }
 
-// ── 2. Soft-delete links ────────────────────────────────────────────
-const linksDeleted = await client.execute({
-  sql: `UPDATE product_modifier_groups
-        SET deleted_at = ?, updated_at = ?, sync_updated_at = ?
-        WHERE deleted_at IS NULL`,
-  args: [nowIso, nowIso, now],
-});
+// ── 2. Soft-delete links (except exempt modifier groups) ────────────
+const ePh = exemptGroupIds.map(() => "?").join(",");
+const linksDeleted = await client.execute(
+  exemptGroupIds.length === 0
+    ? {
+        sql: `UPDATE product_modifier_groups
+              SET deleted_at = ?, updated_at = ?, sync_updated_at = ?
+              WHERE deleted_at IS NULL`,
+        args: [nowIso, nowIso, now],
+      }
+    : {
+        sql: `UPDATE product_modifier_groups
+              SET deleted_at = ?, updated_at = ?, sync_updated_at = ?
+              WHERE deleted_at IS NULL AND group_id NOT IN (${ePh})`,
+        args: [nowIso, nowIso, now, ...exemptGroupIds],
+      }
+);
+
+// ── 2b. Exempt groups: flip option pricing to delta (+Rp) ───────────
+let deltaFlipped = 0;
+if (exemptGroupIds.length > 0) {
+  const flipped = await client.execute({
+    sql: `UPDATE modifier_options
+          SET price_delta_minor_units = COALESCE(price_override_minor_units, 0),
+              price_override_minor_units = NULL,
+              updated_at = ?, sync_updated_at = ?
+          WHERE group_id IN (${ePh}) AND deleted_at IS NULL`,
+    args: [nowIso, now, ...exemptGroupIds],
+  });
+  deltaFlipped = flipped.rowsAffected;
+}
 
 // ── 3. Soft-delete groups + options that became variants ────────────
 let groupsDeleted = 0;
@@ -148,5 +192,6 @@ for (const gid of new Set(groupIds)) {
 console.log(
   `[split] done: ${productCount} product(s), ${variantCount} variant(s) created, ` +
     `${stockMoved} stock row(s) moved, ${linksDeleted.rowsAffected} link(s), ` +
-    `${groupsDeleted} group(s), ${optionsDeleted} option(s) soft-deleted`
+    `${groupsDeleted} group(s), ${optionsDeleted} option(s) soft-deleted, ` +
+    `${deltaFlipped} exempt option(s) flipped to delta pricing`
 );
