@@ -23,6 +23,27 @@ mkdir -p "$(dirname "$DB_FILE")"
 mkdir -p "$LOG_DIR"
 : > "$LOG_FILE"
 
+# ── Auto-clone: seed local.db from the prod Turso DB ────────────────
+# Every api:dev starts from a fresh prod snapshot (dump ≈1.4 MB, ~10s).
+# SKIP_CLONE=1 keeps the existing local.db for fast iteration. The dump
+# goes over the HTTP pipeline API (packages/deploy/turso-dump.sh) — no
+# turso CLI login needed — and loads through `bun:sqlite` (the sqlite3
+# CLI is not installed on this box).
+if [[ "${SKIP_CLONE:-0}" == "1" && -f "$DB_FILE" ]]; then
+  echo "[dev] SKIP_CLONE=1 — keeping existing $DB_FILE"
+else
+  echo "[dev] cloning prod DB → $DB_FILE ..."
+  DUMP_FILE="$(mktemp)"
+  if bash "$REPO_ROOT/packages/deploy/turso-dump.sh" > "$DUMP_FILE" && grep -q 'dump complete' "$DUMP_FILE"; then
+    rm -f "$DB_FILE" "$DB_FILE-wal" "$DB_FILE-shm"
+    bun -e "const { Database } = require('bun:sqlite'); new Database(process.argv[1]).exec(require('fs').readFileSync(process.argv[2], 'utf8'))" "$DB_FILE" "$DUMP_FILE"
+    echo "[dev] clone complete ($(du -h "$DB_FILE" | cut -f1))"
+  else
+    echo "[dev] WARNING: dump failed — keeping existing local.db (see $LOG_FILE)" >&2
+  fi
+  rm -f "$DUMP_FILE"
+fi
+
 turso dev --port "$TURSO_PORT" --db-file "$DB_FILE" &
 TURSO_PID=$!
 
