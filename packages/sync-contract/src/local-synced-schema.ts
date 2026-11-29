@@ -163,6 +163,9 @@ export const products = sqliteTable(
     imageAssetId: text("image_asset_id").references(() => assets.id),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
+    stockManaged: integer("stock_managed", { mode: "boolean" })
+      .notNull()
+      .default(false),
     ...localSyncColumns(),
   },
   (table) => [

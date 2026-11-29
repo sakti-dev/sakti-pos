@@ -203,6 +203,7 @@
         "image_asset_id",
         "is_active",
         "sort_order",
+        "stock_managed",
         "deleted_at",
         "is_synced",
         "created_at",

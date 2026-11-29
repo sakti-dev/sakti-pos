@@ -15,6 +15,9 @@ export interface ProductInput {
   /** Whole Rupiah; converted to minor units at this seam. */
   readonly price: number;
   readonly sortOrder?: number;
+  /** Stok toggle intent — persists even when stock is per variant and no
+      inventory rows exist yet. */
+  readonly stockManaged?: boolean;
 }
 
 function requireMerchantId(): string {
@@ -154,6 +157,7 @@ export async function createProduct(input: ProductInput): Promise<ProductRow> {
         imageAssetId: input.imageAssetId ?? null,
         isActive: input.isActive ?? true,
         sortOrder: input.sortOrder ?? 0,
+        stockManaged: input.stockManaged ?? false,
         createdAt: now,
         updatedAt: now,
       })
@@ -196,6 +200,9 @@ export async function updateProduct(
         ...(input.sortOrder === undefined
           ? {}
           : { sortOrder: input.sortOrder }),
+        ...(input.stockManaged === undefined
+          ? {}
+          : { stockManaged: input.stockManaged }),
         updatedAt: now,
         isSynced: false,
       })

@@ -30,9 +30,7 @@ export async function getMerchantSettings(): Promise<
     that was never written behaves like the toggle being ON. */
 export async function getAllowSellWhenOutOfStock(): Promise<boolean> {
   const row = await getMerchantSettings();
-  return row?.deletedAt == null
-    ? (row?.allowSellWhenOutOfStock ?? true)
-    : true;
+  return row?.deletedAt == null ? (row?.allowSellWhenOutOfStock ?? true) : true;
 }
 
 /**
@@ -60,9 +58,9 @@ export async function upsertMerchantSettings(
       const [row] = await tx
         .update(TABLE.merchantSettings)
         .set({
-          ...(patch.allowSellWhenOutOfStock !== undefined
-            ? { allowSellWhenOutOfStock: patch.allowSellWhenOutOfStock }
-            : {}),
+          ...(patch.allowSellWhenOutOfStock === undefined
+            ? {}
+            : { allowSellWhenOutOfStock: patch.allowSellWhenOutOfStock }),
           updatedAt: now,
           isSynced: false,
         })

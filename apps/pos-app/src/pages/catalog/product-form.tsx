@@ -311,7 +311,11 @@ export default function ProductFormPage() {
       getProductStock(id)
         .then((stock) => {
           setWasTracked(stock?.tracked ?? false);
-          setStockMode(stock?.tracked ? "limited" : "unlimited");
+          setStockMode(
+            (existing()?.stockManaged ?? false) || stock?.tracked
+              ? "limited"
+              : "unlimited"
+          );
           setTrackedOnHand(stock?.onHandQty ?? null);
           setThreshold(stock?.tracked ? String(stock.lowStockThreshold) : "");
           /* A parent-tracked product with variants = "per produk" level
@@ -433,6 +437,7 @@ export default function ProductFormPage() {
           ...(photo()?.assetId ? { imageAssetId: photo()!.assetId } : {}),
           name: valid.name,
           price: valid.price,
+          stockManaged: stockMode() === "limited",
         });
         productId = existing()!.id;
         logger.info("product_persisted", {
@@ -446,6 +451,7 @@ export default function ProductFormPage() {
           ...(photo()?.assetId ? { imageAssetId: photo()!.assetId } : {}),
           name: valid.name,
           price: valid.price,
+          stockManaged: stockMode() === "limited",
         });
         productId = created.id;
         logger.info("product_persisted", {
