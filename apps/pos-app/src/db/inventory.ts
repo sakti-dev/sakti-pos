@@ -17,7 +17,11 @@ const inventoryLogger = createLogger({
   module: "inventory",
 });
 
-export type StockTargetType = "product" | "ingredient" | "modifier_option";
+export type StockTargetType =
+  | "product"
+  | "ingredient"
+  | "modifier_option"
+  | "product_variant";
 
 export type AdjustmentReason =
   | "rusak"
@@ -261,7 +265,9 @@ export async function getModifierOptionStockList(): Promise<
  * Tracked modifier-option balances at the active outlet — optionId → qty.
  * Untracked options are absent (never "habis").
  */
-export async function getTrackedOptionQty(): Promise<Map<string, number>> {
+export async function getTrackedTargetQty(
+  targetType: StockTargetType
+): Promise<Map<string, number>> {
   const outletId = requireOutletId();
   const rows = await db
     .select({
@@ -272,11 +278,19 @@ export async function getTrackedOptionQty(): Promise<Map<string, number>> {
     .where(
       and(
         eq(TABLE.inventoryStocks.outletId, outletId),
-        eq(TABLE.inventoryStocks.targetType, "modifier_option"),
+        eq(TABLE.inventoryStocks.targetType, targetType),
         isNull(TABLE.inventoryStocks.deletedAt)
       )
     );
   return new Map(rows.map((r) => [r.targetId, r.onHandQty]));
+}
+
+export function getTrackedOptionQty(): Promise<Map<string, number>> {
+  return getTrackedTargetQty("modifier_option");
+}
+
+export function getTrackedVariantQty(): Promise<Map<string, number>> {
+  return getTrackedTargetQty("product_variant");
 }
 
 /** All active ingredients with their stock state at the active outlet. */

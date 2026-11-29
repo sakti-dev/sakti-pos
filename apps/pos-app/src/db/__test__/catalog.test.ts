@@ -95,9 +95,10 @@ describe("catalog repo", () => {
     expect(valuesArg).toBe(products);
   });
 
-  test("createProduct rejects non-positive or fractional prices", async () => {
+  test("createProduct rejects negative or fractional prices", async () => {
+    // price 0 is valid now: variant products keep 0 on the parent row.
     await expect(
-      createProduct({ categoryId: "cat-1", name: "X", price: 0 })
+      createProduct({ categoryId: "cat-1", name: "X", price: -1 })
     ).rejects.toThrow();
     await expect(
       createProduct({ categoryId: "cat-1", name: "X", price: 1.5 })

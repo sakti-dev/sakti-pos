@@ -141,8 +141,8 @@ export async function getProduct(id: string): Promise<ProductRow | undefined> {
 }
 
 export async function createProduct(input: ProductInput): Promise<ProductRow> {
-  if (!Number.isInteger(input.price) || input.price <= 0) {
-    throw new Error("createProduct: price must be a positive integer");
+  if (!Number.isInteger(input.price) || input.price < 0) {
+    throw new Error("createProduct: price must be a non-negative integer");
   }
   const merchantId = requireMerchantId();
   const now = dayjs().toISOString();
@@ -177,7 +177,7 @@ export async function updateProduct(
 ): Promise<ProductRow> {
   if (
     input.price !== undefined &&
-    (!Number.isInteger(input.price) || input.price <= 0)
+    (!Number.isInteger(input.price) || input.price < 0)
   ) {
     throw new Error("updateProduct: price must be a positive integer");
   }

@@ -34,7 +34,6 @@ import {
   NumberFieldInput,
   NumberFieldLabel,
 } from "~/components/ui/number-field";
-import { TabButton } from "~/components/ui/tabs";
 import {
   TextField,
   TextFieldInput,
@@ -50,7 +49,7 @@ import {
 import { getIngredients } from "~/db/ingredients";
 import {
   getProductStock,
-  getTrackedOptionQty,
+  getTrackedVariantQty,
   seedProductStock,
   setLowStockThreshold,
   startTrackingWithOptions,
@@ -60,6 +59,7 @@ import {
   getModifierGroups,
   setProductModifierGroups,
 } from "~/db/modifier-groups";
+import { getProductVariants, setProductVariants } from "~/db/product-variants";
 import { getProductIngredients, setProductIngredients } from "~/db/recipes";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { pickProductImage } from "~/lib/assets/product-image";
@@ -126,12 +126,20 @@ export default function ProductFormPage() {
   const [category, setCategory] = createSignal<string>("");
   const [price, setPrice] = createSignal("");
   const [stockMode, setStockMode] = createSignal<StockMode>("unlimited");
-  /** Variant products only: whose stock is watched — the beng-beng case
-      (Hot/Ice are serving choices) tracks the parent, SKU groups track
-      per variant. */
-  const [stockLevel, setStockLevel] = createSignal<"product" | "variant">(
-    "variant"
-  );
+  /** Varian toggle: on = the product sells per variant and the
+      Detail-Produk price is hidden (variants carry the price). */
+  const [variantsEnabled, setVariantsEnabled] = createSignal(false);
+  const [variantDrafts, setVariantDrafts] = createSignal<
+    { id?: string; name: string; price: string }[]
+  >([]);
+  const updateVariantDraft = (
+    index: number,
+    patch: { name?: string; price?: string }
+  ) => {
+    setVariantDrafts((rows) =>
+      rows.map((row, i) => (i === index ? { ...row, ...patch } : row))
+    );
+  };
   const [initialQty, setInitialQty] = createSignal("");
   const [threshold, setThreshold] = createSignal("");
   const [wasTracked, setWasTracked] = createSignal(false);
@@ -175,10 +183,10 @@ export default function ProductFormPage() {
 
   // Tracked modifier-option balances for the adaptive stock card.
   const variantQtyQuery = useDrizzleQuery(
-    ["drizzle", "inventory", "option-qty-form"],
-    () => getTrackedOptionQty()
+    ["drizzle", "inventory", "variant-qty-form"],
+    () => getTrackedVariantQty()
   );
-  const optionQtyMap = () =>
+  const variantQtyMap = () =>
     variantQtyQuery.data() ?? new Map<string, number>();
 
   // Restore the draft (name, price, photo, resep, attachments) — only in
@@ -318,9 +326,20 @@ export default function ProductFormPage() {
           );
           setTrackedOnHand(stock?.onHandQty ?? null);
           setThreshold(stock?.tracked ? String(stock.lowStockThreshold) : "");
-          /* A parent-tracked product with variants = "per produk" level
-             (the beng-beng case); anything else starts at "per varian". */
-          setStockLevel(stock?.tracked ? "product" : "variant");
+        })
+        .catch(() => undefined);
+      // Variant drafts: hydrated from the product's own variants — the
+      // toggle is on iff the product sells per variant.
+      getProductVariants(id)
+        .then((rows) => {
+          setVariantDrafts(
+            rows.map((r) => ({
+              id: r.id,
+              name: r.name,
+              price: String(r.priceMinorUnits / 100),
+            }))
+          );
+          setVariantsEnabled(rows.length > 0);
         })
         .catch(() => undefined);
       const row = existing();
@@ -352,19 +371,17 @@ export default function ProductFormPage() {
    * persisted, so we log and move on.
    */
   const applyStockSteps = async (productId: string) => {
-    /* Variant products choose a stock level: "per varian" must not leave
-       a parent row behind (double counting), "per produk" must leave no
-       per-option rows — evakuasi runs here, at save, where the other
-       stock steps live. */
-    const hasVariants = selectedGroupIds().length > 0;
+    /* Varian toggle: variants on = the parent stock row must go (the
+       variants carry stock); variants off = no per-variant rows may
+       survive. Evakuasi runs here, at save, with the other stock steps. */
+    const hasVariants = variantsEnabled() && variantDrafts().length > 0;
     logger.info("stock_steps_enter", {
       product_id: productId,
-      has_variants: hasVariants,
-      stock_level: stockLevel(),
+      variants_enabled: variantsEnabled(),
       stock_mode: stockMode(),
-      tracked_options: optionQtyMap().size,
+      tracked_variants: variantQtyMap().size,
     });
-    if (hasVariants && stockLevel() === "variant") {
+    if (hasVariants) {
       await stopTracking("product", productId);
       return;
     }
@@ -381,11 +398,6 @@ export default function ProductFormPage() {
         await setLowStockThreshold("product", productId, step.value);
       } else {
         await stopTracking("product", productId);
-      }
-    }
-    if (hasVariants) {
-      for (const optionId of optionQtyMap().keys()) {
-        await stopTracking("modifier_option", optionId);
       }
     }
   };
@@ -425,9 +437,19 @@ export default function ProductFormPage() {
     logger.info("product_save_started", {
       mode: isEditing() ? "edit" : "create",
       stock_mode: stockMode(),
-      stock_level: stockLevel(),
-      variant_groups: selectedGroupIds().length,
+      variants_enabled: variantsEnabled(),
+      variant_count: variantDrafts().length,
     });
+    if (variantsEnabled() && variantDrafts().length === 0) {
+      toast.error("Tambahkan minimal satu varian");
+      return;
+    }
+    for (const draft of variantDrafts()) {
+      if (!draft.name.trim() || Number(draft.price) <= 0) {
+        toast.error("Lengkapi nama dan harga tiap varian");
+        return;
+      }
+    }
     setSaving(true);
     try {
       let productId: string;
@@ -436,7 +458,7 @@ export default function ProductFormPage() {
           categoryId: category(),
           ...(photo()?.assetId ? { imageAssetId: photo()!.assetId } : {}),
           name: valid.name,
-          price: valid.price,
+          price: variantsEnabled() ? 0 : valid.price,
           stockManaged: stockMode() === "limited",
         });
         productId = existing()!.id;
@@ -450,7 +472,7 @@ export default function ProductFormPage() {
           categoryId: category(),
           ...(photo()?.assetId ? { imageAssetId: photo()!.assetId } : {}),
           name: valid.name,
-          price: valid.price,
+          price: variantsEnabled() ? 0 : valid.price,
           stockManaged: stockMode() === "limited",
         });
         productId = created.id;
@@ -465,6 +487,14 @@ export default function ProductFormPage() {
         );
       }
       await setProductModifierGroups(productId, selectedGroupIds());
+      await setProductVariants(
+        productId,
+        variantDrafts().map((draft) => ({
+          id: draft.id,
+          name: draft.name.trim(),
+          priceMinorUnits: Math.round(Number(draft.price) * 100),
+        }))
+      );
       logger.info("pmg_saved", {
         product_id: productId,
         groups: selectedGroupIds().length,
@@ -561,32 +591,131 @@ export default function ProductFormPage() {
                   />
                 </div>
 
-                <NumberField class="gap-1.5">
-                  <NumberFieldLabel>Harga (Rp)</NumberFieldLabel>
-                  <NumberFieldInput
-                    onChange={(v) => setPrice(String(v))}
-                    placeholder="25000"
-                    value={Number.parseInt(price(), 10) || undefined}
-                  />
-                </NumberField>
+                <Show when={!variantsEnabled()}>
+                  <NumberField class="gap-1.5">
+                    <NumberFieldLabel>Harga (Rp)</NumberFieldLabel>
+                    <NumberFieldInput
+                      onChange={(v) => setPrice(String(v))}
+                      placeholder="25000"
+                      value={Number.parseInt(price(), 10) || undefined}
+                    />
+                  </NumberField>
+                </Show>
               </div>
             </CardContent>
           </Card>
 
           {/* ── Varian ── */}
           <Card>
-            <CardHeader class="p-5 pb-2">
+            <CardHeader class="flex flex-row items-center justify-between gap-2 p-5 pb-2">
               <CardTitle>Varian</CardTitle>
+              <label class="relative inline-flex h-6 w-11 shrink-0 items-center">
+                <input
+                  checked={variantsEnabled()}
+                  class="peer sr-only"
+                  onChange={(e) => {
+                    setVariantsEnabled(e.currentTarget.checked);
+                    setStokHighlight(false);
+                  }}
+                  type="checkbox"
+                />
+                <span
+                  aria-hidden
+                  class="block h-6 w-11 rounded-full bg-border transition-colors duration-250 before:absolute before:bottom-[3px] before:left-[3px] before:size-5 before:rounded-full before:bg-white before:shadow-card before:transition-transform before:duration-250 before:content-[''] peer-checked:bg-primary peer-checked:before:translate-x-5 dark:peer-checked:bg-accent"
+                  role="presentation"
+                />
+              </label>
+            </CardHeader>
+            <CardContent class="p-5 pt-3">
+              <Show
+                fallback={
+                  <p class="text-body-sm text-muted-foreground">
+                    Aktifkan kalau produk dijual dalam beberapa versi dengan
+                    harga berbeda (mis. per rasa, per ukuran).
+                  </p>
+                }
+                when={variantsEnabled()}
+              >
+                <p class="mb-3 text-body-sm text-muted-foreground">
+                  Tiap varian punya harga sendiri — harga produk diambil dari
+                  varian yang dipilih kasir. SKU diisi otomatis.
+                </p>
+                <div class="flex flex-col gap-2">
+                  <For each={variantDrafts()}>
+                    {(draft, index) => (
+                      <div class="flex items-center gap-2 rounded-lg border border-border bg-background p-2">
+                        <input
+                          class="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-body-sm"
+                          onInput={(e) =>
+                            updateVariantDraft(index(), {
+                              name: e.currentTarget.value,
+                            })
+                          }
+                          placeholder="Nama varian"
+                          value={draft.name}
+                        />
+                        <input
+                          class="w-24 shrink-0 rounded-md border border-input bg-background px-2 py-1.5 text-right text-body-sm tabular-nums"
+                          onInput={(e) =>
+                            updateVariantDraft(index(), {
+                              price: e.currentTarget.value,
+                            })
+                          }
+                          placeholder="Harga"
+                          type="number"
+                          value={draft.price}
+                        />
+                        <button
+                          aria-label={`Hapus varian ${draft.name}`}
+                          class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() =>
+                            setVariantDrafts((rows) =>
+                              rows.filter((_, i) => i !== index())
+                            )
+                          }
+                          type="button"
+                        >
+                          <XCloseIcon class="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </For>
+                  <button
+                    class="w-full rounded-lg border border-canopy border-dashed py-2.5 font-semibold text-accent text-caption-sm"
+                    onClick={() =>
+                      setVariantDrafts((rows) => [
+                        ...rows,
+                        { name: "", price: "" },
+                      ])
+                    }
+                    type="button"
+                  >
+                    + Tambah Varian
+                  </button>
+                  <Show when={variantDrafts().length === 0}>
+                    <p class="text-caption text-faint-foreground">
+                      Tambahkan minimal satu varian sebelum menyimpan.
+                    </p>
+                  </Show>
+                </div>
+              </Show>
+            </CardContent>
+          </Card>
+
+          {/* ── Varian ── */}
+          <Card>
+            <CardHeader class="p-5 pb-2">
+              <CardTitle>Modifier</CardTitle>
             </CardHeader>
             <CardContent class="p-5 pt-3">
               <Show when={selectedGroupIds().length === 0}>
                 <div class="mb-3 flex flex-col items-center gap-1 rounded-lg border border-border border-dashed py-5 text-center">
                   <p class="text-body-sm text-muted-foreground">
-                    Belum ada varian
+                    Belum ada modifier
                   </p>
                   <p class="text-caption text-faint-foreground">
-                    Produk dijual tanpa pilihan varian. Pilih grup di bawah
-                    untuk menambah — mis. Rasa atau Ukuran.
+                    Add-on yang bisa dipilih pelanggan di kasir — harganya
+                    nambah di atas harga varian. Pilih dari daftar di bawah.
                   </p>
                 </div>
               </Show>
@@ -694,16 +823,12 @@ export default function ProductFormPage() {
                       meta: `${g.options.length} opsi`,
                       value: g.id,
                     }))}
-                    placeholder="Pilih varian"
+                    placeholder="Tambah Modifier"
                     selectedValues={selectedGroupIds()}
-                    title="Pilih Varian"
+                    title="Pilih Modifier"
                   >
-                    <PickerFieldTrigger isSelect={false}>
-                      <span class="flex w-full items-center justify-center rounded-lg border border-accent px-3 py-2 font-semibold text-accent text-caption-sm">
-                        Tambah Varian
-                      </span>
-                    </PickerFieldTrigger>
-                    <PickerFieldContent title="Pilih Varian">
+                    <PickerFieldTrigger />
+                    <PickerFieldContent title="Pilih Modifier">
                       <PickerFieldCreateOption />
                       <PickerFieldOptions />
                       <PickerFieldEmpty />
@@ -749,219 +874,150 @@ export default function ProductFormPage() {
               </CardHeader>
               <CardContent class="p-5 pt-3">
                 <Show when={stockMode() === "limited"}>
-                  <div class="flex flex-col gap-3">
-                    <Show when={selectedGroupIds().length > 0}>
-                      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <TabButton
-                          active={stockLevel() === "product"}
-                          class="flex-col items-start gap-1 whitespace-normal px-3 py-2.5 text-left"
-                          onClick={() => {
-                            setStockLevel("product");
-                            setStokHighlight(false);
-                          }}
-                          tone="accent"
-                        >
-                          <span class="font-medium text-body-sm">
-                            Per produk
-                          </span>
-                          <span class="text-caption text-muted-foreground">
-                            Satu stok — varian cuma pilihan sajian (mis.
-                            Hot/Ice)
-                          </span>
-                        </TabButton>
-                        <TabButton
-                          active={stockLevel() === "variant"}
-                          class="flex-col items-start gap-1 whitespace-normal px-3 py-2.5 text-left"
-                          onClick={() => {
-                            setStockLevel("variant");
-                            setStokHighlight(false);
-                          }}
-                          tone="accent"
-                        >
-                          <span class="font-medium text-body-sm">
-                            Per varian
-                          </span>
-                          <span class="text-caption text-muted-foreground">
-                            Tiap varian punya stok sendiri (mis. per rasa)
-                          </span>
-                        </TabButton>
-                      </div>
-                    </Show>
-
-                    <Show when={stockLevel() === "variant"}>
-                      <div class="flex flex-col gap-3">
-                        <For each={selectedGroupIds()}>
-                          {(groupId) => {
-                            const group = (groupsQuery.data() ?? []).find(
-                              (g) => g.id === groupId
-                            );
-                            if (!group) {
-                              return null;
-                            }
-                            return (
-                              <div>
-                                <div class="mb-1 font-semibold text-caption-sm text-muted-foreground">
-                                  {group.name}
-                                </div>
-                                <For each={group.options}>
-                                  {(option) => {
-                                    const qtyEntry = () =>
-                                      startingOption[option.id];
-                                    const trackedQty = () =>
-                                      optionQtyMap().get(option.id);
-                                    return (
-                                      <div class="py-1.5">
-                                        <div class="flex items-center justify-between gap-2">
-                                          <span class="flex-1 truncate text-body-sm">
-                                            {option.label}
-                                          </span>
-                                          <Show
-                                            fallback={
-                                              <button
-                                                class="rounded-lg border border-border px-2.5 py-1 font-semibold text-accent text-caption-sm"
-                                                onClick={() =>
-                                                  beginStartOption(option.id)
-                                                }
-                                                type="button"
-                                              >
-                                                Mulai Pantau
-                                              </button>
-                                            }
-                                            when={trackedQty() != null}
-                                          >
-                                            <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
-                                              {trackedQty()} tersimpan
-                                            </span>
-                                          </Show>
-                                        </div>
-                                        <Show when={qtyEntry()}>
-                                          {(entry) => (
-                                            <div class="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
-                                              <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
-                                                Stok
-                                                <input
-                                                  class="w-14 rounded-md border border-input bg-background px-2 py-1 text-right font-semibold text-foreground tabular-nums"
-                                                  onInput={(e) =>
-                                                    setStartingOption(
-                                                      option.id,
-                                                      "qty",
-                                                      e.currentTarget.value
-                                                    )
-                                                  }
-                                                  placeholder="0"
-                                                  type="number"
-                                                  value={entry().qty}
-                                                />
-                                              </label>
-                                              <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
-                                                Min
-                                                <input
-                                                  class="w-12 rounded-md border border-input bg-background px-2 py-1 text-right text-foreground tabular-nums"
-                                                  onInput={(e) =>
-                                                    setStartingOption(
-                                                      option.id,
-                                                      "min",
-                                                      e.currentTarget.value
-                                                    )
-                                                  }
-                                                  type="number"
-                                                  value={
-                                                    Number(entry().min) || 0
-                                                  }
-                                                />
-                                              </label>
-                                              <button
-                                                class="ml-auto rounded-lg bg-primary px-3 py-1 font-semibold text-caption-sm text-primary-foreground"
-                                                onClick={() =>
-                                                  saveStartOption(
-                                                    option.id,
-                                                    option.label
-                                                  )
-                                                }
-                                                type="button"
-                                              >
-                                                Simpan
-                                              </button>
-                                              <button
-                                                class="text-caption-sm text-muted-foreground hover:text-foreground"
-                                                onClick={() =>
-                                                  cancelStartOption(option.id)
-                                                }
-                                                type="button"
-                                              >
-                                                Batal
-                                              </button>
-                                            </div>
-                                          )}
-                                        </Show>
-                                      </div>
-                                    );
-                                  }}
-                                </For>
-                              </div>
-                            );
-                          }}
-                        </For>
-                      </div>
-                    </Show>
-                    <Show
-                      when={
-                        selectedGroupIds().length === 0 ||
-                        stockLevel() === "product"
-                      }
-                    >
-                      <Show when={stockMode() === "limited"}>
-                        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Show when={variantsEnabled() && variantDrafts().length > 0}>
+                    <p class="mb-3 text-caption-sm text-muted-foreground">
+                      Stok dipantau per varian. Varian baru bisa dipantau
+                      setelah produk disimpan.
+                    </p>
+                    <For each={variantDrafts()}>
+                      {(draft) => (
+                        <div class="py-1.5">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="flex-1 truncate text-body-sm">
+                              {draft.name || "(varian baru)"}
+                            </span>
+                            <Show
+                              fallback={
+                                draft.id ? (
+                                  <button
+                                    class="rounded-lg border border-border px-2.5 py-1 font-semibold text-accent text-caption-sm"
+                                    onClick={() => beginStartOption(draft.id!)}
+                                    type="button"
+                                  >
+                                    Mulai Pantau
+                                  </button>
+                                ) : (
+                                  <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
+                                    simpan produk dulu
+                                  </span>
+                                )
+                              }
+                              when={
+                                draft.id != null &&
+                                variantQtyMap().has(draft.id)
+                              }
+                            >
+                              <span class="rounded-full border border-border px-2 py-0.5 text-caption-sm text-muted-foreground">
+                                {variantQtyMap().get(draft.id!)} tersimpan
+                              </span>
+                            </Show>
+                          </div>
                           <Show
-                            fallback={
-                              <NumberField class="gap-1.5">
-                                <NumberFieldLabel>
-                                  Stok Saat Ini
-                                </NumberFieldLabel>
-                                <NumberFieldInput
-                                  onChange={(v) => setInitialQty(String(v))}
-                                  placeholder="0"
-                                  value={
-                                    Number.parseInt(initialQty(), 10) ||
-                                    undefined
-                                  }
-                                />
-                              </NumberField>
-                            }
-                            when={isEditing() && wasTracked()}
+                            when={draft.id != null && startingOption[draft.id]}
                           >
-                            <div class="flex flex-col gap-1.5">
-                              <span class={labelClass}>Stok Saat Ini</span>
-                              <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/40 px-3">
-                                <span class="font-sans text-body-sm text-foreground">
-                                  {trackedOnHand()}
-                                </span>
-                                <A
-                                  class="font-medium text-caption-sm text-primary"
-                                  href="/inventory/stocktake/new"
+                            {(entry) => (
+                              <div class="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
+                                <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+                                  Stok
+                                  <input
+                                    class="w-14 rounded-md border border-input bg-background px-2 py-1 text-right font-semibold text-foreground tabular-nums"
+                                    onInput={(e) =>
+                                      setStartingOption(
+                                        draft.id!,
+                                        "qty",
+                                        e.currentTarget.value
+                                      )
+                                    }
+                                    placeholder="0"
+                                    type="number"
+                                    value={entry().qty}
+                                  />
+                                </label>
+                                <label class="flex items-center gap-1.5 text-caption text-muted-foreground">
+                                  Min
+                                  <input
+                                    class="w-12 rounded-md border border-input bg-background px-2 py-1 text-right text-foreground tabular-nums"
+                                    onInput={(e) =>
+                                      setStartingOption(
+                                        draft.id!,
+                                        "min",
+                                        e.currentTarget.value
+                                      )
+                                    }
+                                    type="number"
+                                    value={Number(entry().min) || 0}
+                                  />
+                                </label>
+                                <button
+                                  class="ml-auto rounded-lg bg-primary px-3 py-1 font-semibold text-caption-sm text-primary-foreground"
+                                  onClick={() =>
+                                    saveStartOption(draft.id!, draft.name)
+                                  }
+                                  type="button"
                                 >
-                                  Atur via Opname
-                                </A>
+                                  Simpan
+                                </button>
+                                <button
+                                  class="text-caption-sm text-muted-foreground hover:text-foreground"
+                                  onClick={() => cancelStartOption(draft.id!)}
+                                  type="button"
+                                >
+                                  Batal
+                                </button>
                               </div>
-                            </div>
+                            )}
                           </Show>
-
+                        </div>
+                      )}
+                    </For>
+                  </Show>
+                  <Show
+                    when={!variantsEnabled() || variantDrafts().length === 0}
+                  >
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Show
+                        fallback={
                           <NumberField class="gap-1.5">
-                            <NumberFieldLabel>
-                              Stok Minimum (opsional)
-                            </NumberFieldLabel>
+                            <NumberFieldLabel>Stok Saat Ini</NumberFieldLabel>
                             <NumberFieldInput
-                              onChange={(v) => setThreshold(String(v))}
-                              placeholder="5"
+                              onChange={(v) => setInitialQty(String(v))}
+                              placeholder="0"
                               value={
-                                Number.parseInt(threshold(), 10) || undefined
+                                Number.parseInt(initialQty(), 10) || undefined
                               }
                             />
                           </NumberField>
+                        }
+                        when={isEditing() && wasTracked()}
+                      >
+                        <div class="flex flex-col gap-1.5">
+                          <span class={labelClass}>Stok Saat Ini</span>
+                          <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-border/50 bg-muted/40 px-3">
+                            <span class="font-sans text-body-sm text-foreground">
+                              {trackedOnHand()}
+                            </span>
+                            <A
+                              class="font-medium text-caption-sm text-primary"
+                              href="/inventory/stocktake/new"
+                            >
+                              Atur via Opname
+                            </A>
+                          </div>
                         </div>
                       </Show>
-                    </Show>
-                  </div>
+
+                      <NumberField class="gap-1.5">
+                        <NumberFieldLabel>
+                          Stok Minimum (opsional)
+                        </NumberFieldLabel>
+                        <NumberFieldInput
+                          onChange={(v) => setThreshold(String(v))}
+                          placeholder="5"
+                          value={Number.parseInt(threshold(), 10) || undefined}
+                        />
+                      </NumberField>
+                    </div>
+                  </Show>
                 </Show>
                 <Show when={stockMode() === "unlimited"}>
                   <Show when={wasTracked()}>

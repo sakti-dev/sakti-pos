@@ -516,7 +516,7 @@ export const inventoryStocks = sqliteTable(
       .notNull()
       .references(() => outlets.id),
     targetType: text("target_type", {
-      enum: ["product", "ingredient", "modifier_option"],
+      enum: ["product", "ingredient", "modifier_option", "product_variant"],
     }).notNull(),
     targetId: text("target_id").notNull(),
     onHandQty: real("on_hand_qty").notNull().default(0),
@@ -555,7 +555,7 @@ export const stocktakes = sqliteTable(
       .references(() => staff.id),
     ref: text("ref").notNull(),
     targetType: text("target_type", {
-      enum: ["product", "ingredient", "modifier_option"],
+      enum: ["product", "ingredient", "modifier_option", "product_variant"],
     }).notNull(),
     reason: text("reason").notNull(),
     countedAt: text("counted_at").notNull(),
@@ -689,7 +689,7 @@ export const stockAdjustments = sqliteTable(
       .notNull()
       .references(() => staff.id),
     targetType: text("target_type", {
-      enum: ["product", "ingredient", "modifier_option"],
+      enum: ["product", "ingredient", "modifier_option", "product_variant"],
     }).notNull(),
     targetId: text("target_id").notNull(),
     qtyDelta: real("qty_delta").notNull(),
