@@ -124,6 +124,19 @@ App: `bun app:dev` (LAN, menunjuk API lokal) menggantikan
 `app:dev:cloud` selama refactor. Device tetap di APK prod; build DEV hanya
 untuk uji sync lokal bila perlu.
 
+## Status eksekusi
+
+- ✅ Tahap 0 (env dev lokal auto-clone) — selesai
+- ✅ Tahap 1 (kontrak + skema + validator, lokal) — selesai
+- ✅ Tahap 2 (migrasi data, lokal: 78 varian/28 produk, stok pindah) — selesai
+- ✅ Tahap 3 (form produk: card Varian toggle+inline, Modifier card, Stok kontekstual) — selesai
+- ✅ Tahap 4 (form modifier delta pricing + route /catalog/modifier/*) — selesai
+- 🔶 Tahap 5 (kasir: pill varian wajib + delta sheet + variant_id) — inti selesai;
+  sisanya: decrement stok varian di jalur bayar-draft (persistDraft)
+- ⬜ Tahap 6 (inventory/menu jualan baca product_variants + stocktake scope) — belum
+- ⬜ Tahap 7 (bersih-bersih) — belum
+- ⬜ Tahap 8 (go-live: deploy worker, migrasi prod, build + pasang) — belum
+
 ## Tahapan eksekusi
 
 1. **Kontrak + skema (LOKAL)**: tabel/kolom (atas), generate, pointer

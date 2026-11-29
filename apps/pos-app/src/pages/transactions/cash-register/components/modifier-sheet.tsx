@@ -1,4 +1,10 @@
-import { createEffect, createResource, For, Show } from "solid-js";
+import {
+  createEffect,
+  createResource,
+  createSignal,
+  For,
+  Show,
+} from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import {
   AdaptiveDialog,
@@ -11,12 +17,22 @@ import type { ModifierGroupRow } from "~/db/modifier-groups";
 import type { LineModifier, Product } from "~/lib/sales/types";
 import { cn, formatRupiah } from "~/lib/utils";
 
+/** A per-product SKU sold from the sheet: required single pick, its price
+    REPLACES the product base (passed through as a pseudo-modifier so the
+    cart math stays untouched). */
+export interface SheetVariant {
+  readonly id: string;
+  readonly name: string;
+  readonly price: number;
+}
+
 interface ModifierSheetProps {
   readonly groups: readonly ModifierGroupRow[];
   readonly onAdd: (modifiers: readonly LineModifier[]) => void;
   readonly onClose: () => void;
   /** null = closed; otherwise the product being configured. */
   readonly product: Product | null;
+  readonly variants: readonly SheetVariant[];
 }
 
 /** Per-group selection state; single groups hold one option id (or null
@@ -58,6 +74,20 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
 
   const chosen = (): LineModifier[] => {
     const result: LineModifier[] = [];
+    const variantId = variantSel();
+    const variant = props.variants.find((v) => v.id === variantId);
+    if (variant) {
+      // Pseudo-modifier: the cart treats the first absolute-priced pick as
+      // the line base price — exactly the variant semantics.
+      result.push({
+        absolutePrice: variant.price,
+        groupId: "__variant__",
+        groupName: "Varian",
+        label: variant.name,
+        optionId: variant.id,
+        priceDelta: 0,
+      });
+    }
     for (const group of groups()) {
       if (group.selectionType === "single") {
         const optionId = selection.single[group.id];
@@ -83,11 +113,25 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
       (sum, m) => (m === absolute ? sum : sum + m.priceDelta),
       0
     );
-    return (absolute?.absolutePrice ?? props.product?.price ?? 0) + delta;
+    const variant = props.variants.find((v) => v.id === variantSel());
+    const base =
+      absolute?.absolutePrice ??
+      variant?.price ??
+      props.product?.price ??
+      0;
+    return base + delta;
   };
 
   // Tracked options at zero stock show "Habis"; whether they can still be
   // picked is the merchant's "sell when out of stock" setting (default on).
+  const [variantSel, setVariantSel] = createSignal<string | null>(null);
+  createEffect(() => {
+    if (props.product != null) {
+      // Preselect the first variant — fastest path at the register.
+      setVariantSel(props.variants[0]?.id ?? null);
+    }
+  });
+
   const [qtyById] = createResource(async () => getTrackedOptionQty());
   const [allowSell] = createResource(getAllowSellWhenOutOfStock);
   const soldOut = (optionId: string): boolean =>
@@ -114,6 +158,37 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
               Pilih varian lalu tambahkan ke keranjang
             </p>
           </div>
+
+          <Show when={props.variants.length > 0}>
+            <section>
+              <div class="mb-1.5 flex items-center justify-between">
+                <span class="font-semibold text-caption-sm text-foreground">
+                  Varian <span class="text-danger">*</span>
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <For each={props.variants}>
+                  {(variant) => (
+                    <button
+                      class={cn(
+                        "rounded-full border px-3.5 py-2 font-medium text-caption-sm transition-colors",
+                        variantSel() === variant.id
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-background text-foreground hover:border-primary/40"
+                      )}
+                      onClick={() => setVariantSel(variant.id)}
+                      type="button"
+                    >
+                      {variant.name}
+                      <span class="ml-1.5 text-muted-foreground tabular-nums">
+                        {formatRupiah(variant.price)}
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+          </Show>
 
           <div class="flex flex-col gap-5 overflow-y-auto">
             <For each={groups()}>
@@ -217,6 +292,7 @@ export const ModifierSheet = (props: ModifierSheetProps) => {
 
           <Button
             class="w-full"
+            disabled={props.variants.length > 0 && variantSel() == null}
             onClick={() => {
               props.onAdd(chosen());
             }}

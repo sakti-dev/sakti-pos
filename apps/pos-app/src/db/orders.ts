@@ -35,6 +35,16 @@ const orderLogger = createLogger({
  * product stock and recipe-linked ingredients are decremented in the
  * same transaction (guarded no-ops for untracked targets).
  */
+/** order_items.variant_id source: the variant pseudo-modifier carried on
+    the cart line (groupId "__variant__", optionId = product_variant id). */
+function variantIdOf(line: {
+  readonly modifiers: readonly { groupId: string; optionId: string }[];
+}): string | null {
+  return (
+    line.modifiers.find((m) => m.groupId === "__variant__")?.optionId ?? null
+  );
+}
+
 export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
   const outletId = currentOutletId();
   if (!outletId) {
@@ -99,6 +109,13 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
     });
 
     for (const line of order.lines) {
+      // The variant travels as a pseudo-modifier (groupId "__variant__"):
+      // it prices the line but must NOT land in order_item_modifiers —
+      // it lives on order_items.variant_id instead.
+      const variantId = variantIdOf(line);
+      const saleModifiers = line.modifiers.filter(
+        (m) => m.groupId !== "__variant__"
+      );
       const [itemRow] = await tx
         .insert(TABLE.orderItems)
         .values({
@@ -107,6 +124,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
           productId: line.productId,
           productName: line.name,
           quantity: line.qty,
+          variantId: variantId,
           unitPriceMinorUnits: line.price * 100,
           subtotalMinorUnits: line.price * line.qty * 100,
           createdAt: now,
@@ -119,7 +137,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
         table: TABLE.orderItems,
       });
 
-      for (const modifier of line.modifiers) {
+      for (const modifier of saleModifiers) {
         const [modifierRow] = await tx
           .insert(TABLE.orderItemModifiers)
           .values({
@@ -140,9 +158,17 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
         });
       }
 
-      /* Stock decrement: guarded no-op for untracked products
-         (row-exists convention); modifiers never change quantity. */
-      if (line.productId) {
+      /* Stock decrement: guarded no-op for untracked targets (row-exists
+         convention). A sold variant decrements ITS OWN stock. */
+      if (variantId) {
+        await decrementStockForSale(
+          tx,
+          "product_variant",
+          variantId,
+          line.qty
+        );
+      }
+      if (line.productId && !variantId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
         await applyRecipeDeductions(
           tx,
@@ -154,7 +180,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
 
       // Tracked modifier options (e.g. a flavor) decrement too — a no-op
       // for options nobody tracks stock of.
-      for (const modifier of line.modifiers) {
+      for (const modifier of saleModifiers) {
         await decrementStockForSale(
           tx,
           "modifier_option",
@@ -482,6 +508,7 @@ export async function holdDraft(
           productId: line.productId,
           productName: line.name,
           quantity: line.qty,
+          variantId: variantIdOf(line),
           unitPriceMinorUnits: line.price * 100,
           subtotalMinorUnits: line.price * line.qty * 100,
           createdAt: now,
@@ -493,7 +520,8 @@ export async function holdDraft(
         rowId: itemRow.id,
         table: TABLE.orderItems,
       });
-      for (const modifier of line.modifiers) {
+      for (const modifier of
+      line.modifiers.filter((m) => m.groupId !== "__variant__")) {
         const [modifierRow] = await tx
           .insert(TABLE.orderItemModifiers)
           .values({
@@ -700,6 +728,7 @@ export async function payDraft(input: {
           productId: line.productId,
           productName: line.name,
           quantity: line.qty,
+          variantId: variantIdOf(line),
           unitPriceMinorUnits: line.price * 100,
           subtotalMinorUnits: line.price * line.qty * 100,
           createdAt: now,
@@ -715,7 +744,8 @@ export async function payDraft(input: {
       if (line.productId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
       }
-      for (const modifier of line.modifiers) {
+      for (const modifier of
+      line.modifiers.filter((m) => m.groupId !== "__variant__")) {
         await decrementStockForSale(
           tx,
           "modifier_option",
@@ -860,6 +890,7 @@ export async function updateDraft(
           productId: line.productId,
           productName: line.name,
           quantity: line.qty,
+          variantId: variantIdOf(line),
           unitPriceMinorUnits: line.price * 100,
           subtotalMinorUnits: line.price * line.qty * 100,
           createdAt: now,

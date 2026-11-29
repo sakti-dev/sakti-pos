@@ -26,6 +26,7 @@ import {
   getProductModifierGroups,
   type ModifierGroupRow,
 } from "~/db/modifier-groups";
+import { getProductVariants } from "~/db/product-variants";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import type { DraftOrder } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
@@ -36,7 +37,7 @@ import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
 import { CustomItemDialog } from "./components/custom-item-dialog";
 import { HeldOrdersDialog } from "./components/held-orders-dialog";
-import { ModifierSheet } from "./components/modifier-sheet";
+import { type SheetVariant, ModifierSheet } from "./components/modifier-sheet";
 import { ProcessModeDialog } from "./components/process-mode-dialog";
 import { ProductGrid } from "./components/product-grid";
 
@@ -102,6 +103,7 @@ export default function CashRegisterPage() {
 
   const [sheetProduct, setSheetProduct] = createSignal<Product | null>(null);
   const [sheetGroups, setSheetGroups] = createSignal<ModifierGroupRow[]>([]);
+  const [sheetVariants, setSheetVariants] = createSignal<SheetVariant[]>([]);
 
   const addToCart = async (id: string) => {
     const product = products().find((p) => p.id === id);
@@ -111,12 +113,16 @@ export default function CashRegisterPage() {
     const name =
       (product.categoryId && categoryNames().get(product.categoryId)) || "";
     const groups = await getProductModifierGroups(id);
-    if (groups.length === 0) {
+    const variants = await getProductVariants(id);
+    if (groups.length === 0 && variants.length === 0) {
       sale.addToCart(product, name);
       return;
     }
-    // Products with varian groups go through the selection sheet.
+    // Products with variants or modifier groups go through the sheet.
     setSheetGroups(groups);
+    setSheetVariants(
+      variants.map((v) => ({ id: v.id, name: v.name, price: v.priceMinorUnits / 100 }))
+    );
     setSheetProduct(product);
   };
 
@@ -326,6 +332,7 @@ export default function CashRegisterPage() {
         <ModifierSheet
           groups={sheetGroups()}
           onAdd={addFromSheet}
+          variants={sheetVariants()}
           onClose={() => setSheetProduct(null)}
           product={sheetProduct()}
         />
