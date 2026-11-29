@@ -129,16 +129,17 @@ export default function ProductFormPage() {
   /** Varian toggle: on = the product sells per variant and the
       Detail-Produk price is hidden (variants carry the price). */
   const [variantsEnabled, setVariantsEnabled] = createSignal(false);
-  const [variantDrafts, setVariantDrafts] = createSignal<
+  // Store, not signal: replacing the array per keystroke makes <For>
+  // recreate the row DOM, which blurs the input and closes the Android
+  // keyboard after every character. Store mutations keep row identity.
+  const [variantDrafts, setVariantDrafts] = createStore<
     { id?: string; name: string; price: string }[]
   >([]);
   const updateVariantDraft = (
     index: number,
     patch: { name?: string; price?: string }
   ) => {
-    setVariantDrafts((rows) =>
-      rows.map((row, i) => (i === index ? { ...row, ...patch } : row))
-    );
+    setVariantDrafts(index, patch);
   };
   const [initialQty, setInitialQty] = createSignal("");
   const [threshold, setThreshold] = createSignal("");
@@ -374,7 +375,7 @@ export default function ProductFormPage() {
     /* Varian toggle: variants on = the parent stock row must go (the
        variants carry stock); variants off = no per-variant rows may
        survive. Evakuasi runs here, at save, with the other stock steps. */
-    const hasVariants = variantsEnabled() && variantDrafts().length > 0;
+    const hasVariants = variantsEnabled() && variantDrafts.length > 0;
     logger.info("stock_steps_enter", {
       product_id: productId,
       variants_enabled: variantsEnabled(),
@@ -438,13 +439,13 @@ export default function ProductFormPage() {
       mode: isEditing() ? "edit" : "create",
       stock_mode: stockMode(),
       variants_enabled: variantsEnabled(),
-      variant_count: variantDrafts().length,
+      variant_count: variantDrafts.length,
     });
-    if (variantsEnabled() && variantDrafts().length === 0) {
+    if (variantsEnabled() && variantDrafts.length === 0) {
       toast.error("Tambahkan minimal satu varian");
       return;
     }
-    for (const draft of variantDrafts()) {
+    for (const draft of variantDrafts) {
       if (!draft.name.trim() || Number(draft.price) <= 0) {
         toast.error("Lengkapi nama dan harga tiap varian");
         return;
@@ -489,7 +490,7 @@ export default function ProductFormPage() {
       await setProductModifierGroups(productId, selectedGroupIds());
       await setProductVariants(
         productId,
-        variantDrafts().map((draft) => ({
+        variantDrafts.map((draft) => ({
           id: draft.id,
           name: draft.name.trim(),
           priceMinorUnits: Math.round(Number(draft.price) * 100),
@@ -641,7 +642,7 @@ export default function ProductFormPage() {
                   varian yang dipilih kasir. SKU diisi otomatis.
                 </p>
                 <div class="flex flex-col gap-2">
-                  <For each={variantDrafts()}>
+                  <For each={variantDrafts}>
                     {(draft, index) => (
                       <div class="flex items-center gap-2 rounded-lg border border-border bg-background p-2">
                         <input
@@ -669,8 +670,10 @@ export default function ProductFormPage() {
                           aria-label={`Hapus varian ${draft.name}`}
                           class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                           onClick={() =>
-                            setVariantDrafts((rows) =>
-                              rows.filter((_, i) => i !== index())
+                            setVariantDrafts(
+                              variantDrafts.filter(
+                                (_, i) => i !== index()
+                              )
                             )
                           }
                           type="button"
@@ -683,8 +686,8 @@ export default function ProductFormPage() {
                   <button
                     class="w-full rounded-lg border border-canopy border-dashed py-2.5 font-semibold text-accent text-caption-sm"
                     onClick={() =>
-                      setVariantDrafts((rows) => [
-                        ...rows,
+                      setVariantDrafts([
+                        ...variantDrafts,
                         { name: "", price: "" },
                       ])
                     }
@@ -692,7 +695,7 @@ export default function ProductFormPage() {
                   >
                     + Tambah Varian
                   </button>
-                  <Show when={variantDrafts().length === 0}>
+                  <Show when={variantDrafts.length === 0}>
                     <p class="text-caption text-faint-foreground">
                       Tambahkan minimal satu varian sebelum menyimpan.
                     </p>
@@ -874,12 +877,12 @@ export default function ProductFormPage() {
               </CardHeader>
               <CardContent class="p-5 pt-3">
                 <Show when={stockMode() === "limited"}>
-                  <Show when={variantsEnabled() && variantDrafts().length > 0}>
+                  <Show when={variantsEnabled() && variantDrafts.length > 0}>
                     <p class="mb-3 text-caption-sm text-muted-foreground">
                       Stok dipantau per varian. Varian baru bisa dipantau
                       setelah produk disimpan.
                     </p>
-                    <For each={variantDrafts()}>
+                    <For each={variantDrafts}>
                       {(draft) => (
                         <div class="py-1.5">
                           <div class="flex items-center justify-between gap-2">
@@ -972,7 +975,7 @@ export default function ProductFormPage() {
                     </For>
                   </Show>
                   <Show
-                    when={!variantsEnabled() || variantDrafts().length === 0}
+                    when={!variantsEnabled() || variantDrafts.length === 0}
                   >
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Show
