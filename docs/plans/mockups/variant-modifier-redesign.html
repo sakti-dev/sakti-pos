@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mockup — Varian per Produk + Modifier</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Bricolage+Grotesque:wght@600;700&display=swap"
+      rel="stylesheet"
+    >
+    <style>
+    :root {
+      --canopy: oklch(0.3146 0.0734 139.03);
+      --lime: oklch(0.9356 0.1298 126.62);
+      --parchment: oklch(0.9897 0.0066 106.52);
+      --card: oklch(0.965 0.0066 106.52);
+      --stone: oklch(0.9477 0.0066 106.53);
+      --sage: oklch(0.8264 0.0053 145.53);
+      --muted-fg: oklch(0.4369 0.0376 129.47);
+      --faint: oklch(0.55 0.02 130);
+      --border: oklch(0.3146 0.0734 139.03 / 0.12);
+      --white: oklch(1 0 0);
+      --danger: oklch(0.55 0.19 25);
+      --sans:
+        "Plus Jakarta Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+      --disp: "Bricolage Grotesque", "Archivo Black", "Mulish", sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+    }
+    html,
+    body {
+      overflow-x: clip;
+    }
+    body {
+      padding: 28px 20px 48px;
+      font-family: var(--sans);
+      color: var(--canopy);
+      background: oklch(0.22 0.02 140);
+    }
+    .page-title {
+      margin-bottom: 6px;
+      font-family: var(--disp);
+      font-size: 22px;
+      color: var(--white);
+    }
+    .page-sub {
+      max-width: 720px;
+      margin-bottom: 28px;
+      font-size: 13px;
+      color: oklch(0.75 0.03 140);
+    }
+    .frames {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 392px));
+      gap: 26px;
+      justify-content: center;
+    }
+    .phone {
+      min-width: 0;
+      padding: 14px 14px 20px;
+      background: var(--parchment);
+      border-radius: 26px;
+      box-shadow: 0 18px 44px oklch(0% 0 0 / 0.45);
+    }
+    .phone h2 {
+      margin: 4px 4px 2px;
+      font-family: var(--disp);
+      font-size: 15px;
+    }
+    .phone p.note {
+      margin: 0 4px 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--faint);
+    }
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 8px 8px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--canopy);
+    }
+    .shell {
+      overflow: clip;
+      background: var(--parchment);
+      border-radius: 16px;
+    }
+    .appbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 14px;
+    }
+    .appbar .back {
+      font-size: 16px;
+      line-height: 1;
+    }
+    .appbar h1 {
+      flex: 1;
+      font-family: var(--disp);
+      font-size: 17px;
+    }
+    .body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 0 14px 16px;
+    }
+    .card {
+      padding: 14px;
+      background: var(--card);
+      border-radius: 14px;
+    }
+    .card-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .card-sub {
+      margin: -6px 0 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--faint);
+    }
+    .hint {
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--faint);
+    }
+    .lbl {
+      display: block;
+      margin: 0 0 5px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .input {
+      width: 100%;
+      padding: 10px 12px;
+      font: 500 13px var(--sans);
+      color: var(--canopy);
+      background: var(--white);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+    }
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    /* toggle */
+    .tg {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+      width: 42px;
+      height: 24px;
+    }
+    .tg i {
+      position: absolute;
+      inset: 0;
+      background: var(--sage);
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+    .tg.on i {
+      background: var(--canopy);
+    }
+    .tg i::after {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      content: "";
+      background: var(--white);
+      border-radius: 50%;
+      box-shadow: 0 1px 3px oklch(0% 0 0 / 0.25);
+      transition: transform 0.2s;
+    }
+    .tg.on i::after {
+      transform: translateX(18px);
+    }
+    /* variant rows */
+    .vrow {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .vrow + .vrow {
+      margin-top: 6px;
+    }
+    .vrow .nm {
+      flex: 1;
+      min-width: 0;
+    }
+    .vrow .nm b {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .vrow .nm span {
+      font-size: 10.5px;
+      color: var(--faint);
+    }
+    .vrow .pr {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .vrow .x {
+      padding: 2px 4px;
+      font-size: 14px;
+      color: var(--faint);
+      cursor: pointer;
+      background: none;
+      border: none;
+    }
+    .addv {
+      width: 100%;
+      padding: 9px;
+      margin-top: 8px;
+      font: 600 12px var(--sans);
+      color: var(--canopy);
+      cursor: pointer;
+      background: none;
+      border: 1.5px dashed var(--canopy);
+      border-radius: 10px;
+    }
+    /* picker field */
+    .pfield {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--white);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+    }
+    .pfield span {
+      font-size: 13px;
+      color: var(--faint);
+    }
+    .pfield b {
+      font-size: 13px;
+    }
+    .chev {
+      font-size: 14px;
+      color: var(--faint);
+    }
+    .att {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      margin-top: 6px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .att .nm {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .att .nm span {
+      font-size: 10.5px;
+      font-weight: 400;
+      color: var(--faint);
+    }
+    .att .acts {
+      display: flex;
+      gap: 6px;
+    }
+    .att .acts button {
+      padding: 3px 9px;
+      font: 600 10.5px var(--sans);
+      color: var(--canopy);
+      cursor: pointer;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    /* radio cards */
+    .rcards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .rcard {
+      padding: 10px 11px;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+    }
+    .rcard.on {
+      background: var(--lime);
+      border-color: var(--canopy);
+    }
+    .rcard b {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .rcard span {
+      display: block;
+      margin-top: 3px;
+      font-size: 10.5px;
+      line-height: 1.4;
+      color: var(--muted-fg);
+    }
+    /* stok */
+    .stokrow {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 2px;
+      font-size: 12.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .stokrow:last-child {
+      border-bottom: none;
+    }
+    .stokrow b {
+      flex: 1;
+      font-weight: 600;
+    }
+    .badge {
+      padding: 2px 9px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted-fg);
+      background: var(--stone);
+      border-radius: 999px;
+    }
+    .badge.ok {
+      color: var(--canopy);
+      background: var(--lime);
+    }
+    /* modifier form */
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .seg button {
+      padding: 9px;
+      font: 700 12.5px var(--sans);
+      color: var(--muted-fg);
+      cursor: pointer;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+    }
+    .seg button.on {
+      color: var(--canopy);
+      background: var(--lime);
+      border-color: var(--canopy);
+    }
+    .orow {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .orow + .orow {
+      margin-top: 6px;
+    }
+    .orow .nm {
+      flex: 1;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .orow .dl {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--canopy);
+      background: var(--lime);
+      border-radius: 999px;
+    }
+    .savebar {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      gap: 10px;
+      padding: 10px 0 2px;
+      background: linear-gradient(to top, var(--parchment) 60%, transparent);
+    }
+    .btn {
+      flex: 1;
+      padding: 12px;
+      font: 700 13px var(--sans);
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+    }
+    .btn.pri {
+      color: var(--white);
+      background: var(--canopy);
+    }
+    .btn.out {
+      color: var(--muted-fg);
+      background: var(--white);
+      border: 1.5px solid var(--border);
+    }
+    /* kasir */
+    .kwrap {
+      padding: 12px;
+      background: var(--white);
+      border-radius: 14px;
+    }
+    .kname {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .kprice {
+      margin: 2px 0 10px;
+      font-size: 12px;
+      color: var(--muted-fg);
+    }
+    .ksec {
+      margin: 12px 0 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--faint);
+    }
+    .klabel {
+      margin-bottom: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--canopy);
+    }
+    .ksec-note {
+      margin-top: 6px;
+      font-size: 10.5px;
+      color: var(--faint);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .pill {
+      padding: 8px 14px;
+      font: 600 12px var(--sans);
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+    }
+    .pill.on {
+      background: var(--lime);
+      border-color: var(--canopy);
+    }
+    .pill.dis {
+      border-style: dashed;
+      opacity: 0.5;
+    }
+    .ktotal {
+      display: flex;
+      justify-content: space-between;
+      padding-top: 10px;
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      border-top: 1px solid var(--border);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+    :focus-visible {
+      outline: 2px solid var(--canopy);
+      outline-offset: 2px;
+    }
+    </style>
+  </head>
+  <body>
+    <div class="page-title">Mockup — Varian per Produk + Modifier</div>
+    <div class="page-sub">
+      4 layar: (1) form produk dengan Varian ON — harga produk hilang, varian
+      inline, Modifier masuk sebagai card sendiri; (2) Varian OFF — harga produk
+      balik; (3) form Modifier (template add-on, wajib/opsional + single/multi,
+      harga delta); (4) kasir: pilih varian + modifier.
+    </div>
+
+    <div class="frames">
+      <!-- ── 1. Form produk: varian ON ── -->
+      <div class="phone">
+        <h2>1 · Form produk — Varian ON</h2>
+        <p class="note">
+          Field harga di Detail Produk <b>hilang</b> (toggle Varian ON). Varian
+          diedit inline — tanpa pindah halaman. Card Modifier baru: PickerField
+          isinya daftar modifier template.
+        </p>
+        <div class="shell">
+          <div class="appbar">
+            <span class="back">←</span>
+            <h1>Edit Produk</h1>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div>
+                <div class="card-title">Detail Produk</div>
+                <div class="card-sub">
+                  Identitas produk yang tampil di kasir dan struk.
+                </div>
+              </div>
+              <div style="display:flex;gap:12px">
+                <div
+                  style="width:86px;height:86px;border:2px dashed var(--border);border-radius:10px;display:grid;place-items:center;font-size:10px;color:var(--faint);flex-shrink:0"
+                >
+                  + Foto
+                </div>
+                <div
+                  style="flex:1;display:flex;flex-direction:column;gap:10px;min-width:0"
+                >
+                  <div>
+                    <label class="lbl">Nama Produk</label>
+                    <div class="input">Nasi Goreng Spesial</div>
+                  </div>
+                  <div>
+                    <label class="lbl">Kategori</label>
+                    <div
+                      class="input"
+                      style="display:flex;justify-content:space-between"
+                    >
+                      <span>Makanan</span><span class="chev">⌄</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Varian</span>
+                <span class="tg on"><i></i></span>
+              </div>
+              <div class="card-sub">
+                Tiap varian punya harga sendiri — harga produk diambil dari
+                varian yang dipilih kasir. SKU diisi otomatis.
+              </div>
+              <div class="vrow">
+                <div class="nm"><b>Telur Mie</b><span>SKU otomatis</span></div>
+                <div class="pr">Rp 15.000</div>
+                <button class="x">✕</button>
+              </div>
+              <div class="vrow">
+                <div class="nm">
+                  <b>Telur Nasi Goreng</b><span>SKU otomatis</span>
+                </div>
+                <div class="pr">Rp 13.000</div>
+                <button class="x">✕</button>
+              </div>
+              <button class="addv">+ Tambah Varian</button>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Modifier</span>
+              </div>
+              <div class="card-sub">
+                Add-on yang bisa dipilih pelanggan di kasir — harganya nambah di
+                atas varian.
+              </div>
+              <div class="pfield">
+                <b>Tambah Modifier</b><span class="chev">⌄</span>
+              </div>
+              <div class="att">
+                <div class="nm">
+                  Level Pedas <span>· wajib · pilih satu</span>
+                </div>
+                <div class="acts">
+                  <button>Edit</button><button>Lepas</button>
+                </div>
+              </div>
+              <div class="att">
+                <div class="nm">
+                  Extra Topping <span>· opsional · bebas</span>
+                </div>
+                <div class="acts">
+                  <button>Edit</button><button>Lepas</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Stok</span>
+                <span class="tg on"><i></i></span>
+              </div>
+              <div class="card-sub">
+                Varian aktif — stok dipantau per varian. Kosong = belum
+                dipantau; koreksi lewat Stock Opname Varian.
+              </div>
+              <div class="vrow">
+                <div class="nm"><b>Telur Mie</b></div>
+                <span class="badge ok">42</span>
+              </div>
+              <div class="vrow">
+                <div class="nm"><b>Telur Nasi Goreng</b></div>
+                <span class="badge">Belum dipantau</span>
+              </div>
+            </div>
+
+            <div class="savebar">
+              <button class="btn out">Batal</button
+              ><button class="btn pri">Simpan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 2. Form produk: varian OFF ── -->
+      <div class="phone">
+        <h2>2 · Form produk — Varian OFF</h2>
+        <p class="note">
+          Toggle OFF = produk single-price: field Harga balik ke Detail Produk,
+          card Varian cuma tinggal toggle. Modifier & Stok tetap bisa dipakai.
+        </p>
+        <div class="shell">
+          <div class="appbar">
+            <span class="back">←</span>
+            <h1>Edit Produk</h1>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div>
+                <div class="card-title">Detail Produk</div>
+                <div class="card-sub">
+                  Identitas produk yang tampil di kasir dan struk.
+                </div>
+              </div>
+              <div style="display:flex;gap:12px">
+                <div
+                  style="width:86px;height:86px;border:2px dashed var(--border);border-radius:10px;display:grid;place-items:center;font-size:10px;color:var(--faint);flex-shrink:0"
+                >
+                  + Foto
+                </div>
+                <div
+                  style="flex:1;display:flex;flex-direction:column;gap:10px;min-width:0"
+                >
+                  <div>
+                    <label class="lbl">Nama Produk</label>
+                    <div class="input">Es Teh Manis</div>
+                  </div>
+                  <div class="row2">
+                    <div>
+                      <label class="lbl">Harga</label>
+                      <div class="input">Rp 5.000</div>
+                    </div>
+                    <div>
+                      <label class="lbl">Kategori</label>
+                      <div
+                        class="input"
+                        style="display:flex;justify-content:space-between"
+                      >
+                        <span>Minuman</span><span class="chev">⌄</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Varian</span>
+                <span class="tg"><i></i></span>
+              </div>
+              <div class="card-sub">
+                Aktifkan kalau produk dijual dalam beberapa versi dengan harga
+                berbeda (mis. per rasa, per ukuran).
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Modifier</span>
+              </div>
+              <div class="card-sub">
+                Add-on yang bisa dipilih pelanggan di kasir — harganya nambah di
+                atas harga produk.
+              </div>
+              <div class="pfield">
+                <b>Tambah Modifier</b><span class="chev">⌄</span>
+              </div>
+              <div class="att">
+                <div class="nm">
+                  Extra Topping <span>· opsional · bebas</span>
+                </div>
+                <div class="acts">
+                  <button>Edit</button><button>Lepas</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Stok</span>
+                <span class="tg on"><i></i></span>
+              </div>
+              <div class="card-sub">
+                Stok dipantau untuk produk ini. Koreksi lewat Stock Opname.
+              </div>
+              <div class="row2">
+                <div>
+                  <label class="lbl">Stok Saat Ini</label>
+                  <div
+                    class="input"
+                    style="display:flex;justify-content:space-between"
+                  >
+                    <span>120</span
+                    ><span
+                      style="color:var(--canopy);font-size:11px;font-weight:600"
+                      >Atur via Opname</span
+                    >
+                  </div>
+                </div>
+                <div>
+                  <label class="lbl">Stok Minimum</label>
+                  <div class="input">10</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="savebar">
+              <button class="btn out">Batal</button
+              ><button class="btn pri">Simpan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 3. Form modifier ── -->
+      <div class="phone">
+        <h2>3 · Form Modifier (baru)</h2>
+        <p class="note">
+          Template add-on: wajib/opsional + single/multi
+          <b>balik masuk akal di sini</b>. Harga opsi = delta (+Rp), bukan harga
+          penuh. Masih bisa di-attach ke banyak produk.
+        </p>
+        <div class="shell">
+          <div class="appbar">
+            <span class="back">←</span>
+            <h1>Edit Modifier</h1>
+          </div>
+          <div class="body">
+            <div class="card">
+              <div>
+                <div class="card-title">Nama Grup</div>
+                <div class="card-sub">Judul pilihan yang tampil di kasir.</div>
+              </div>
+              <div class="input">Level Pedas</div>
+              <p class="hint" style="margin-top:8px">
+                Dipakai 6 produk — opsi baru otomatis muncul di semua produk
+                yang nempel.
+              </p>
+            </div>
+
+            <div class="card">
+              <div>
+                <div class="card-title">Pemilihan</div>
+                <div class="card-sub">Aturan pilihan pelanggan di kasir.</div>
+              </div>
+              <div class="rcards" style="margin-bottom:8px">
+                <div class="rcard on">
+                  <b>Wajib</b><span>Pelanggan harus memilih salah satu</span>
+                </div>
+                <div class="rcard">
+                  <b>Opsional</b><span>Boleh dilewati</span>
+                </div>
+              </div>
+              <div class="seg">
+                <button class="on">Pilih satu</button>
+                <button>Bebas pilih banyak</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Opsi</span>
+                <span class="badge">3 opsi</span>
+              </div>
+              <div class="card-sub">
+                Harga = tambahan (+Rp) di atas harga varian yang dipilih.
+              </div>
+              <div class="orow">
+                <div class="nm">Level 1 — Original</div>
+                <div class="dl">+Rp 0</div>
+                <button class="x">✕</button>
+              </div>
+              <div class="orow">
+                <div class="nm">Level 2 — Pedas</div>
+                <div class="dl">+Rp 0</div>
+                <button class="x">✕</button>
+              </div>
+              <div class="orow">
+                <div class="nm">Level 3 — Setan</div>
+                <div class="dl">+Rp 2.000</div>
+                <button class="x">✕</button>
+              </div>
+              <button class="addv">+ Tambah Opsi</button>
+            </div>
+
+            <div class="savebar">
+              <button class="btn out">Batal</button
+              ><button class="btn pri">Simpan</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── 4. Kasir ── -->
+      <div class="phone">
+        <h2>4 · Kasir</h2>
+        <p class="note">
+          Varian = pilih satu, wajib, harga menggantikan harga produk. Modifier
+          nampil di bawahnya kaya modifier-sheet sekarang — wajib harus diisi
+          sebelum lanjut.
+        </p>
+        <div class="shell">
+          <div class="appbar">
+            <span class="back">←</span>
+            <h1>Nasi Goreng Spesial</h1>
+          </div>
+          <div class="body">
+            <div class="kwrap">
+              <div class="kname">Nasi Goreng Spesial</div>
+              <div class="kprice">Rp 13.000 – Rp 15.000</div>
+
+              <div class="klabel">
+                Varian <span style="color:var(--danger)">*</span>
+              </div>
+              <div class="pills">
+                <span class="pill on">Telur Mie — Rp 15.000</span>
+                <span class="pill">Telur Nasi Goreng — Rp 13.000</span>
+              </div>
+
+              <div class="ksec">
+                LEVEL PEDAS <span style="color:var(--danger)">*</span>
+              </div>
+              <div class="pills">
+                <span class="pill on">Original</span>
+                <span class="pill">Pedas</span>
+                <span class="pill">Setan +Rp 2.000</span>
+              </div>
+
+              <div class="ksec">EXTRA TOPPING</div>
+              <div class="pills">
+                <span class="pill">Telur Ceplok +Rp 3.000</span>
+                <span class="pill">Kejun +Rp 2.500</span>
+              </div>
+
+              <div class="ktotal"><span>Total</span><span>Rp 18.000</span></div>
+              <p class="ksec-note">= Telur Mie Rp 15.000 + Setan Rp 2.000</p>
+            </div>
+
+            <div class="savebar">
+              <button class="btn pri">Tambah ke Keranjang</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+<!-- ── 5. Tambah varian inline ── -->
+<div class="phone">
+  <h2>5 · Tambah varian (inline)</h2>
+  <p class="note">`+ Tambah Varian` diklik → baris editor muncul langsung di card: nama + harga (SKU diisi otomatis, tanpa UI). Simpan → masuk daftar. Gapake halaman terpisah, gapake template.</p>
+  <div class="shell">
+    <div class="appbar"><span class="back">←</span><h1>Edit Produk</h1></div>
+    <div class="body">
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Varian</span>
+          <span class="tg on"><i></i></span>
+        </div>
+        <div class="card-sub">Tiap varian punya harga sendiri — harga produk diambil dari varian yang dipilih kasir. SKU diisi otomatis.</div>
+        <div class="vrow">
+          <div class="nm"><b>Telur Mie</b></div>
+          <div class="pr">Rp 15.000</div>
+          <button class="x">✕</button>
+        </div>
+        <div class="vrow" style="border-color:var(--canopy);border-width:1.5px">
+          <div class="nm" style="display:flex;flex-direction:column;gap:6px">
+            <input class="input" placeholder="Nama varian (mis. Telur Nasi Goreng)" value="">
+            <input class="input" placeholder="Harga (mis. 13000)" value="">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn out" style="padding:9px">Batal</button>
+          <button class="btn pri" style="padding:9px">Simpan Varian</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Stok</span>
+          <span class="tg on"><i></i></span>
+        </div>
+        <div class="card-sub">Varian aktif — stok dipantau per varian. Varian baru muncul di sini, tinggal "Mulai Pantau".</div>
+        <div class="vrow">
+          <div class="nm"><b>Telur Mie</b></div>
+          <span class="badge ok">42</span>
+        </div>
+        <div class="vrow">
+          <div class="nm"><b>Telur Nasi Goreng</b></div>
+          <span class="badge">Belum dipantau</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+  </body>
+</html>
