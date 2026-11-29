@@ -12,7 +12,8 @@ const product = {
   merchantId: "m-1",
   categoryId: "c-1",
   name: "Chocolatos",
-  priceMinorUnits: 500000,
+  // Variant products keep 0 on the parent row — the real regression state.
+  priceMinorUnits: 0,
   isActive: true,
   stockManaged: false,
   sortOrder: 0,
@@ -144,6 +145,26 @@ describe("ProductFormPage variant hydration", () => {
     // One text input per variant with the hydrated names.
     const nameInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[placeholder="Nama varian"]'));
     expect(nameInputs.map((i) => i.value)).toEqual(["Coklat", "Matcha"]);
+  });
+
+  it("saves a variant product whose parent price is 0 (price field hidden)", async () => {
+    // Variant products store 0 on the parent row and the price field is
+    // hidden — validation must not demand it.
+    const { container } = await renderEditForm();
+
+    // The name field hydrates from the product — already valid; just save.
+    const saveBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => b.textContent?.includes("Simpan Perubahan")
+    );
+    expect(saveBtn).toBeTruthy();
+    saveBtn!.click();
+    await flush();
+
+    const catalog = await import("~/db/catalog");
+    expect(catalog.updateProduct).toHaveBeenCalledWith(
+      "p-1",
+      expect.objectContaining({ price: 0 })
+    );
   });
 
   it("typing in a draft row keeps the input node (no remount, keyboard stays)", async () => {

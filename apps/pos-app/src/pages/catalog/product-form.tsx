@@ -436,7 +436,10 @@ export default function ProductFormPage() {
       return null;
     }
     const priceNum = Number.parseInt(price(), 10);
-    if (!priceNum || priceNum <= 0) {
+    // Variant products keep 0 on the parent row (price lives on the
+    // variants, and the field is hidden) — the parent price is not
+    // required in that mode.
+    if (!variantsEnabled() && (!priceNum || priceNum <= 0)) {
       toast.error("Harga wajib diisi");
       return null;
     }
