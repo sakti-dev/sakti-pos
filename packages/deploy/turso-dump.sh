@@ -46,13 +46,16 @@ def sql_literal(value, decltype):
         return f"X'{value}'"
     return "'" + str(value).replace("'", "''") + "'"
 
-# 1. Tables + their CREATE statements (skip internal/libsql tables).
+# 1. Tables + their CREATE statements (skip internal/libsql tables),
+#    plus every named index — without them drizzle-kit push mis-diffs.
 tables_q = ("SELECT name, sql FROM sqlite_master "
             "WHERE type='table' AND name NOT LIKE 'sqlite_%' "
             "AND name NOT LIKE '\\_%' ESCAPE '\\' "
             "AND name NOT LIKE '%_indexes' AND name NOT LIKE '%_keys' "
             "ORDER BY name")
-(_, table_rows) = pipeline([tables_q])[0]
+indexes_q = ("SELECT name, sql FROM sqlite_master "
+             "WHERE type='index' AND sql IS NOT NULL ORDER BY name")
+(_, table_rows), (_, index_rows) = pipeline([tables_q, indexes_q])
 
 for name, create_sql in table_rows:
     name = str(name)
@@ -67,5 +70,9 @@ for name, create_sql in table_rows:
     for row in rows:
         values = ", ".join(sql_literal(v, t) for v, t in zip(row, rcols))
         print(f'INSERT INTO "{name}" ({collist}) VALUES ({values});')
+
+print("-- indexes")
+for _name, create_sql in index_rows:
+    print(str(create_sql) + ";")
 print("-- dump complete")
 PYEOF
