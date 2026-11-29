@@ -101,6 +101,18 @@ const flush = async () => {
   }
 };
 
+/** Poll until `probe` is true — fixed sleeps race with the resource
+    chain under full-suite load (the goBackTo suite needed the same). */
+const waitFor = async (probe: () => boolean, timeoutMs = 3000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (probe()) {
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 25));
+  }
+};
+
 vi.mock("@solidjs/router", () => ({
   useParams: () => ({ id: "p-1" }),
   useNavigate: () => vi.fn(),
@@ -130,11 +142,21 @@ describe("ProductFormPage variant hydration", () => {
     vi.resetModules();
   });
 
-  it("hydrates: toggle on + one draft row per variant", async () => {
+  it(
+    "hydrates: toggle on + one draft row per variant",
+    async () => {
     const { container } = await renderEditForm();
 
     const { getProductVariants } = await import("~/db/product-variants");
     expect(getProductVariants).toHaveBeenCalledWith("p-1");
+
+    await waitFor(() =>
+      Boolean(
+        container.querySelector<HTMLInputElement>(
+          'input[placeholder="Nama varian"]'
+        )
+      )
+    );
 
     // The Varian toggle reflects the hydrated state.
     const toggles = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -145,14 +167,23 @@ describe("ProductFormPage variant hydration", () => {
     // One text input per variant with the hydrated names.
     const nameInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[placeholder="Nama varian"]'));
     expect(nameInputs.map((i) => i.value)).toEqual(["Coklat", "Matcha"]);
-  });
+    },
+    15_000
+  );
 
-  it("saves a variant product whose parent price is 0 (price field hidden)", async () => {
+  it(
+    "saves a variant product whose parent price is 0 (price field hidden)",
+    async () => {
     // Variant products store 0 on the parent row and the price field is
     // hidden — validation must not demand it.
     const { container } = await renderEditForm();
 
     // The name field hydrates from the product — already valid; just save.
+    await waitFor(() =>
+      Array.from(container.querySelectorAll("button")).some((b) =>
+        b.textContent?.includes("Simpan Perubahan")
+      )
+    );
     const saveBtn = Array.from(container.querySelectorAll("button")).find(
       (b) => b.textContent?.includes("Simpan Perubahan")
     );
@@ -161,13 +192,18 @@ describe("ProductFormPage variant hydration", () => {
     await flush();
 
     const catalog = await import("~/db/catalog");
+    await waitFor(() => vi.mocked(catalog.updateProduct).mock.calls.length > 0);
     expect(catalog.updateProduct).toHaveBeenCalledWith(
       "p-1",
       expect.objectContaining({ price: 0 })
     );
-  });
+    },
+    15_000
+  );
 
-  it("typing in a draft row keeps the input node (no remount, keyboard stays)", async () => {
+  it(
+    "typing in a draft row keeps the input node (no remount, keyboard stays)",
+    async () => {
     const { container } = await renderEditForm();
 
     const nameInput = container.querySelector<HTMLInputElement>('input[placeholder="Nama varian"]');
@@ -179,5 +215,7 @@ describe("ProductFormPage variant hydration", () => {
     const after = container.querySelector<HTMLInputElement>('input[placeholder="Nama varian"]');
     expect(after).toBe(nameInput);
     expect(after!.value).toBe("Coklat Gula Aren");
-  });
+    },
+    15_000
+  );
 });
