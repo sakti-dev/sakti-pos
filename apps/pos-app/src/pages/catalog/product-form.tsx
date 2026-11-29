@@ -707,7 +707,7 @@ export default function ProductFormPage() {
                       <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <TabButton
                           active={stockLevel() === "product"}
-                          class="flex-col items-start gap-1 px-3 py-2.5 text-left"
+                          class="flex-col items-start gap-1 whitespace-normal px-3 py-2.5 text-left"
                           onClick={() => {
                             setStockLevel("product");
                             setStokHighlight(false);
@@ -724,7 +724,7 @@ export default function ProductFormPage() {
                         </TabButton>
                         <TabButton
                           active={stockLevel() === "variant"}
-                          class="flex-col items-start gap-1 px-3 py-2.5 text-left"
+                          class="flex-col items-start gap-1 whitespace-normal px-3 py-2.5 text-left"
                           onClick={() => {
                             setStockLevel("variant");
                             setStokHighlight(false);
