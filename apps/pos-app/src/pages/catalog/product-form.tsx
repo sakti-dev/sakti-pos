@@ -679,7 +679,7 @@ export default function ProductFormPage() {
             }}
           >
             <Card>
-              <CardHeader class="flex items-center justify-between p-5 pb-2">
+              <CardHeader class="flex flex-row items-center justify-between gap-2 p-5 pb-2">
                 <CardTitle>Stok</CardTitle>
                 <label class="relative inline-flex h-6 w-11 shrink-0 items-center">
                   <input
