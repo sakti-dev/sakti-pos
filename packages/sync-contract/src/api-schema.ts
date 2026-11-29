@@ -79,6 +79,7 @@ export {
   merchantSettings,
   outlets,
   paymentSettings,
+  productVariants,
   products,
   registers,
   staff,

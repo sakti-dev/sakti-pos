@@ -29,12 +29,14 @@
     "wallets",
     "wallet_transactions",
     "order_item_modifiers",
+    "product_variants",
     "merchant_settings",
     "payment_settings"
   ],
   "deleteOrder": [
     "payment_settings",
     "merchant_settings",
+    "product_variants",
     "order_item_modifiers",
     "wallet_transactions",
     "wallets",
@@ -329,6 +331,7 @@
         "order_id",
         "outlet_id",
         "product_id",
+        "variant_id",
         "product_name",
         "quantity",
         "unit_price_minor_units",
@@ -620,6 +623,26 @@
       ],
       "scope": {
         "field": "outletId"
+      },
+      "localOnlyColumns": ["isSynced"],
+      "serverOnlyColumns": ["syncUpdatedAt"]
+    },
+    "product_variants": {
+      "columns": [
+        "id",
+        "merchant_id",
+        "product_id",
+        "name",
+        "price_minor_units",
+        "sku",
+        "sort_order",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ],
+      "scope": {
+        "field": "merchantId"
       },
       "localOnlyColumns": ["isSynced"],
       "serverOnlyColumns": ["syncUpdatedAt"]

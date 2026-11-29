@@ -18,6 +18,7 @@ import {
   outlets,
   merchantSettings,
   paymentSettings,
+  productVariants,
   productIngredients,
   productModifierGroups,
   products,
@@ -997,6 +998,7 @@ export const repository = createDrizzleSyncRepository({
         orderId: requiredString(row.orderId, "orderItems.orderId"),
         outletId: requiredString(row.outletId, "orderItems.outletId"),
         productId: optionalString(row.productId),
+        variantId: optionalString(row.variantId),
         productName: requiredString(row.productName, "orderItems.productName"),
         quantity: requiredNumber(row.quantity, "orderItems.quantity"),
         unitPriceMinorUnits: requiredNumber(
@@ -1050,6 +1052,7 @@ export const repository = createDrizzleSyncRepository({
               orderId: sql.raw("excluded.order_id"),
               outletId: sql.raw("excluded.outlet_id"),
               productId: sql.raw("excluded.product_id"),
+              variantId: sql.raw("excluded.variant_id"),
               productName: sql.raw("excluded.product_name"),
               quantity: sql.raw("excluded.quantity"),
               unitPriceMinorUnits: sql.raw("excluded.unit_price_minor_units"),
@@ -1971,6 +1974,73 @@ export const repository = createDrizzleSyncRepository({
               modifierGroup: sql.raw("excluded.modifier_group"),
               priceDeltaMinorUnits: sql.raw("excluded.price_delta_minor_units"),
               quantity: sql.raw("excluded.quantity"),
+              deletedAt: sql.raw("excluded.deleted_at"),
+              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
+              updatedAt: sql.raw("excluded.updated_at"),
+            },
+          }),
+    },
+    product_variants: {
+      buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
+        id: requiredString(row.id, "product_variants.id"),
+        merchantId: requiredString(
+          row.merchantId,
+          "product_variants.merchantId"
+        ),
+        productId: requiredString(row.productId, "product_variants.productId"),
+        name: requiredString(row.name, "product_variants.name"),
+        priceMinorUnits: requiredNumber(
+          row.priceMinorUnits,
+          "product_variants.priceMinorUnits"
+        ),
+        sku: requiredString(row.sku, "product_variants.sku"),
+        sortOrder: requiredNumber(row.sortOrder, "product_variants.sortOrder"),
+        deletedAt: optionalString(row.deletedAt),
+        syncUpdatedAt,
+        createdAt: requiredString(
+          row.createdAt,
+          "product_variants.createdAt"
+        ),
+        updatedAt,
+      }),
+      readLatestRow: ({ scopeId }) =>
+        db
+          .select()
+          .from(productVariants)
+          .where(eq(productVariants.merchantId, scopeId))
+          .orderBy(sql`${productVariants.syncUpdatedAt} DESC`)
+          .limit(1),
+      readRows: ({ cursorTimestamp, scopeId }) =>
+        db
+          .select()
+          .from(productVariants)
+          .where(
+            and(
+              eq(productVariants.merchantId, scopeId),
+              cursorTimestamp > 0
+                ? gt(productVariants.syncUpdatedAt, cursorTimestamp)
+                : undefined
+            )
+          )
+          .orderBy(asc(productVariants.syncUpdatedAt), asc(productVariants.id)),
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
+          .update(productVariants)
+          .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
+          .where(eq(productVariants.id, id)),
+      upsertRow: (row) =>
+        db
+          .insert(productVariants)
+          .values(row as never)
+          .onConflictDoUpdate({
+            target: productVariants.id,
+            set: {
+              merchantId: sql.raw("excluded.merchant_id"),
+              productId: sql.raw("excluded.product_id"),
+              name: sql.raw("excluded.name"),
+              priceMinorUnits: sql.raw("excluded.price_minor_units"),
+              sku: sql.raw("excluded.sku"),
+              sortOrder: sql.raw("excluded.sort_order"),
               deletedAt: sql.raw("excluded.deleted_at"),
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
               updatedAt: sql.raw("excluded.updated_at"),

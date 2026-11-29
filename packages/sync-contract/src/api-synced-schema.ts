@@ -220,6 +220,33 @@ export const outletProducts = sqliteTable(
   ]
 );
 
+export const productVariants = sqliteTable(
+  "product_variants",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id),
+    name: text("name").notNull(),
+    priceMinorUnits: integer("price_minor_units").notNull(),
+    sku: text("sku").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...apiSyncColumns(),
+  },
+  (table) => [
+    index("product_variants_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
+    index("product_variants_product_idx").on(table.productId),
+  ]
+);
+
 export const modifierGroups = sqliteTable(
   "modifier_groups",
   {
@@ -378,6 +405,7 @@ export const orderItems = sqliteTable(
       .notNull()
       .references(() => outlets.id),
     productId: text("product_id"),
+    variantId: text("variant_id"),
     productName: text("product_name").notNull(),
     quantity: integer("quantity").notNull(),
     unitPriceMinorUnits: integer("unit_price_minor_units").notNull(),
