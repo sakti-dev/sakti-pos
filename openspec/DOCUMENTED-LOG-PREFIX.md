@@ -267,6 +267,7 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [INVENTORY:ADJUSTMENT_CREATED]` | `db/inventory.ts` — penyesuaian persisted + delta applied, includes `targetId`, `qtyDelta`, `reason` |
 | `[JS] [INVENTORY:STOCK_SEEDED]` | `db/inventory.ts` — product form seeded the initial balance on tracking start, includes `targetId`, `targetType`, `initialQty` |
 | `[JS] [INVENTORY:STOCK_STEP_FAILED]` | `pages/catalog/product-form.tsx` — a stock step failed after the product was saved (non-blocking), includes `error` |
+| `[JS] [POS:PRODUCT_HYDRATE_VARIANTS_STARTED/ROWS/DONE/FAILED]` | `pages/catalog/product-form.tsx` — edit-mode variant draft hydration: fetch start, row count/names, store length + toggle state after set, or failure |
 | `[JS] [POS:PRODUCT_SAVE_STARTED]` | `pages/catalog/product-form.tsx` — save flow begins, includes `mode`, `stock_mode`, `stock_level`, `variant_groups` |
 | `[JS] [POS:PRODUCT_PERSISTED]` | `pages/catalog/product-form.tsx` — product row written, includes `product_id`, `kind` (create/update) |
 | `[JS] [POS:PMG_SAVED]` | `pages/catalog/product-form.tsx` — variant-group links applied, includes `product_id`, `groups` |

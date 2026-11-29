@@ -331,8 +331,13 @@ export default function ProductFormPage() {
         .catch(() => undefined);
       // Variant drafts: hydrated from the product's own variants — the
       // toggle is on iff the product sells per variant.
+      logger.info("product_hydrate_variants_started", { id });
       getProductVariants(id)
         .then((rows) => {
+          logger.info("product_hydrate_variants_rows", {
+            count: rows.length,
+            names: rows.map((r) => r.name).join(","),
+          });
           setVariantDrafts(
             rows.map((r) => ({
               id: r.id,
@@ -341,8 +346,17 @@ export default function ProductFormPage() {
             }))
           );
           setVariantsEnabled(rows.length > 0);
+          logger.info("product_hydrate_variants_done", {
+            enabled: rows.length > 0,
+            store_len: variantDrafts.length,
+            enabled_now: variantsEnabled(),
+          });
         })
-        .catch(() => undefined);
+        .catch((error) => {
+          logger.error("product_hydrate_variants_failed", {
+            error: String(error),
+          });
+        });
       const row = existing();
       setName(row?.name ?? "");
       setCategory(row?.categoryId ?? "");
