@@ -34,7 +34,7 @@ import {
   NumberFieldInput,
   NumberFieldLabel,
 } from "~/components/ui/number-field";
-import { RadioGroup, RadioOption } from "~/components/ui/radio-group";
+import { TabButton } from "~/components/ui/tabs";
 import {
   TextField,
   TextFieldInput,
@@ -704,24 +704,41 @@ export default function ProductFormPage() {
                 <Show when={stockMode() === "limited"}>
                   <div class="flex flex-col gap-3">
                     <Show when={selectedGroupIds().length > 0}>
-                      <RadioGroup
-                        onChange={(v) => {
-                          setStockLevel(v as "product" | "variant");
-                          setStokHighlight(false);
-                        }}
-                        value={stockLevel()}
-                      >
-                        <RadioOption
-                          description="Satu stok untuk produk — varian hanya pilihan sajian (mis. Hot/Ice)"
-                          label="Per produk"
-                          value="product"
-                        />
-                        <RadioOption
-                          description="Tiap varian punya stok sendiri (mis. per rasa)"
-                          label="Per varian"
-                          value="variant"
-                        />
-                      </RadioGroup>
+                      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <TabButton
+                          active={stockLevel() === "product"}
+                          class="flex-col items-start gap-1 px-3 py-2.5 text-left"
+                          onClick={() => {
+                            setStockLevel("product");
+                            setStokHighlight(false);
+                          }}
+                          tone="accent"
+                        >
+                          <span class="font-medium text-body-sm">
+                            Per produk
+                          </span>
+                          <span class="text-caption text-muted-foreground">
+                            Satu stok — varian cuma pilihan sajian (mis.
+                            Hot/Ice)
+                          </span>
+                        </TabButton>
+                        <TabButton
+                          active={stockLevel() === "variant"}
+                          class="flex-col items-start gap-1 px-3 py-2.5 text-left"
+                          onClick={() => {
+                            setStockLevel("variant");
+                            setStokHighlight(false);
+                          }}
+                          tone="accent"
+                        >
+                          <span class="font-medium text-body-sm">
+                            Per varian
+                          </span>
+                          <span class="text-caption text-muted-foreground">
+                            Tiap varian punya stok sendiri (mis. per rasa)
+                          </span>
+                        </TabButton>
+                      </div>
                     </Show>
 
                     <Show when={stockLevel() === "variant"}>
