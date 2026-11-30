@@ -920,11 +920,6 @@ export const diningZones = sqliteTable(
       .references(() => merchants.id),
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
-    /** Floor-plan box, in percent of the board canvas. */
-    x: real("x").notNull().default(0),
-    y: real("y").notNull().default(0),
-    width: real("width").notNull().default(100),
-    height: real("height").notNull().default(30),
     ...apiSyncColumns(),
   },
   (table) => [
@@ -947,8 +942,7 @@ export const diningTables = sqliteTable(
     shape: text("shape", { enum: ["circle", "rect"] })
       .notNull()
       .default("rect"),
-    seats: integer("seats").notNull().default(4),
-    /** Position on the board canvas, in percent. */
+    /** Position on the zone canvas, in percent. */
     x: real("x").notNull().default(0),
     y: real("y").notNull().default(0),
     sortOrder: integer("sort_order").notNull().default(0),
