@@ -11,6 +11,23 @@ const rupiah = new Intl.NumberFormat("id-ID", {
  * @example fmtRupiah(68_000) → "Rp 68.000"
  * @example fmtRupiah(68_000, { prefix: false }) → "68.000"
  */
+/** Price line for listing rows: variant products keep 0 on the parent
+    row — render the variant price range instead (one price when all
+    variants share it, a span otherwise). */
+export function productPriceLine(
+  product: { priceMinorUnits: number },
+  range?: { min: number; max: number; count: number }
+): string {
+  if (product.priceMinorUnits === 0 && range && range.count > 0) {
+    const min = formatRupiah(range.min / 100);
+    if (range.min === range.max) {
+      return min;
+    }
+    return `${min} - ${formatRupiah(range.max / 100)}`;
+  }
+  return formatRupiah(product.priceMinorUnits / 100);
+}
+
 export const formatRupiah = (
   n: number,
   { prefix = true }: { prefix?: boolean } = {}

@@ -23,7 +23,7 @@ export const ProductGrid = (props: ProductGridProps) => {
         <For each={props.products}>
           {(p) => (
             <button
-              aria-label={`${p.name} ${formatRupiah(p.price)}`}
+              aria-label={`${p.name} ${p.priceDisplay ?? formatRupiah(p.price)}`}
               class="group relative aspect-square cursor-pointer overflow-hidden rounded-2xl bg-muted transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover active:scale-[0.97]"
               onClick={() => props.onAdd(p.id)}
               type="button"
@@ -41,7 +41,7 @@ export const ProductGrid = (props: ProductGridProps) => {
                   {p.name}
                 </div>
                 <div class="font-semibold text-body-sm text-white/90 tabular-nums tracking-snug [text-shadow:0_1px_3px_rgba(0,0,0,0.4)]">
-                  {formatRupiah(p.price)}
+                  {p.priceDisplay ?? formatRupiah(p.price)}
                 </div>
               </div>
 

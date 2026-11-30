@@ -26,12 +26,15 @@ import {
   getProductModifierGroups,
   type ModifierGroupRow,
 } from "~/db/modifier-groups";
-import { getProductVariants } from "~/db/product-variants";
+import {
+  getVariantPriceRanges,
+  getProductVariants,
+} from "~/db/product-variants";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import type { DraftOrder } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { LineModifier, Product } from "~/lib/sales/types";
-import { formatRupiah } from "~/lib/utils";
+import { formatRupiah, productPriceLine } from "~/lib/utils";
 import { CartList } from "./components/cart-list";
 import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
@@ -70,6 +73,8 @@ export default function CashRegisterPage() {
   const [categories] = createResource(getCategories);
   const [productRows] = createResource(() => getProducts());
 
+  const [variantRanges] = createResource(getVariantPriceRanges);
+
   const cart = sale.getCart;
 
   const categoryNames = () => {
@@ -87,6 +92,10 @@ export default function CashRegisterPage() {
       imageAssetId: row.imageAssetId,
       name: row.name,
       price: row.priceMinorUnits / 100,
+      priceDisplay: productPriceLine(
+        row,
+        variantRanges()?.get(row.id)
+      ),
     }));
 
   const filteredByCat = (cat: string) => {

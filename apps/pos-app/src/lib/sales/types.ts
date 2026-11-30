@@ -19,6 +19,9 @@ export interface Product {
   readonly imageAssetId: string | null;
   readonly name: string;
   readonly price: number;
+  /** Pre-rendered price line for variant products (range) — the grid
+      shows this instead of the raw parent price (0 by convention). */
+  readonly priceDisplay?: string;
 }
 
 /** One chosen modifier option on a cart line (catalog snapshot at add
