@@ -49,53 +49,26 @@ export async function listDiningTables(): Promise<DiningTableRow[]> {
     .orderBy(asc(TABLE.diningTables.sortOrder), asc(TABLE.diningTables.id));
 }
 
-/** Staged editor state for one save. Absent id = insert. */
-export interface DiningZoneDraft {
-  readonly height: number;
+/** Staged editor state for one save. Absent id = insert. `key` is the
+    editor's staged identity; tables reference their zone by that key and
+    the save resolves it to the real id (existing or newly inserted). */
+export interface DiningZoneSave {
   readonly id?: string;
+  readonly key: string;
   readonly name: string;
   readonly sortOrder: number;
-  readonly width: number;
-  readonly x: number;
-  readonly y: number;
 }
 
-export interface DiningTableDraft {
+export interface DiningTableSave {
   readonly id?: string;
+  readonly key: string;
+  /** Staged zone key — resolved to dining_zones.id by this save. */
+  readonly zoneKey: string | null;
   readonly label: string;
-  readonly seats: number;
   readonly shape: "circle" | "rect";
   readonly sortOrder: number;
   readonly x: number;
   readonly y: number;
-  readonly zoneId?: string | null;
-}
-
-/** Commit the editor's staged layout in one transaction: removed rows
-    soft-delete, new rows insert, changed rows update. */
-export async function saveDiningLayout(
-  zones: readonly DiningZoneDraft[],
-  tables: readonly DiningTableDraft[]
-): Promise<void> {
-  const merchantId = currentMerchantId();
-  if (!merchantId) {
-    throw new Error("saveDiningLayout: no active merchant");
-  }
-  const now = dayjs().toISOString();
-
-  await getSyncClient().writeTransaction(db, async (tx) => {
-    const existingZones = await tx
-      .select()
-      .from(TABLE.diningZones)
-      .where(liveZonesWhere(merchantId));
-    const existingTables = await tx
-      .select()
-      .from(TABLE.diningTables)
-      .where(liveTablesWhere(merchantId));
-
-    await applyZoneDrafts(tx, merchantId, now, existingZones, zones);
-    await applyTableDrafts(tx, merchantId, now, existingTables, tables);
-  });
 }
 
 async function softDeleteRemoved(
@@ -117,153 +90,161 @@ async function softDeleteRemoved(
   }
 }
 
-async function applyZoneDrafts(
-  tx: DiningTx,
-  merchantId: string,
-  now: string,
-  existing: DiningZoneRow[],
-  drafts: readonly DiningZoneDraft[]
+/** Commit the editor's staged layout in one transaction: removed rows
+    soft-delete, new rows insert, changed rows update, and every table's
+    staged zone key resolves to the real zone id. */
+export async function saveDiningLayout(
+  zones: readonly DiningZoneSave[],
+  tables: readonly DiningTableSave[]
 ): Promise<void> {
-  const wanted = new Set(drafts.flatMap((d) => (d.id ? [d.id] : [])));
-  await softDeleteRemoved(
-    tx,
-    TABLE.diningZones,
-    existing.filter((row) => !wanted.has(row.id)),
-    now
-  );
-
-  for (const draft of drafts) {
-    const current = draft.id
-      ? existing.find((r) => r.id === draft.id)
-      : undefined;
-    const unchanged =
-      current != null &&
-      current.name === draft.name &&
-      current.sortOrder === draft.sortOrder &&
-      current.x === draft.x &&
-      current.y === draft.y &&
-      current.width === draft.width &&
-      current.height === draft.height;
-    if (unchanged) {
-      continue;
-    }
-    if (draft.id) {
-      await tx
-        .update(TABLE.diningZones)
-        .set({
-          name: draft.name,
-          sortOrder: draft.sortOrder,
-          x: draft.x,
-          y: draft.y,
-          width: draft.width,
-          height: draft.height,
-          updatedAt: now,
-          isSynced: false,
-        })
-        .where(eq(TABLE.diningZones.id, draft.id));
-      await getSyncClient().enqueueChange(tx, {
-        operation: "update",
-        rowId: draft.id,
-        table: TABLE.diningZones,
-      });
-    } else {
-      const [row] = await tx
-        .insert(TABLE.diningZones)
-        .values({
-          merchantId,
-          name: draft.name,
-          sortOrder: draft.sortOrder,
-          x: draft.x,
-          y: draft.y,
-          width: draft.width,
-          height: draft.height,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-      await getSyncClient().enqueueChange(tx, {
-        operation: "insert",
-        rowId: row.id,
-        table: TABLE.diningZones,
-      });
-    }
+  const merchantId = currentMerchantId();
+  if (!merchantId) {
+    throw new Error("saveDiningLayout: no active merchant");
   }
-}
+  const now = dayjs().toISOString();
 
-async function applyTableDrafts(
-  tx: DiningTx,
-  merchantId: string,
-  now: string,
-  existing: DiningTableRow[],
-  drafts: readonly DiningTableDraft[]
-): Promise<void> {
-  const wanted = new Set(drafts.flatMap((d) => (d.id ? [d.id] : [])));
-  await softDeleteRemoved(
-    tx,
-    TABLE.diningTables,
-    existing.filter((row) => !wanted.has(row.id)),
-    now
-  );
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    const existingZones = await tx
+      .select()
+      .from(TABLE.diningZones)
+      .where(liveZonesWhere(merchantId));
+    const existingTables = await tx
+      .select()
+      .from(TABLE.diningTables)
+      .where(liveTablesWhere(merchantId));
 
-  for (const draft of drafts) {
-    const current = draft.id
-      ? existing.find((r) => r.id === draft.id)
-      : undefined;
-    const unchanged =
-      current != null &&
-      current.zoneId === (draft.zoneId ?? null) &&
-      current.label === draft.label &&
-      current.shape === draft.shape &&
-      current.seats === draft.seats &&
-      current.x === draft.x &&
-      current.y === draft.y &&
-      current.sortOrder === draft.sortOrder;
-    if (unchanged) {
-      continue;
+    // key → id for zones that already exist
+    const zoneIdByKey = new Map<string, string>();
+    for (const draft of zones) {
+      if (draft.id) {
+        zoneIdByKey.set(draft.key, draft.id);
+      }
     }
-    if (draft.id) {
-      await tx
-        .update(TABLE.diningTables)
-        .set({
-          zoneId: draft.zoneId ?? null,
-          label: draft.label,
-          shape: draft.shape,
-          seats: draft.seats,
-          x: draft.x,
-          y: draft.y,
-          sortOrder: draft.sortOrder,
-          updatedAt: now,
-          isSynced: false,
-        })
-        .where(eq(TABLE.diningTables.id, draft.id));
-      await getSyncClient().enqueueChange(tx, {
-        operation: "update",
-        rowId: draft.id,
-        table: TABLE.diningTables,
-      });
-    } else {
-      const [row] = await tx
-        .insert(TABLE.diningTables)
-        .values({
-          merchantId,
-          zoneId: draft.zoneId ?? null,
-          label: draft.label,
-          shape: draft.shape,
-          seats: draft.seats,
-          x: draft.x,
-          y: draft.y,
-          sortOrder: draft.sortOrder,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-      await getSyncClient().enqueueChange(tx, {
-        operation: "insert",
-        rowId: row.id,
-        table: TABLE.diningTables,
-      });
+
+    const wantedZoneIds = new Set(zones.flatMap((z) => (z.id ? [z.id] : [])));
+    await softDeleteRemoved(
+      tx,
+      TABLE.diningZones,
+      existingZones.filter((row) => !wantedZoneIds.has(row.id)),
+      now
+    );
+
+    for (const draft of zones) {
+      const current = draft.id
+        ? existingZones.find((r) => r.id === draft.id)
+        : undefined;
+      const unchanged =
+        current != null &&
+        current.name === draft.name &&
+        current.sortOrder === draft.sortOrder;
+      if (unchanged) {
+        continue;
+      }
+      if (draft.id) {
+        await tx
+          .update(TABLE.diningZones)
+          .set({
+            name: draft.name,
+            sortOrder: draft.sortOrder,
+            updatedAt: now,
+            isSynced: false,
+          })
+          .where(eq(TABLE.diningZones.id, draft.id));
+        await getSyncClient().enqueueChange(tx, {
+          operation: "update",
+          rowId: draft.id,
+          table: TABLE.diningZones,
+        });
+      } else {
+        const [row] = await tx
+          .insert(TABLE.diningZones)
+          .values({
+            merchantId,
+            name: draft.name,
+            sortOrder: draft.sortOrder,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        zoneIdByKey.set(draft.key, row.id);
+        await getSyncClient().enqueueChange(tx, {
+          operation: "insert",
+          rowId: row.id,
+          table: TABLE.diningZones,
+        });
+      }
     }
-  }
+
+    const wantedTableIds = new Set(
+      tables.flatMap((t) => (t.id ? [t.id] : []))
+    );
+    await softDeleteRemoved(
+      tx,
+      TABLE.diningTables,
+      existingTables.filter((row) => !wantedTableIds.has(row.id)),
+      now
+    );
+
+    for (const draft of tables) {
+      const zoneId = draft.zoneKey
+        ? (zoneIdByKey.get(draft.zoneKey) ?? null)
+        : null;
+      const current = draft.id
+        ? existingTables.find((r) => r.id === draft.id)
+        : undefined;
+      const unchanged =
+        current != null &&
+        current.zoneId === zoneId &&
+        current.label === draft.label &&
+        current.shape === draft.shape &&
+        current.x === draft.x &&
+        current.y === draft.y &&
+        current.sortOrder === draft.sortOrder;
+      if (unchanged) {
+        continue;
+      }
+      if (draft.id) {
+        await tx
+          .update(TABLE.diningTables)
+          .set({
+            zoneId,
+            label: draft.label,
+            shape: draft.shape,
+            x: draft.x,
+            y: draft.y,
+            sortOrder: draft.sortOrder,
+            updatedAt: now,
+            isSynced: false,
+          })
+          .where(eq(TABLE.diningTables.id, draft.id));
+        await getSyncClient().enqueueChange(tx, {
+          operation: "update",
+          rowId: draft.id,
+          table: TABLE.diningTables,
+        });
+      } else {
+        const [row] = await tx
+          .insert(TABLE.diningTables)
+          .values({
+            merchantId,
+            zoneId,
+            label: draft.label,
+            shape: draft.shape,
+            x: draft.x,
+            y: draft.y,
+            sortOrder: draft.sortOrder,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        await getSyncClient().enqueueChange(tx, {
+          operation: "insert",
+          rowId: row.id,
+          table: TABLE.diningTables,
+        });
+      }
+    }
+  });
 }
 
 /** One held tab on the board. */

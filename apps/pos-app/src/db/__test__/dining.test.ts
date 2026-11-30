@@ -9,16 +9,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 interface ZoneRow {
   createdAt: string;
   deletedAt: string | null;
-  height: number;
   id: string;
   isSynced: boolean;
   merchantId: string;
   name: string;
   sortOrder: number;
   updatedAt: string;
-  width: number;
-  x: number;
-  y: number;
 }
 
 interface TableRow {
@@ -28,7 +24,6 @@ interface TableRow {
   isSynced: boolean;
   label: string;
   merchantId: string;
-  seats: number;
   shape: "circle" | "rect";
   sortOrder: number;
   updatedAt: string;
@@ -223,10 +218,6 @@ const zone = (over: Partial<ZoneRow> & { id: string }): ZoneRow => ({
   merchantId: "merchant-1",
   name: "Lantai 1",
   sortOrder: 0,
-  x: 0,
-  y: 0,
-  width: 100,
-  height: 30,
   deletedAt: null,
   isSynced: true,
   createdAt: "",
@@ -239,7 +230,6 @@ const table = (over: Partial<TableRow> & { id: string }): TableRow => ({
   zoneId: "z-1",
   label: "M1",
   shape: "circle",
-  seats: 4,
   x: 0,
   y: 0,
   sortOrder: 0,
@@ -308,35 +298,25 @@ describe("saveDiningLayout", () => {
 
     const { saveDiningLayout } = await import("../dining");
     await saveDiningLayout(
-      // z-old removed, z-new added
-      [
-        {
-          id: "z-keep",
-          name: "Lantai 1",
-          sortOrder: 0,
-          x: 0,
-          y: 0,
-          width: 100,
-          height: 40,
-        },
-      ],
+      // z-old removed; z-keep kept (staged key = its id)
+      [{ id: "z-keep", key: "z-keep", name: "Lantai 1", sortOrder: 0 }],
       [
         // t-old removed; t-move moved; t-new added without an id
         {
           id: "t-move",
-          zoneId: "z-keep",
+          key: "t-move",
+          zoneKey: "z-keep",
           label: "M2",
           shape: "circle",
-          seats: 4,
           x: 40,
           y: 30,
           sortOrder: 1,
         },
         {
-          zoneId: "z-keep",
+          key: "k-m3",
+          zoneKey: "z-keep",
           label: "M3",
           shape: "rect",
-          seats: 2,
           x: 70,
           y: 30,
           sortOrder: 2,
@@ -345,14 +325,12 @@ describe("saveDiningLayout", () => {
     );
 
     expect(zoneStore.find((z) => z.id === "z-old")!.deletedAt).not.toBeNull();
-    expect(
-      zoneStore.some((z) => z.name === "Lantai 1" && z.height === 40)
-    ).toBe(true);
     expect(tableStore.find((t) => t.id === "t-old")!.deletedAt).not.toBeNull();
     expect(tableStore.find((t) => t.id === "t-move")!.x).toBe(40);
     const added = tableStore.find((t) => t.label === "M3");
     expect(added).toBeDefined();
     expect(added!.deletedAt).toBeNull();
+    expect(added!.zoneId).toBe("z-keep");
     // every touched row enqueued for sync
     expect(enqueued).toContain("z-old");
     expect(enqueued).toContain("t-move");

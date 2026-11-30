@@ -1,13 +1,21 @@
-import { createResource, createSignal, For, type JSX, Show } from "solid-js";
+import {
+  createEffect,
+  createResource,
+  createSignal,
+  For,
+  type JSX,
+  Show,
+} from "solid-js";
 import {
   getTableBoardState,
   listDiningTables,
   listDiningZones,
 } from "~/db/dining";
 import { formatRupiah } from "~/lib/utils";
+import { TableToken } from "./table-token";
+import { ZonePickerDialog } from "./zone-picker-dialog";
 
 type DiningTable = Awaited<ReturnType<typeof listDiningTables>>[number];
-type BoardState = Awaited<ReturnType<typeof getTableBoardState>>;
 
 interface FloorPlanBoardProps {
   /** board = operational surface (tab counts, bill flags); select =
@@ -17,152 +25,119 @@ interface FloorPlanBoardProps {
   readonly onPick?: (tableId: string) => void;
 }
 
-const ORDER_NUMBER_RE = /^\d{4}-\d{2}-\d{2}/;
-
-const tableLine = (table: DiningTable, boardState: BoardState): string => {
-  const state = boardState.get(table.id);
-  if (!state || state.tabCount === 0) {
-    return `${table.seats} kursi`;
-  }
-  const total = formatRupiah(state.totalMinorUnits / 100);
-  if (state.billRequested) {
-    return "Minta bill";
-  }
-  if (state.tabCount === 1) {
-    const label = state.tabs[0]?.label;
-    return label && !ORDER_NUMBER_RE.test(label)
-      ? `${label} · ${total}`
-      : total;
-  }
-  return `${state.tabCount} tab · ${total}`;
-};
-
-/** The dining floor plan. One component, two modes: the operational board
-    (Transaksi) and the read-only picker (hold form) share the exact same
-    rendering, so there is never a second layout to keep in sync. */
+/** The dining floor plan — one canvas per zone (switched via the zone
+ *  picker), content auto-fitted to the furthest table so the usage page
+ *  never scrolls. One component, two modes: never a second layout. */
 export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   const [zones] = createResource(listDiningZones);
   const [tables] = createResource(listDiningTables);
   const [boardState] = createResource(getTableBoardState);
-  const [activeZone, setActiveZone] = createSignal<string>("all");
+  const [activeZoneId, setActiveZoneId] = createSignal<string | null>(null);
+  const [pickerOpen, setPickerOpen] = createSignal(false);
 
-  const zoneTables = (zoneId: string): DiningTable[] =>
-    (tables() ?? []).filter((t) => t.zoneId === zoneId);
+  createEffect(() => {
+    const list = zones() ?? [];
+    if (list.length > 0 && !list.some((z) => z.id === activeZoneId())) {
+      setActiveZoneId(list[0]!.id);
+    }
+  });
+
+  const activeZone = () => zones()?.find((z) => z.id === activeZoneId());
+  const zoneTables = (): DiningTable[] =>
+    (tables() ?? []).filter((t) => t.zoneId === activeZoneId());
+
+  /** Smart dimensions: remap the furthest table to fill the viewport —
+      bound = furthest position + allowance, floored so sparse zones still
+      spread. No scrolling on the usage page. */
+  const boundX = () => Math.max(55, ...zoneTables().map((t) => t.x + 14));
+  const boundY = () => Math.max(55, ...zoneTables().map((t) => t.y + 14));
 
   return (
     <div class="flex min-h-0 flex-1 flex-col gap-3">
-      {/* Zone tabs — filter for long warungs (3 floors), never a scroll hunt */}
-      <div class="scrollbar-none flex gap-2 overflow-x-auto pb-1">
+      <Show
+        fallback={
+          <p class="text-body-sm text-muted-foreground">
+            Belum ada zona — atur di Menu Utama → Meja.
+          </p>
+        }
+        when={(zones()?.length ?? 0) > 0}
+      >
         <button
-          class="shrink-0 rounded-full border px-3.5 py-1.5 font-semibold text-caption transition-colors"
-          classList={{
-            "border-primary bg-primary/10 text-primary": activeZone() === "all",
-            "border-border bg-card text-muted-foreground":
-              activeZone() !== "all",
-          }}
-          onClick={() => setActiveZone("all")}
+          class="flex w-full items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 font-semibold text-body-sm text-foreground"
+          data-testid="zone-switcher"
+          onClick={() => setPickerOpen(true)}
           type="button"
         >
-          Semua
+          {activeZone()?.name ?? "Pilih zona"}
+          <span class="text-caption text-muted-foreground">Ganti zona ▾</span>
         </button>
-        <For each={zones()}>
-          {(zone) => (
-            <button
-              class="shrink-0 rounded-full border px-3.5 py-1.5 font-semibold text-caption transition-colors"
-              classList={{
-                "border-primary bg-primary/10 text-primary":
-                  activeZone() === zone.id,
-                "border-border bg-card text-muted-foreground":
-                  activeZone() !== zone.id,
-              }}
-              onClick={() => setActiveZone(zone.id)}
-              type="button"
-            >
-              {zone.name}
-            </button>
-          )}
-        </For>
-      </div>
 
-      {/* Canvas — percent positions, scrollable for stacked floors */}
-      <div class="scrollbar-none min-h-0 flex-1 overflow-y-auto">
-        <div class="relative min-h-[320px] w-full">
-          <Show
-            fallback={
-              <div class="grid h-40 place-items-center text-body-sm text-muted-foreground">
-                Belum ada meja — atur di Menu Utama → Meja.
-              </div>
-            }
-            when={(tables() ?? []).length > 0}
+        <div class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border">
+          <div
+            class="relative h-full w-full"
+            style={{
+              "background-image":
+                "linear-gradient(var(--muted) 1px, transparent 1px), linear-gradient(90deg, var(--muted) 1px, transparent 1px)",
+              "background-size": "44px 44px",
+            }}
           >
-            <For each={zones()}>
-              {(zone) => (
-                <Show when={activeZone() === "all" || activeZone() === zone.id}>
-                  <div
-                    class="absolute rounded-2xl border border-border/80 border-dashed bg-muted/30"
-                    style={{
-                      left: `${zone.x}%`,
-                      top: `${zone.y}%`,
-                      width: `${zone.width}%`,
-                      height: `${zone.height}%`,
-                    }}
-                  >
-                    <span class="absolute -top-2 left-3 rounded-full border border-border bg-card px-2 py-0.5 font-semibold text-[10px] text-muted-foreground uppercase">
-                      {zone.name}
-                    </span>
-                    <For each={zoneTables(zone.id)}>
-                      {(table) => {
-                        const state = () => boardState()?.get(table.id);
-                        return (
-                          <button
-                            aria-label={`${table.label} ${tableLine(table, boardState() ?? new Map())}`}
-                            class="absolute flex flex-col items-center justify-center rounded-full border-1.5 text-center transition-transform duration-150 active:scale-95"
-                            classList={{
-                              "rounded-full": table.shape === "circle",
-                              "rounded-xl": table.shape === "rect",
-                              "border-dashed border-muted-foreground/50 bg-transparent text-muted-foreground":
-                                !state() || state()!.tabCount === 0,
-                              "border-success bg-success/10 text-foreground":
-                                (state()?.tabCount ?? 0) > 0 &&
-                                !state()?.billRequested,
-                              "border-destructive bg-destructive/10 text-foreground ring-2 ring-destructive/20":
-                                state()?.billRequested === true,
-                            }}
-                            onClick={() => props.onPick?.(table.id)}
-                            style={{
-                              left: `${table.x}%`,
-                              top: `${table.y}%`,
-                              width: table.shape === "circle" ? "72px" : "96px",
-                              height:
-                                table.shape === "circle" ? "72px" : "60px",
-                            }}
-                            type="button"
-                          >
-                            <span class="font-bold text-body-sm leading-tight">
-                              {table.label}
-                            </span>
-                            <span
-                              classList={{
-                                "text-[10px]": true,
-                                "text-success font-semibold":
-                                  (state()?.tabCount ?? 0) > 0,
-                                "text-destructive font-semibold":
-                                  state()?.billRequested === true,
-                              }}
-                            >
-                              {tableLine(table, boardState() ?? new Map())}
-                            </span>
-                          </button>
-                        );
-                      }}
-                    </For>
-                  </div>
-                </Show>
-              )}
-            </For>
-          </Show>
+            <Show
+              fallback={
+                <div class="grid h-40 place-items-center text-body-sm text-muted-foreground">
+                  Zona kosong — belum ada meja di sini.
+                </div>
+              }
+              when={zoneTables().length > 0}
+            >
+              <For each={zoneTables()}>
+                {(table) => {
+                  const state = () => boardState()?.get(table.id);
+                  const status = () => {
+                    const s = state();
+                    if (!s || s.tabCount === 0) {
+                      return "empty" as const;
+                    }
+                    return s.billRequested
+                      ? ("bill" as const)
+                      : ("occupied" as const);
+                  };
+                  const sub = () => {
+                    const s = state();
+                    if (!s || s.tabCount === 0) {
+                      return;
+                    }
+                    if (s.billRequested) {
+                      return "Minta bill";
+                    }
+                    return s.tabCount === 1
+                      ? formatRupiah(s.totalMinorUnits / 100)
+                      : `${s.tabCount} tab · ${formatRupiah(s.totalMinorUnits / 100)}`;
+                  };
+                  return (
+                    <TableToken
+                      label={table.label}
+                      onClick={() => props.onPick?.(table.id)}
+                      shape={table.shape}
+                      status={status()}
+                      sub={sub()}
+                      x={(table.x / boundX()) * 100}
+                      y={(table.y / boundY()) * 100}
+                    />
+                  );
+                }}
+              </For>
+            </Show>
+          </div>
         </div>
-      </div>
+      </Show>
+
+      <ZonePickerDialog
+        activeId={activeZoneId() ?? undefined}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(zoneId) => setActiveZoneId(zoneId)}
+        open={pickerOpen()}
+        zones={(zones() ?? []).map((z) => ({ id: z.id, name: z.name }))}
+      />
     </div>
   );
 }

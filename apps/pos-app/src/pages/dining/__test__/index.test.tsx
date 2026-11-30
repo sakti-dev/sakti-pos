@@ -1,25 +1,15 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 /**
- * The table layout editor: staged zone/table CRUD (add, rename, delete),
- * Simpan commits once through saveDiningLayout, Batal restores the last
- * saved layout. Drag positioning is pointer-math on real devices — the
- * tests pin the data flow, not the gesture math.
+ * Editor redesign: 1 canvas = 1 zone. Zone create/switch/delete lives in
+ * the header ZonePickerDialog (trash = cascade delete behind a confirm);
+ * the canvas holds only the active zone's tables; no seat spec anywhere.
+ * Drag/zoom gesture math stays device-side — the tests pin the data flow.
  */
 
 const savedZones = [
-  {
-    id: "z-1",
-    merchantId: "m",
-    name: "Indoor",
-    sortOrder: 0,
-    x: 0,
-    y: 0,
-    width: 100,
-    height: 50,
-    deletedAt: null,
-  },
+  { id: "z-1", merchantId: "m", name: "Indoor", sortOrder: 0, deletedAt: null },
 ];
 const savedTables = [
   {
@@ -28,7 +18,6 @@ const savedTables = [
     zoneId: "z-1",
     label: "M1",
     shape: "circle",
-    seats: 4,
     x: 10,
     y: 10,
     sortOrder: 0,
@@ -59,40 +48,102 @@ vi.mock("@solidjs/router", () => ({
   ),
 }));
 
+// ── matchMedia + ResizeObserver mocks ────────────────────────────
+// jsdom lacks both; corvu Dialog/Drawer (AdaptiveDialog) needs them.
+let mockMatches: Record<string, boolean> = {};
+
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", MockResizeObserver);
+
+const MIN_WIDTH_RE = /\(min-width:\s*([\d.]+)px\)/;
+
+const mockMatchMedia = (query: string): MediaQueryList => {
+  const match = query.match(MIN_WIDTH_RE);
+  const threshold = match
+    ? Number.parseFloat(match[1])
+    : Number.POSITIVE_INFINITY;
+  const matches = mockMatches[`${threshold}`] ?? false;
+  return {
+    matches,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  } as unknown as MediaQueryList;
+};
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", mockMatchMedia);
+  mockMatches = { "600": true, "768": true, "900": true, "1200": true };
+});
+
 const { DiningEditorPage } = await import("../index");
 
 describe("DiningEditorPage", () => {
+  beforeEach(() => {
+    saveDiningLayout.mock.calls.length = 0;
+  });
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  test("renders the saved layout", async () => {
+  test("renders the active zone's tables with the switcher in the header", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
-    // select the zone → its name becomes editable
-    fireEvent.click(screen.getByText("Indoor"));
-    expect(screen.getByDisplayValue("Indoor")).toBeTruthy();
+    expect(screen.getByTestId("zone-switcher")).toBeTruthy();
+    expect(screen.getAllByText("Indoor").length).toBeGreaterThan(0);
   });
 
-  test("add zone → rename → save commits the staged layout", async () => {
+  test("add zone via the picker dialog, save commits it", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
 
     fireEvent.click(screen.getByTestId("add-zone"));
-    const nameInput = screen.getByDisplayValue("Zona baru");
-    fireEvent.input(nameInput, { target: { value: "Teras" } });
+    await waitFor(() =>
+      expect(screen.baseElement.textContent).toContain("＋ Zona baru")
+    );
+    // portal content lives on document.body — assert via text and click
+    // through the testing-library query on the body container.
+    const createRow = document.body.querySelector(
+      '[data-testid="zone-create-row"]'
+    );
+    expect(createRow).toBeTruthy();
+    fireEvent.click(createRow as HTMLElement);
+    // dialog content lives in a corvu portal on document.body — query raw
+    const nameInput = document.body.querySelector(
+      '[placeholder="Misal: Indoor"]'
+    );
+    expect(nameInput).toBeTruthy();
+    fireEvent.input(nameInput as HTMLElement, {
+      target: { value: "Teras" },
+    });
+    const confirm = document.body.querySelector(
+      '[data-testid="zone-create-confirm"]'
+    );
+    expect(confirm).toBeTruthy();
+    fireEvent.click(confirm as HTMLElement);
+
+    await waitFor(() =>
+      expect(screen.getAllByText("Teras").length).toBeGreaterThan(0)
+    );
 
     fireEvent.click(screen.getByTestId("save-layout"));
-    await waitFor(() => expect(saveDiningLayout).toHaveBeenCalledTimes(1));
-    const [zonesArg, tablesArg] = saveDiningLayout.mock.calls[0] as unknown as [
+    await waitFor(() => expect(saveDiningLayout.mock.calls.length).toBe(1));
+    const [zonesArg] = saveDiningLayout.mock.calls[0] as unknown as [
       { name: string }[],
-      { label: string }[],
+      unknown,
     ];
-    expect(zonesArg.map((z) => z.name)).toContain("Teras");
-    expect(tablesArg.map((t) => t.label)).toContain("M1");
+    expect(zonesArg.map((z) => z.name)).toEqual(["Indoor", "Teras"]);
   });
 
-  test("add table gets the next auto label inside the selected zone", async () => {
+  test("add table lands in the active zone and saves", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
 
@@ -100,12 +151,12 @@ describe("DiningEditorPage", () => {
     expect(screen.getByText("M2")).toBeTruthy();
 
     fireEvent.click(screen.getByTestId("save-layout"));
-    await waitFor(() => expect(saveDiningLayout).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(saveDiningLayout.mock.calls.length).toBe(1));
     const [, tablesArg] = saveDiningLayout.mock.calls[0] as unknown as [
       unknown,
-      { label: string; zoneId: string | null }[],
+      { label: string; zoneKey: string | null }[],
     ];
-    expect(tablesArg.find((t) => t.label === "M2")?.zoneId).toBe("z-1");
+    expect(tablesArg.find((t) => t.label === "M2")?.zoneKey).toBe("z-1");
   });
 
   test("pinch on the canvas zooms the virtual surface", async () => {
@@ -138,7 +189,7 @@ describe("DiningEditorPage", () => {
 
     fireEvent.click(screen.getByTestId("cancel-layout"));
     expect(screen.queryByText("M2")).toBeNull();
-    expect(saveDiningLayout).not.toHaveBeenCalled();
+    expect(saveDiningLayout.mock.calls.length).toBe(0);
   });
 
   test("delete table removes it from the staged layout", async () => {
@@ -151,7 +202,7 @@ describe("DiningEditorPage", () => {
     expect(screen.queryByText("M1")).toBeNull();
 
     fireEvent.click(screen.getByTestId("save-layout"));
-    await waitFor(() => expect(saveDiningLayout).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(saveDiningLayout.mock.calls.length).toBe(1));
     const [, tablesArg] = saveDiningLayout.mock.calls[0] as unknown as [
       unknown,
       { label: string }[],

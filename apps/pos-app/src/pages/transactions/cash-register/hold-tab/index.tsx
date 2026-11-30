@@ -79,9 +79,7 @@ export function HoldTabPage(): JSX.Element {
               type="button"
             >
               <span class="flex-1 font-semibold text-body-sm text-foreground">
-                {pickedTable()
-                  ? `${pickedTable()!.label} · ${pickedTable()!.seats} kursi`
-                  : "Belum pilih meja"}
+                {pickedTable()?.label ?? "Belum pilih meja"}
               </span>
               <span class="font-semibold text-caption text-primary">
                 Pilih meja →

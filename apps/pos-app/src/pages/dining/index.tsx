@@ -1,7 +1,6 @@
 import { A } from "@solidjs/router";
 import {
   createEffect,
-  createMemo,
   createResource,
   createSignal,
   For,
@@ -11,6 +10,8 @@ import {
 import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
 import { ArrowLeftIcon } from "~/assets";
+import { TableToken } from "~/components/dining/table-token";
+import { ZonePickerDialog } from "~/components/dining/zone-picker-dialog";
 import { Button } from "~/components/ui/button";
 import {
   TextField,
@@ -29,26 +30,22 @@ const logger = createLogger({ domain: "DB", module: "dining_editor" });
 const TABLE_LABEL_RE = /^M(\d+)$/;
 
 interface ZoneStaged {
-  height: number;
   id?: string;
   key: string;
   name: string;
   sortOrder: number;
-  width: number;
-  x: number;
-  y: number;
 }
 
 interface TableStaged {
   id?: string;
   key: string;
   label: string;
-  seats: number;
   shape: "circle" | "rect";
   sortOrder: number;
   x: number;
   y: number;
-  zoneId: string | null;
+  /** staged zone key — resolved to the real id at save */
+  zoneKey: string | null;
 }
 
 const stagedKey = (): string => crypto.randomUUID();
@@ -119,60 +116,48 @@ export function DiningEditorPage(): JSX.Element {
     return { zones, tables };
   });
 
+  // zone geometry died with 1-canvas-1-zone: hydrate maps saved rows to
+  // staged entries keyed by their real id.
   const hydrate = () => {
     const loaded = load.latest;
     setZones(
       (loaded?.zones ?? []).map((z) => ({
-        key: stagedKey(),
-        height: z.height,
         id: z.id,
+        key: z.id,
         name: z.name,
         sortOrder: z.sortOrder,
-        width: z.width,
-        x: z.x,
-        y: z.y,
       }))
     );
     setTables(
       (loaded?.tables ?? []).map((t) => ({
         id: t.id,
-        key: stagedKey(),
+        key: t.id,
         label: t.label,
-        seats: t.seats,
         shape: t.shape,
         sortOrder: t.sortOrder,
         x: t.x,
         y: t.y,
-        zoneId: t.zoneId,
+        zoneKey: t.zoneId,
       }))
     );
-    setSelected(null);
   };
 
   const [zones, setZones] = createStore<ZoneStaged[]>([]);
   const [tables, setTables] = createStore<TableStaged[]>([]);
-  const [selected, setSelected] = createSignal<{
-    kind: "zone" | "table";
-    key: string;
-  } | null>(null);
+  const [activeKey, setActiveKey] = createSignal<string | null>(null);
+  const [pickerOpen, setPickerOpen] = createSignal(false);
 
   // hydrate once the load resource resolves
   createEffect(() => {
     if (load.state === "ready") {
       hydrate();
+      setActiveKey(zones[0]?.key ?? null);
     }
   });
 
-  const selectedZone = createMemo(() =>
-    selected()?.kind === "zone"
-      ? zones.find((z) => z.key === selected()!.key)
-      : undefined
-  );
-  const selectedTable = createMemo(() =>
-    selected()?.kind === "table"
-      ? tables.find((t) => t.key === selected()!.key)
-      : undefined
-  );
+  const activeZone = () => zones.find((z) => z.key === activeKey());
+  const zoneTables = () => tables.filter((t) => t.zoneKey === activeKey());
+  const selectedTable = () => tables.find((t) => t.key === selectedKey());
 
   const [canvasEl, setCanvasEl] = createSignal<HTMLElement | undefined>();
   const [containerEl, setContainerEl] = createSignal<HTMLElement | undefined>();
@@ -255,47 +240,7 @@ export function DiningEditorPage(): JSX.Element {
     y: 0,
   });
 
-  const zoneDrag = (key: string) =>
-    startPointerDrag({
-      canvas: canvasEl,
-      begin: (_dx, _dy) => {
-        const zone = zones.find((z) => z.key === key);
-        if (zone) {
-          setDragBase({ x: zone.x, y: zone.y });
-        }
-        setSelected({ kind: "zone", key });
-        logger.info("zone_drag_started", { key, mode: "move" });
-      },
-      move: (dx, dy) => {
-        const base = dragBase();
-        setZones((z) => z.key === key, { x: base.x + dx, y: base.y + dy });
-      },
-      end: (info) => {
-        logger.info("zone_drag_ended", { key, mode: "move", ...info });
-      },
-    });
-
-  const zoneResize = (key: string) =>
-    startPointerDrag({
-      canvas: canvasEl,
-      begin: (_dx, _dy) => {
-        const zone = zones.find((z) => z.key === key);
-        if (zone) {
-          setDragBase({ x: zone.width, y: zone.height });
-        }
-        logger.info("zone_drag_started", { key, mode: "resize" });
-      },
-      move: (dx, dy) => {
-        const base = dragBase();
-        setZones((z) => z.key === key, {
-          height: Math.max(10, base.y + dy),
-          width: Math.max(15, base.x + dx),
-        });
-      },
-      end: (info) => {
-        logger.info("zone_drag_ended", { key, mode: "resize", ...info });
-      },
-    });
+  const [selectedKey, setSelectedKey] = createSignal<string | null>(null);
 
   const tableDrag = (key: string) =>
     startPointerDrag({
@@ -305,7 +250,7 @@ export function DiningEditorPage(): JSX.Element {
         if (table) {
           setDragBase({ x: table.x, y: table.y });
         }
-        setSelected({ kind: "table", key });
+        setSelectedKey(key);
         logger.info("table_drag_started", { key });
       },
       move: (dx, dy) => {
@@ -317,29 +262,33 @@ export function DiningEditorPage(): JSX.Element {
       },
     });
 
-  const addZone = () => {
+  const createZone = (name: string) => {
     const key = stagedKey();
-    const sortOrder = zones.length;
-    setZones([
-      ...zones,
-      {
-        height: 30,
-        key,
-        name: "Zona baru",
-        sortOrder,
-        width: 90,
-        x: 5,
-        y: sortOrder * 34,
-      },
-    ]);
-    setSelected({ kind: "zone", key });
+    setZones([...zones, { key, name, sortOrder: zones.length }]);
+    setActiveKey(key);
+    logger.info("zone_created_staged", { key, name });
+  };
+
+  const deleteZone = (key: string) => {
+    const zone = zones.find((z) => z.key === key);
+    const removed = tables.filter((t) => t.zoneKey === key);
+    setZones(zones.filter((z) => z.key !== key));
+    setTables(tables.filter((t) => t.zoneKey !== key));
+    if (activeKey() === key) {
+      setActiveKey(zones.find((z) => z.key !== key)?.key ?? null);
+    }
+    logger.info("zone_deleted_staged", {
+      key,
+      name: zone?.name,
+      tables: removed.length,
+    });
   };
 
   const addTable = () => {
-    const zoneKey =
-      selected()?.kind === "zone" ? selected()!.key : zones[0]?.key;
-    const zone = zones.find((z) => z.key === zoneKey);
-    const zoneId = zone?.id ?? null;
+    const zoneKey = activeKey();
+    if (!zoneKey) {
+      return;
+    }
     const numbers = tables
       .map((t) => TABLE_LABEL_RE.exec(t.label)?.[1])
       .filter((n): n is string => n != null)
@@ -351,59 +300,47 @@ export function DiningEditorPage(): JSX.Element {
       {
         key,
         label: `M${next}`,
-        seats: 4,
         shape: "circle",
         sortOrder: tables.length,
         x: 40,
         y: 40,
-        zoneId,
+        zoneKey,
       },
     ]);
-    setSelected({ kind: "table", key });
+    setSelectedKey(key);
   };
 
-  const deleteSelected = () => {
-    const sel = selected();
-    if (!sel) {
+  const deleteSelectedTable = () => {
+    const key = selectedKey();
+    if (!key) {
       return;
     }
-    if (sel.kind === "table") {
-      const table = tables.find((t) => t.key === sel.key);
-      if (table?.id) {
-        logger.info("table_deleted_staged", { label: table.label });
-      }
-      setTables(tables.filter((t) => t.key !== sel.key));
-    } else {
-      setZones(zones.filter((z) => z.key !== sel.key));
-      // tables in a deleted zone become "Tanpa zona"
-      setTables((t) => t.zoneId === zones.find((z) => z.key === sel.key)?.id, {
-        zoneId: null,
-      });
+    const table = tables.find((t) => t.key === key);
+    if (table?.id) {
+      logger.info("table_deleted_staged", { label: table.label });
     }
-    setSelected(null);
+    setTables(tables.filter((t) => t.key !== key));
+    setSelectedKey(null);
   };
 
   const save = async () => {
     try {
       await saveDiningLayout(
         zones.map((z) => ({
-          height: z.height,
           id: z.id,
+          key: z.key,
           name: z.name,
           sortOrder: z.sortOrder,
-          width: z.width,
-          x: z.x,
-          y: z.y,
         })),
         tables.map((t) => ({
           id: t.id,
+          key: t.key,
           label: t.label,
-          seats: t.seats,
           shape: t.shape,
           sortOrder: t.sortOrder,
           x: t.x,
           y: t.y,
-          zoneId: t.zoneId,
+          zoneKey: t.zoneKey,
         }))
       );
       toast.success("Layout tersimpan");
@@ -411,8 +348,12 @@ export function DiningEditorPage(): JSX.Element {
         tables: tables.length,
         zones: zones.length,
       });
+      const prevActive = activeZone()?.name;
       await refetch();
       hydrate();
+      setActiveKey(
+        zones.find((z) => z.name === prevActive)?.key ?? zones[0]?.key ?? null
+      );
     } catch (error) {
       logger.error("layout_save_failed", error);
       toast.error(`Gagal menyimpan layout: ${String(error)}`);
@@ -421,6 +362,7 @@ export function DiningEditorPage(): JSX.Element {
 
   const cancel = () => {
     hydrate();
+    setActiveKey(zones[0]?.key ?? null);
   };
 
   return (
@@ -436,6 +378,18 @@ export function DiningEditorPage(): JSX.Element {
         <span class="font-bold font-display text-body-lg text-foreground">
           Editor Meja
         </span>
+        {/* zone switcher — right side, justify-between */}
+        <Show when={zones.length > 0}>
+          <button
+            class="ml-auto flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 font-semibold text-body-sm text-foreground"
+            data-testid="zone-switcher"
+            onClick={() => setPickerOpen(true)}
+            type="button"
+          >
+            {activeZone()?.name ?? "Pilih zona"}
+            <span class="text-muted-foreground">▾</span>
+          </button>
+        </Show>
         <div class="ml-auto flex gap-2">
           <Button
             data-testid="cancel-layout"
@@ -458,12 +412,11 @@ export function DiningEditorPage(): JSX.Element {
         </div>
       </div>
 
-      {/* Toolbar pinned under the header — buttons never scroll away */}
-      <div class="flex shrink-0 gap-2 border-border border-b bg-background px-3.5 py-2">
+      <div class="flex shrink-0 items-center gap-2 border-border border-b bg-background px-3.5 py-2">
         <Button
           data-testid="add-zone"
           look="outline"
-          onClick={addZone}
+          onClick={() => setPickerOpen(true)}
           size="sm"
           type="button"
         >
@@ -479,6 +432,9 @@ export function DiningEditorPage(): JSX.Element {
         >
           ＋ Meja
         </Button>
+        <span class="ml-auto text-caption text-muted-foreground">
+          {activeZone()?.name}
+        </span>
       </div>
 
       <div
@@ -486,12 +442,10 @@ export function DiningEditorPage(): JSX.Element {
         ref={setContainerEl}
         style={{ "touch-action": "pan-x pan-y" }}
       >
-        {/* Canvas — percent positions */}
-        {/* Virtual surface: big fixed area, stretches to at least the
-            viewport — percent positions stay proportionate at any size and
-            the board renders the same layout on any screen. */}
+        {/* Virtual surface for the ACTIVE zone — big fixed area, stretches
+            to at least the viewport; percent positions stay proportionate. */}
         <div
-          class="relative min-h-full min-w-full touch-pan-x touch-pan-y border-border border-r border-b border-dashed"
+          class="relative min-h-full min-w-full touch-pan-x touch-pan-y border-border border-r border-b"
           onPointerCancel={surfacePointerUp}
           onPointerDown={surfacePointerDown}
           onPointerMove={surfacePointerMove}
@@ -501,217 +455,121 @@ export function DiningEditorPage(): JSX.Element {
             height: `${CANVAS_BASE * canvasScale()}px`,
             width: `${CANVAS_BASE * canvasScale()}px`,
             "background-image":
-              "radial-gradient(circle at 1px 1px, rgba(128,128,128,.25) 1px, transparent 0)",
-            "background-size": `${22 * canvasScale()}px ${22 * canvasScale()}px`,
+              "linear-gradient(var(--muted) 1px, transparent 1px), linear-gradient(90deg, var(--muted) 1px, transparent 1px)",
+            "background-size": `${40 * canvasScale()}px ${40 * canvasScale()}px`,
           }}
         >
-          <For each={zones}>
-            {(zone) => (
-              <div
-                class="absolute touch-none rounded-2xl border border-dashed bg-muted/30"
-                classList={{
-                  "border-primary bg-primary/5": selected()?.key === zone.key,
-                  "border-border": selected()?.key !== zone.key,
-                }}
-                data-testid={`zone-${zone.name}`}
-                onPointerDown={(e) => {
-                  if ((e.target as HTMLElement).dataset.handle) {
-                    return;
-                  }
-                  if ((e.target as HTMLElement).dataset.tableDrag) {
-                    return;
-                  }
-                  zoneDrag(zone.key)(e);
-                }}
-                style={{
-                  left: `${zone.x}%`,
-                  top: `${zone.y}%`,
-                  width: `${zone.width}%`,
-                  height: `${zone.height}%`,
-                }}
-              >
-                <button
-                  class="absolute -top-2 left-3 rounded-full border border-border bg-card px-2 py-0.5 font-semibold text-[10px] text-muted-foreground uppercase"
-                  classList={{
-                    "border-primary text-primary": selected()?.key === zone.key,
-                  }}
-                  onClick={() => setSelected({ kind: "zone", key: zone.key })}
-                  type="button"
-                >
-                  {zone.name}
-                </button>
-                <span
-                  class="absolute -right-1.5 -bottom-1.5 h-4 w-4 touch-none rounded-sm border border-border bg-card"
-                  data-handle="resize"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    zoneResize(zone.key)(e);
-                  }}
-                />
-              </div>
-            )}
-          </For>
-          <For each={tables}>
+          <For each={zoneTables()}>
             {(table) => (
-              <button
-                class="absolute flex touch-none select-none flex-col items-center justify-center border-2 text-center"
-                classList={{
-                  "rounded-full border-primary bg-primary/10":
-                    selected()?.key === table.key && table.shape === "circle",
-                  "rounded-xl border-primary bg-primary/10":
-                    selected()?.key === table.key && table.shape === "rect",
-                  "rounded-full border-muted-foreground/60 bg-card":
-                    selected()?.key !== table.key && table.shape === "circle",
-                  "rounded-xl border-muted-foreground/60 bg-card":
-                    selected()?.key !== table.key && table.shape === "rect",
-                }}
-                data-table-drag="true"
-                data-testid={`table-${table.label}`}
-                onClick={() => setSelected({ kind: "table", key: table.key })}
+              <TableToken
+                label={table.label}
+                onClick={() => setSelectedKey(table.key)}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   tableDrag(table.key)(e);
                 }}
-                style={{
-                  left: `${table.x}%`,
-                  top: `${table.y}%`,
-                  width: table.shape === "circle" ? "72px" : "96px",
-                  height: table.shape === "circle" ? "72px" : "60px",
-                }}
-                type="button"
-              >
-                <span class="font-bold text-body-sm">{table.label}</span>
-              </button>
+                selected={selectedKey() === table.key}
+                shape={table.shape}
+                status="neutral"
+                x={table.x}
+                y={table.y}
+              />
             )}
           </For>
+          <Show when={zones.length > 0 && zoneTables().length === 0}>
+            <div class="grid h-32 place-items-center text-body-sm text-muted-foreground">
+              Zona kosong — ＋ Meja untuk mulai
+            </div>
+          </Show>
         </div>
       </div>
 
-      {/* Property panel for the selection — pinned to the bottom, height
-          follows the active form; scrolls internally if it ever exceeds
-          the space the canvas gives up. */}
+      {/* Property panel — pinned bottom, height follows the form mode */}
       <div class="scrollbar-none max-h-[46vh] shrink-0 overflow-y-auto border-border border-t bg-background px-3.5 py-3">
         <Show
           fallback={
             <p class="text-caption text-muted-foreground">
-              Pilih zona atau meja untuk mengatur — geser langsung di kanvas;
-              tarik pojok zona untuk resize.
+              Ketuk meja untuk mengatur — drag langsung di kanvas untuk
+              memindah.
             </p>
           }
-          when={selected()}
+          when={selectedTable()}
         >
-          {(sel) => (
-            <Show
-              fallback={
-                <Show when={selectedTable()}>
-                  {(table) => (
-                    <div class="flex flex-wrap items-end gap-3">
-                      <TextField class="w-28">
-                        <TextFieldLabel>Label</TextFieldLabel>
-                        <TextFieldInput
-                          onInput={(e) =>
-                            setTables((t) => t.key === table().key, {
-                              label: e.currentTarget.value,
-                            })
-                          }
-                          value={table().label}
-                        />
-                      </TextField>
-                      <div>
-                        <p class="mb-1 text-caption text-muted-foreground">
-                          Bentuk
-                        </p>
-                        <div class="flex gap-1">
-                          <Button
-                            data-testid={`shape-${table().key}-circle`}
-                            look={
-                              table().shape === "circle" ? "solid" : "outline"
-                            }
-                            onClick={() =>
-                              setTables((t) => t.key === table().key, {
-                                shape: "circle",
-                              })
-                            }
-                            size="sm"
-                            type="button"
-                          >
-                            Bulat
-                          </Button>
-                          <Button
-                            look={
-                              table().shape === "rect" ? "solid" : "outline"
-                            }
-                            onClick={() =>
-                              setTables((t) => t.key === table().key, {
-                                shape: "rect",
-                              })
-                            }
-                            size="sm"
-                            type="button"
-                          >
-                            Kotak
-                          </Button>
-                        </div>
-                      </div>
-                      <TextField class="w-20">
-                        <TextFieldLabel>Kursi</TextFieldLabel>
-                        <TextFieldInput
-                          onInput={(e) =>
-                            setTables((t) => t.key === table().key, {
-                              seats: Number(e.currentTarget.value) || 0,
-                            })
-                          }
-                          type="number"
-                          value={String(table().seats)}
-                        />
-                      </TextField>
-                      <Button
-                        data-testid="delete-table"
-                        look="outline"
-                        onClick={deleteSelected}
-                        size="sm"
-                        tone="danger"
-                        type="button"
-                      >
-                        Hapus
-                      </Button>
-                    </div>
-                  )}
-                </Show>
-              }
-              when={sel().kind === "zone"}
-            >
-              <Show when={selectedZone()}>
-                {(zone) => (
-                  <div class="flex flex-wrap items-end gap-3">
-                    <TextField class="w-40">
-                      <TextFieldLabel>Nama zona</TextFieldLabel>
-                      <TextFieldInput
-                        onInput={(e) =>
-                          setZones((z) => z.key === zone().key, {
-                            name: e.currentTarget.value,
-                          })
-                        }
-                        value={zone().name}
-                      />
-                    </TextField>
-                    <Button
-                      data-testid="delete-zone"
-                      look="outline"
-                      onClick={deleteSelected}
-                      size="sm"
-                      tone="danger"
-                      type="button"
-                    >
-                      Hapus zona
-                    </Button>
-                  </div>
-                )}
-              </Show>
-            </Show>
+          {(table) => (
+            <div class="flex flex-wrap items-end gap-3">
+              <TextField class="w-28">
+                <TextFieldLabel>Label</TextFieldLabel>
+                <TextFieldInput
+                  onInput={(e) =>
+                    setTables((t) => t.key === table().key, {
+                      label: e.currentTarget.value,
+                    })
+                  }
+                  value={table().label}
+                />
+              </TextField>
+              <div>
+                <p class="mb-1 text-caption text-muted-foreground">Bentuk</p>
+                <div class="flex gap-1">
+                  <Button
+                    data-testid={`shape-${table().key}-circle`}
+                    look={table().shape === "circle" ? "solid" : "outline"}
+                    onClick={() =>
+                      setTables((t) => t.key === table().key, {
+                        shape: "circle",
+                      })
+                    }
+                    size="sm"
+                    type="button"
+                  >
+                    Bulat
+                  </Button>
+                  <Button
+                    look={table().shape === "rect" ? "solid" : "outline"}
+                    onClick={() =>
+                      setTables((t) => t.key === table().key, {
+                        shape: "rect",
+                      })
+                    }
+                    size="sm"
+                    type="button"
+                  >
+                    Kotak
+                  </Button>
+                </div>
+              </div>
+              <Button
+                data-testid="delete-table"
+                look="outline"
+                onClick={deleteSelectedTable}
+                size="sm"
+                tone="danger"
+                type="button"
+              >
+                Hapus
+              </Button>
+            </div>
           )}
         </Show>
       </div>
+
+      <ZonePickerDialog
+        activeId={activeKey() ?? undefined}
+        onClose={() => {
+          if (zones.length > 0) {
+            setPickerOpen(false);
+          }
+        }}
+        onCreate={createZone}
+        onDelete={deleteZone}
+        onSelect={(key) => setActiveKey(key)}
+        open={pickerOpen() || zones.length === 0}
+        zones={zones.map((z) => ({
+          id: z.key,
+          name: z.name,
+          tableCount: tables.filter((t) => t.zoneKey === z.key).length,
+        }))}
+      />
     </div>
   );
 }

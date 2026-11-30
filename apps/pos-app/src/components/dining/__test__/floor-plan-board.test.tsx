@@ -1,33 +1,43 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 /**
- * FloorPlanBoard renders zones + tables from the dining db and reports
- * taps through onPick in both modes (board = operational surface,
- * select = read-only picker for the hold form — same component).
+ * Board redesign: one canvas per zone (switched via the zone picker
+ * dialog), tables auto-fitted to the furthest position, status derived
+ * from live tabs, themed table tokens. No seat spec anywhere.
  */
 
+// ── matchMedia + ResizeObserver mocks (corvu dialog) ─────────────
+class MockResizeObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+vi.stubGlobal("ResizeObserver", MockResizeObserver);
+
+const mockMatchMedia = (query: string): MediaQueryList =>
+  ({
+    matches: true,
+    media: query,
+    onchange: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }) as unknown as MediaQueryList;
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", mockMatchMedia);
+});
+
 const zones = [
-  {
-    id: "z-1",
-    merchantId: "m",
-    name: "Lantai 1",
-    sortOrder: 0,
-    x: 0,
-    y: 0,
-    width: 100,
-    height: 50,
-    deletedAt: null,
-  },
+  { id: "z-1", merchantId: "m", name: "Indoor", sortOrder: 0, deletedAt: null },
   {
     id: "z-2",
     merchantId: "m",
     name: "Lantai 2",
     sortOrder: 1,
-    x: 0,
-    y: 50,
-    width: 100,
-    height: 50,
     deletedAt: null,
   },
 ];
@@ -39,7 +49,6 @@ const tables = [
     zoneId: "z-1",
     label: "M1",
     shape: "circle",
-    seats: 4,
     x: 10,
     y: 10,
     sortOrder: 0,
@@ -51,7 +60,6 @@ const tables = [
     zoneId: "z-1",
     label: "M2",
     shape: "rect",
-    seats: 2,
     x: 60,
     y: 10,
     sortOrder: 1,
@@ -63,7 +71,6 @@ const tables = [
     zoneId: "z-2",
     label: "L1",
     shape: "circle",
-    seats: 2,
     x: 10,
     y: 60,
     sortOrder: 2,
@@ -74,21 +81,11 @@ const tables = [
 const board = new Map([
   [
     "t-1",
-    {
-      billRequested: false,
-      tabCount: 2,
-      tabs: [],
-      totalMinorUnits: 300_000,
-    },
+    { billRequested: false, tabCount: 2, tabs: [], totalMinorUnits: 300_000 },
   ],
   [
     "t-3",
-    {
-      billRequested: true,
-      tabCount: 1,
-      tabs: [],
-      totalMinorUnits: 50_000,
-    },
+    { billRequested: true, tabCount: 1, tabs: [], totalMinorUnits: 50_000 },
   ],
 ]);
 
@@ -105,14 +102,13 @@ describe("FloorPlanBoard", () => {
     vi.clearAllMocks();
   });
 
-  test("renders zones, tables, and derived board status", async () => {
+  test("renders the active zone with derived status", async () => {
     const screen = render(() => <FloorPlanBoard mode="board" />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
-    // zone name renders twice: filter tab + area tag
-    expect(screen.getAllByText("Lantai 1").length).toBe(2);
-    expect(screen.getAllByText("Lantai 2").length).toBe(2);
-    // occupied table shows tab count + combined total (board resource
-    // settles; NBSP from formatRupiah — match a normalized substring)
+    // first zone is active — its tables only
+    expect(screen.getByText("M2")).toBeTruthy();
+    expect(screen.queryByText("L1")).toBeNull();
+    // occupied table shows the combined multi-tab line
     await waitFor(() =>
       expect(
         screen.getByText((_content, element) =>
@@ -123,10 +119,6 @@ describe("FloorPlanBoard", () => {
         )
       ).toBeTruthy()
     );
-    // bill-requested table shows the flag
-    await waitFor(() => expect(screen.getByText("Minta bill")).toBeTruthy());
-    // empty table shows seats
-    expect(screen.getByText("M2")).toBeTruthy();
   });
 
   test("select mode reports the tapped table", async () => {
@@ -139,11 +131,20 @@ describe("FloorPlanBoard", () => {
     expect(onPick).toHaveBeenCalledWith("t-2");
   });
 
-  test("zone tab filters the canvas to one zone", async () => {
+  test("zone switcher swaps the canvas to the picked zone", async () => {
     const screen = render(() => <FloorPlanBoard mode="board" />);
+    await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
+
+    fireEvent.click(screen.getByTestId("zone-switcher"));
+    const row = document.body.querySelector(
+      '[data-testid="zone-picker-row-z-2"]'
+    );
+    expect(row).toBeTruthy();
+    fireEvent.click(row as HTMLElement);
+
     await waitFor(() => expect(screen.getByText("L1")).toBeTruthy());
-    fireEvent.click(screen.getAllByText("Lantai 2")[0]);
     expect(screen.queryByText("M1")).toBeNull();
-    expect(screen.getByText("L1")).toBeTruthy();
+    // bill-requested table in this zone shows its flag
+    await waitFor(() => expect(screen.getByText("Minta bill")).toBeTruthy());
   });
 });
