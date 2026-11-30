@@ -81,15 +81,21 @@ export async function setProductVariants(
     for (const draft of drafts) {
       if (draft.id) {
         const current = existing.find((row) => row.id === draft.id);
-        if (current && current.name === draft.name && current.priceMinorUnits === draft.priceMinorUnits) {
-          sortOrder += 1;
-          continue;
+        if (
+          current &&
+          current.name === draft.name &&
+          current.priceMinorUnits === draft.priceMinorUnits &&
+          current.sortOrder === sortOrder
+        ) {
+          continue; // fully in sync, including position
         }
         await tx
           .update(TABLE.productVariants)
           .set({
             name: draft.name,
             priceMinorUnits: draft.priceMinorUnits,
+            // Position is part of the draft's identity: a moved row is a
+            // changed row even when name and price did not move.
             sortOrder,
             updatedAt: now,
             isSynced: false,

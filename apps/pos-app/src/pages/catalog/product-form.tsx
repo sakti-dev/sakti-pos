@@ -65,6 +65,7 @@ import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import { pickProductImage } from "~/lib/assets/product-image";
 import { resolveImageUrl } from "~/lib/assets/resolve";
 import { goBackTo } from "~/lib/nav/history-stack";
+import { createRowDragSort } from "~/lib/ui/drag-sort";
 import { createLogger } from "~/lib/utils";
 import { RecipeField, type RecipeRowState } from "./components/recipe-field";
 import {
@@ -83,6 +84,73 @@ interface StagedPhoto {
   readonly assetId: string | null;
   readonly url: string;
 }
+
+/** One draggable variant draft row. Lives outside the page component:
+    the row identity must stay stable across drag mutations (For + store
+    keys). Reorder = pointer drag from the grip handle; ordering persists
+    via setProductVariants on save. */
+const VariantDraftRow = (props: {
+  draft: { key: string; id?: string; name: string; price: string };
+  index: number;
+  onUpdate: (
+    index: number,
+    patch: { name?: string; price?: string }
+  ) => void;
+  onRemove: () => void;
+  onReorder: (from: number, to: number) => void;
+}) => {
+  let rowRef: HTMLDivElement | undefined;
+  const drag = createRowDragSort({
+    getRow: () => rowRef,
+    getContainer: () => rowRef?.parentElement ?? undefined,
+    getIndex: () => props.index,
+    onReorder: props.onReorder,
+  });
+  return (
+    <div
+      class="flex items-center gap-2 rounded-lg border border-border bg-background p-2"
+      data-drag-index={props.index}
+      data-drag-key={props.draft.key}
+      ref={rowRef}
+    >
+      <button
+        aria-label={`Tarik untuk mengurutkan varian ${props.draft.name}`}
+        class="cursor-grab touch-none select-none px-0.5 text-muted-foreground active:cursor-grabbing"
+        onPointerDown={(e) => drag.onPointerDown(e)}
+        tabIndex={-1}
+        title="Tarik untuk mengurutkan"
+        type="button"
+      >
+        ⠿
+      </button>
+      <input
+        class="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-body-sm"
+        onInput={(e) =>
+          props.onUpdate(props.index, { name: e.currentTarget.value })
+        }
+        placeholder="Nama varian"
+        value={props.draft.name}
+      />
+      <input
+        class="w-24 shrink-0 rounded-md border border-input bg-background px-2 py-1.5 text-right text-body-sm tabular-nums"
+        onInput={(e) =>
+          props.onUpdate(props.index, { price: e.currentTarget.value })
+        }
+        placeholder="Harga"
+        type="number"
+        value={props.draft.price}
+      />
+      <button
+        aria-label={`Hapus varian ${props.draft.name}`}
+        class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+        onClick={() => props.onRemove()}
+        type="button"
+      >
+        <XCloseIcon class="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+};
 
 export default function ProductFormPage() {
   const params = useParams();
@@ -133,7 +201,7 @@ export default function ProductFormPage() {
   // recreate the row DOM, which blurs the input and closes the Android
   // keyboard after every character. Store mutations keep row identity.
   const [variantDrafts, setVariantDrafts] = createStore<
-    { id?: string; name: string; price: string }[]
+    { key: string; id?: string; name: string; price: string }[]
   >([]);
   const updateVariantDraft = (
     index: number,
@@ -340,6 +408,7 @@ export default function ProductFormPage() {
           });
           setVariantDrafts(
             rows.map((r) => ({
+              key: crypto.randomUUID(),
               id: r.id,
               name: r.name,
               price: String(r.priceMinorUnits / 100),
@@ -661,43 +730,22 @@ export default function ProductFormPage() {
                 <div class="flex flex-col gap-2">
                   <For each={variantDrafts}>
                     {(draft, index) => (
-                      <div class="flex items-center gap-2 rounded-lg border border-border bg-background p-2">
-                        <input
-                          class="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-body-sm"
-                          onInput={(e) =>
-                            updateVariantDraft(index(), {
-                              name: e.currentTarget.value,
-                            })
-                          }
-                          placeholder="Nama varian"
-                          value={draft.name}
-                        />
-                        <input
-                          class="w-24 shrink-0 rounded-md border border-input bg-background px-2 py-1.5 text-right text-body-sm tabular-nums"
-                          onInput={(e) =>
-                            updateVariantDraft(index(), {
-                              price: e.currentTarget.value,
-                            })
-                          }
-                          placeholder="Harga"
-                          type="number"
-                          value={draft.price}
-                        />
-                        <button
-                          aria-label={`Hapus varian ${draft.name}`}
-                          class="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                          onClick={() =>
-                            setVariantDrafts(
-                              variantDrafts.filter(
-                                (_, i) => i !== index()
-                              )
-                            )
-                          }
-                          type="button"
-                        >
-                          <XCloseIcon class="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      <VariantDraftRow
+                        draft={draft}
+                        index={index()}
+                        onUpdate={updateVariantDraft}
+                        onReorder={(from, to) => {
+                          const rows = [...variantDrafts];
+                          const [moved] = rows.splice(from, 1);
+                          rows.splice(to, 0, moved);
+                          setVariantDrafts(rows);
+                        }}
+                        onRemove={() =>
+                          setVariantDrafts(
+                            variantDrafts.filter((_, i) => i !== index())
+                          )
+                        }
+                      />
                     )}
                   </For>
                   <button
@@ -705,7 +753,7 @@ export default function ProductFormPage() {
                     onClick={() =>
                       setVariantDrafts([
                         ...variantDrafts,
-                        { name: "", price: "" },
+                        { key: crypto.randomUUID(), name: "", price: "" },
                       ])
                     }
                     type="button"
