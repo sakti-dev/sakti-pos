@@ -39,3 +39,11 @@ it("cooking-recipe subtree is full-screen flow routes", () => {
   expect(getZone("/cooking-recipe/new", false)).toBe("flow");
   expect(getZone("/cooking-recipe/cr-1", false)).toBe("flow");
 });
+
+it("dining editor + board are full-screen flow routes", () => {
+  // missing FLOW_ROUTES entries would wrap them in the dashboard layout.
+  expect(getZone("/tables", false)).toBe("flow");
+  expect(getZone("/tables", true)).toBe("flow");
+  expect(getZone("/transactions/meja", false)).toBe("flow");
+  expect(getZone("/transactions/meja", true)).toBe("flow");
+});

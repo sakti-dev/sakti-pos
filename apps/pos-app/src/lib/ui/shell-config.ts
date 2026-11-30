@@ -22,6 +22,8 @@ const FLOW_ROUTES: RegExp[] = [
   /^\/laporan$/,
   /^\/cooking-recipe(?:\/.*)?$/,
   /^\/onboarding(?:\/.*)?$/,
+  /^\/tables/,
+  /^\/transactions\/meja/,
   /^\/transactions\/cash-register/,
   /^\/transactions\/dompet\/riwayat/,
   /^\/transactions\/payment/,
