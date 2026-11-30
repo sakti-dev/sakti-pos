@@ -175,6 +175,81 @@ export function DiningEditorPage(): JSX.Element {
   );
 
   const [canvasEl, setCanvasEl] = createSignal<HTMLElement | undefined>();
+  const [containerEl, setContainerEl] = createSignal<HTMLElement | undefined>();
+  /** Pinch-to-zoom: two pointers on the surface scale the virtual surface.
+      Single-finger pan stays native (touch-action pan-x pan-y). */
+  const CANVAS_BASE = 1600;
+  const SCALE_MIN = 0.5;
+  const SCALE_MAX = 3;
+  const [canvasScale, setCanvasScale] = createSignal(1);
+  const pinchPointers = new Map<number, { x: number; y: number }>();
+  let pinchBase: { dist: number; scale: number } | null = null;
+  let zoomed = false;
+
+  const surfacePointerDown = (event: PointerEvent) => {
+    pinchPointers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (pinchPointers.size === 2) {
+      const [a, b] = [...pinchPointers.values()];
+      pinchBase = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        scale: canvasScale(),
+      };
+    }
+  };
+
+  const surfacePointerMove = (event: PointerEvent) => {
+    if (!(pinchPointers.has(event.pointerId) && pinchBase)) {
+      return;
+    }
+    pinchPointers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    if (pinchPointers.size < 2) {
+      return;
+    }
+    const [a, b] = [...pinchPointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchBase.dist <= 0) {
+      return;
+    }
+    const prev = canvasScale();
+    const next = Math.min(
+      SCALE_MAX,
+      Math.max(SCALE_MIN, pinchBase.scale * (dist / pinchBase.dist))
+    );
+    if (next === prev) {
+      return;
+    }
+    zoomed = true;
+    // keep the pinch midpoint visually anchored while the surface grows
+    const container = containerEl();
+    if (container) {
+      const rect = container.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const midX = (a.x + b.x) / 2 - rect.left + container.scrollLeft;
+        const midY = (a.y + b.y) / 2 - rect.top + container.scrollTop;
+        const ratio = next / prev;
+        container.scrollLeft = midX * ratio - (midX - container.scrollLeft);
+        container.scrollTop = midY * ratio - (midY - container.scrollTop);
+      }
+    }
+    setCanvasScale(next);
+  };
+
+  const surfacePointerUp = (event: PointerEvent) => {
+    pinchPointers.delete(event.pointerId);
+    if (pinchPointers.size < 2) {
+      if (zoomed) {
+        logger.info("canvas_zoom_ended", { scale: canvasScale() });
+        zoomed = false;
+      }
+      pinchBase = null;
+    }
+  };
   const [dragBase, setDragBase] = createSignal<{ x: number; y: number }>({
     x: 0,
     y: 0,
@@ -406,18 +481,28 @@ export function DiningEditorPage(): JSX.Element {
         </Button>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-auto">
-                {/* Canvas — percent positions */}
+      <div
+        class="min-h-0 flex-1 overflow-auto"
+        ref={setContainerEl}
+        style={{ "touch-action": "pan-x pan-y" }}
+      >
+        {/* Canvas — percent positions */}
         {/* Virtual surface: big fixed area, stretches to at least the
             viewport — percent positions stay proportionate at any size and
             the board renders the same layout on any screen. */}
         <div
-          class="relative h-[1600px] min-h-full w-[1600px] min-w-full border-border border-r border-b border-dashed"
+          class="relative min-h-full min-w-full touch-pan-x touch-pan-y border-border border-r border-b border-dashed"
+          onPointerCancel={surfacePointerUp}
+          onPointerDown={surfacePointerDown}
+          onPointerMove={surfacePointerMove}
+          onPointerUp={surfacePointerUp}
           ref={setCanvasEl}
           style={{
+            height: `${CANVAS_BASE * canvasScale()}px`,
+            width: `${CANVAS_BASE * canvasScale()}px`,
             "background-image":
               "radial-gradient(circle at 1px 1px, rgba(128,128,128,.25) 1px, transparent 0)",
-            "background-size": "22px 22px",
+            "background-size": `${22 * canvasScale()}px ${22 * canvasScale()}px`,
           }}
         >
           <For each={zones}>

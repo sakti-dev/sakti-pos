@@ -108,6 +108,27 @@ describe("DiningEditorPage", () => {
     expect(tablesArg.find((t) => t.label === "M2")?.zoneId).toBe("z-1");
   });
 
+  test("pinch on the canvas zooms the virtual surface", async () => {
+    const screen = render(() => <DiningEditorPage />);
+    await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
+
+    const canvas = screen.getByText("M1").closest(".min-w-full") as HTMLElement;
+    // two fingers land 60px apart
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 160, clientY: 100 });
+    // spread to 120px apart → 2x
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 100 });
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 160, clientY: 100 });
+
+    expect(canvas.style.width).toBe("3200px");
+    expect(canvas.style.height).toBe("3200px");
+
+    // fingers lift → scale stays
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    fireEvent.pointerUp(canvas, { pointerId: 2 });
+    expect(canvas.style.width).toBe("3200px");
+  });
+
   test("Batal restores the last saved layout (staged changes dropped)", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
