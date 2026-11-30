@@ -1,10 +1,10 @@
 import { A } from "@solidjs/router";
 import {
-  createEffect,
   createResource,
   createSignal,
   For,
   type JSX,
+  onMount,
   Show,
 } from "solid-js";
 import { createStore } from "solid-js/store";
@@ -154,12 +154,44 @@ export function DiningEditorPage(): JSX.Element {
       conditions never fight over the same AdaptiveDialog. */
   const [firstZoneName, setFirstZoneName] = createSignal("");
 
-  // hydrate once the load resource resolves
-  createEffect(() => {
-    if (load.state === "ready") {
-      hydrate();
-      setActiveKey(zones[0]?.key ?? null);
+  // Hydrate once on mount — NOT via a tracked effect: the effect re-ran
+  // whenever load.state changed and wiped staged zones right after a
+  // create (the zones[0] read through setActiveKey re-armed it).
+  onMount(async () => {
+    const [zones0, tables0] = await Promise.all([
+      listDiningZones(),
+      listDiningTables(),
+    ]);
+    // The await can resolve AFTER the user already staged something
+    // (fast taps) — never clobber staged work with the saved state.
+    if (zones.length > 0 || tables.length > 0 || selectedKey() != null) {
+      logger.info("hydrate_skipped_staged_work", {
+        zones: zones.length,
+        tables: tables.length,
+      });
+      return;
     }
+    setZones(
+      zones0.map((z) => ({
+        id: z.id,
+        key: z.id,
+        name: z.name,
+        sortOrder: z.sortOrder,
+      }))
+    );
+    setTables(
+      tables0.map((t) => ({
+        id: t.id,
+        key: t.id,
+        label: t.label,
+        shape: t.shape,
+        sortOrder: t.sortOrder,
+        x: t.x,
+        y: t.y,
+        zoneKey: t.zoneId,
+      }))
+    );
+    setActiveKey(zones0[0]?.id ?? null);
   });
 
   const activeZone = () => zones.find((z) => z.key === activeKey());

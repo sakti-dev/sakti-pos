@@ -131,6 +131,14 @@ describe("DiningEditorPage", () => {
     expect(
       document.body.querySelector('[data-testid="first-zone-name"]')
     ).toBeNull();
+    // the staged zone SURVIVES the load-hydrate effect (regression: the
+    // hydrate used to track zones[0] and wipe the staged zone right
+    // after create, re-opening the dialog)
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(screen.baseElement.textContent).toContain("Indoor");
+    expect(
+      document.body.querySelector('[data-testid="first-zone-name"]')
+    ).toBeNull();
   });
 
   test("add zone via the picker dialog, save commits it", async () => {
