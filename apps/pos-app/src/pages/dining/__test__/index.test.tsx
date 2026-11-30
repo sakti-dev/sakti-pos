@@ -118,11 +118,11 @@ describe("DiningEditorPage", () => {
       ).toBeTruthy()
     );
     fireEvent.input(
-      document.body.querySelector('[data-testid="first-zone-name"]'),
+      document.body.querySelector('[data-testid="first-zone-name"]')!,
       { target: { value: "Indoor" } }
     );
     fireEvent.click(
-      document.body.querySelector('[data-testid="first-zone-create"]')
+      document.body.querySelector('[data-testid="first-zone-create"]')!
     );
     await waitFor(() =>
       expect(screen.getAllByText("Indoor").length).toBeGreaterThan(0)
