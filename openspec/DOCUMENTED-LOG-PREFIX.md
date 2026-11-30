@@ -267,6 +267,7 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [INVENTORY:ADJUSTMENT_CREATED]` | `db/inventory.ts` — penyesuaian persisted + delta applied, includes `targetId`, `qtyDelta`, `reason` |
 | `[JS] [INVENTORY:STOCK_SEEDED]` | `db/inventory.ts` — product form seeded the initial balance on tracking start, includes `targetId`, `targetType`, `initialQty` |
 | `[JS] [INVENTORY:STOCK_STEP_FAILED]` | `pages/catalog/product-form.tsx` — a stock step failed after the product was saved (non-blocking), includes `error` |
+| `[JS] [DB:CANVAS_ZOOM_ENDED]` | `pages/dining/index.tsx` — editor pinch-zoom gesture finished, includes final `scale` (pinch = two pointers on the canvas surface) |
 | `[JS] [DB:ZONE_DRAG_STARTED/ENDED]` | `pages/dining/index.tsx` — zone move/resize drag lifecycle, `mode` = move/resize; `ended` carries `cancelled` (pointercancel = webview stole the gesture for scroll) + `dx/dy` percent |
 | `[JS] [DB:TABLE_DRAG_STARTED/ENDED]` | `pages/dining/index.tsx` — table drag lifecycle, same `cancelled`/`dx`/`dy` fields |
 | `[JS] [DB:layout_saved]` | `pages/dining/index.tsx` — dining layout committed via saveDiningLayout, includes `zones`, `tables` counts |
