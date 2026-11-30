@@ -12,6 +12,10 @@ import { toast } from "solid-sonner";
 import { ArrowLeftIcon } from "~/assets";
 import { TableToken } from "~/components/dining/table-token";
 import { ZonePickerDialog } from "~/components/dining/zone-picker-dialog";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import {
   TextField,
@@ -146,6 +150,9 @@ export function DiningEditorPage(): JSX.Element {
   const [tables, setTables] = createStore<TableStaged[]>([]);
   const [activeKey, setActiveKey] = createSignal<string | null>(null);
   const [pickerOpen, setPickerOpen] = createSignal(false);
+  /** First-run create dialog: separate from the picker so the two open
+      conditions never fight over the same AdaptiveDialog. */
+  const [firstZoneName, setFirstZoneName] = createSignal("");
 
   // hydrate once the load resource resolves
   createEffect(() => {
@@ -561,20 +568,71 @@ export function DiningEditorPage(): JSX.Element {
       <ZonePickerDialog
         activeId={activeKey() ?? undefined}
         onClose={() => {
-          if (zones.length > 0) {
-            setPickerOpen(false);
-          }
+          logger.info("zone_picker_close_requested", {
+            zones: zones.length,
+          });
+          setPickerOpen(false);
         }}
         onCreate={createZone}
         onDelete={deleteZone}
         onSelect={(key) => setActiveKey(key)}
-        open={pickerOpen() || zones.length === 0}
+        open={pickerOpen()}
         zones={zones.map((z) => ({
           id: z.key,
           name: z.name,
           tableCount: tables.filter((t) => t.zoneKey === z.key).length,
         }))}
       />
+
+      {/* First-run: no zone yet → dedicated create dialog, closes itself
+          the moment the zone lands. */}
+      <AdaptiveDialog
+        onOpenChange={() => {
+          /* forced while no zone exists — closing is a no-op */
+        }}
+        open={zones.length === 0}
+      >
+        <AdaptiveDialogContent class="max-h-[85vh]">
+          <div class="flex flex-col gap-1">
+            <h2 class="font-bold font-display text-foreground text-h4">
+              Zona pertama
+            </h2>
+            <p class="text-caption text-muted-foreground">
+              Satu zona = satu canvas meja. Bikin dulu biar meja bisa ditaruh.
+            </p>
+          </div>
+          <TextField
+            class="py-2"
+            onChange={setFirstZoneName}
+            value={firstZoneName()}
+          >
+            <TextFieldLabel>Nama zona</TextFieldLabel>
+            <TextFieldInput
+              data-testid="first-zone-name"
+              onKeyDown={(e: KeyboardEvent) => {
+                if (e.key === "Enter" && firstZoneName().trim()) {
+                  createZone(firstZoneName().trim());
+                  setFirstZoneName("");
+                }
+              }}
+              placeholder="Misal: Indoor"
+            />
+          </TextField>
+          <Button
+            class="rounded-2xl"
+            data-testid="first-zone-create"
+            disabled={!firstZoneName().trim()}
+            onClick={() => {
+              createZone(firstZoneName().trim());
+              setFirstZoneName("");
+            }}
+            size="lg"
+            type="button"
+          >
+            Buat zona
+          </Button>
+        </AdaptiveDialogContent>
+      </AdaptiveDialog>
     </div>
   );
 }

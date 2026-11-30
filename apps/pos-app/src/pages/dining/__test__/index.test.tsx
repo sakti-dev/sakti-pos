@@ -101,6 +101,38 @@ describe("DiningEditorPage", () => {
     expect(screen.getAllByText("Indoor").length).toBeGreaterThan(0);
   });
 
+  test("empty state forces the first-run create dialog, auto-closes", async () => {
+    vi.doMock("~/db/dining", () => ({
+      listDiningZones: async () => [],
+      listDiningTables: async () => [],
+      getTableBoardState: async () => new Map(),
+      saveDiningLayout,
+    }));
+    vi.resetModules();
+    const { DiningEditorPage: Fresh } = await import("../index");
+    const screen = render(() => <Fresh />);
+    // corvu portal renders to document.body — query raw
+    await waitFor(() =>
+      expect(
+        document.body.querySelector('[data-testid="first-zone-name"]')
+      ).toBeTruthy()
+    );
+    fireEvent.input(
+      document.body.querySelector('[data-testid="first-zone-name"]'),
+      { target: { value: "Indoor" } }
+    );
+    fireEvent.click(
+      document.body.querySelector('[data-testid="first-zone-create"]')
+    );
+    await waitFor(() =>
+      expect(screen.getAllByText("Indoor").length).toBeGreaterThan(0)
+    );
+    // the dialog auto-closes once the zone exists
+    expect(
+      document.body.querySelector('[data-testid="first-zone-name"]')
+    ).toBeNull();
+  });
+
   test("add zone via the picker dialog, save commits it", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
