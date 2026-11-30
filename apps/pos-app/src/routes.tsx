@@ -23,6 +23,7 @@ import CookingRecipeListPage from "./pages/cooking-recipe";
 import CookingRecipeFormPage from "./pages/cooking-recipe/form";
 import CookingRecipeTimerPage from "./pages/cooking-recipe/timer";
 import CookingRecipeUsagePage from "./pages/cooking-recipe/usage";
+import DiningEditorPage from "./pages/dining/index";
 import ExperimentPage from "./pages/experiment";
 import HomePage from "./pages/home";
 import InventoryPage from "./pages/inventory";
@@ -133,6 +134,7 @@ export default function AppRoutes() {
       <Route component={MemberDetailPage} path="/setting/teams/:id" />
       <Route component={CategoryFormPage} path="/catalog/category/new" />
       <Route component={CategoryFormPage} path="/catalog/category/:id" />
+      <Route component={DiningEditorPage} path="/tables" />
       <Route component={ModifierFormPage} path="/catalog/modifier/new" />
       <Route component={ModifierFormPage} path="/catalog/modifier/:id" />
       <Route component={ProductFormPage} path="/catalog/product/new" />

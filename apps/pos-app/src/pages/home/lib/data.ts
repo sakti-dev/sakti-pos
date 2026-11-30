@@ -3,6 +3,7 @@ import {
   ChartIcon,
   ClipboardIcon,
   GridDetailIcon,
+  LayersIcon,
   MoreHorizontalIcon,
   PeopleIcon,
   QrCodeIcon,
@@ -52,6 +53,7 @@ export const menuGroups: readonly MenuGroup[] = [
     label: "Layanan penjualan",
     items: [
       { Icon: ClipboardIcon, href: "/setting", label: "Tipe order" },
+      { Icon: LayersIcon, href: "/tables", label: "Meja" },
       { Icon: TruckIcon, href: "/setting", label: "Tipe pengantaran" },
       { Icon: QrCodeIcon, href: "/setting", label: "QR menu" },
       { Icon: MoreHorizontalIcon, href: "/setting", label: "Lainnya" },
