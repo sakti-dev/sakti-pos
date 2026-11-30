@@ -220,18 +220,6 @@ describe("DiningEditorPage", () => {
     expect(canvas.style.width).toBe("3200px");
   });
 
-  test("Batal restores the last saved layout (staged changes dropped)", async () => {
-    const screen = render(() => <DiningEditorPage />);
-    await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
-
-    fireEvent.click(screen.getByTestId("add-table"));
-    expect(screen.getByText("M2")).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId("cancel-layout"));
-    expect(screen.queryByText("M2")).toBeNull();
-    expect(saveDiningLayout.mock.calls.length).toBe(0);
-  });
-
   test("delete table removes it from the staged layout", async () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());

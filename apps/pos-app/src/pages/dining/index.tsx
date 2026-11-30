@@ -421,11 +421,6 @@ export function DiningEditorPage(): JSX.Element {
     }
   };
 
-  const cancel = () => {
-    hydrate();
-    setActiveKey(zones[0]?.key ?? null);
-  };
-
   return (
     <div class="flex h-full flex-col bg-background">
       <div class="flex h-header shrink-0 items-center gap-3 border-border border-b px-3.5">
@@ -440,16 +435,6 @@ export function DiningEditorPage(): JSX.Element {
           Editor Meja
         </span>
         <div class="ml-auto flex gap-2">
-          <Button
-            data-testid="cancel-layout"
-            look="outline"
-            onClick={cancel}
-            size="sm"
-            tone="neutral"
-            type="button"
-          >
-            Batal
-          </Button>
           <Button
             data-testid="save-layout"
             onClick={save}
