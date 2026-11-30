@@ -39,7 +39,10 @@ export function TableToken(props: TableTokenProps): JSX.Element {
         "border-destructive": status() === "bill",
         "scale-105 ring-2 ring-primary": props.selected === true,
       }}
-      onClick={() => props.onClick?.()}
+      onClick={(e) => {
+        e.stopPropagation();
+        props.onClick?.();
+      }}
       onPointerDown={(e) => props.onPointerDown?.(e)}
       style={{
         left: `${props.x}%`,

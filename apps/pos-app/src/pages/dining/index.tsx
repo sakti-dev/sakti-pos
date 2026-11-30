@@ -1,5 +1,6 @@
 import { A } from "@solidjs/router";
 import {
+  createMemo,
   createResource,
   createSignal,
   For,
@@ -192,6 +193,44 @@ export function DiningEditorPage(): JSX.Element {
       }))
     );
     setActiveKey(zones0[0]?.id ?? null);
+  });
+
+  /** Simpan renders only when staged state differs from the saved
+      snapshot — an untouched editor has nothing to save. */
+  const isDirty = createMemo(() => {
+    const savedZones = load.latest?.zones ?? [];
+    const savedTables = load.latest?.tables ?? [];
+    if (
+      zones.length !== savedZones.length ||
+      tables.length !== savedTables.length
+    ) {
+      return true;
+    }
+    for (const z of zones) {
+      const match = savedZones.find((s) => s.id === z.id);
+      if (
+        !(z.id && match) ||
+        match.name !== z.name ||
+        match.sortOrder !== z.sortOrder
+      ) {
+        return true;
+      }
+    }
+    for (const t of tables) {
+      const match = savedTables.find((s) => s.id === t.id);
+      if (
+        !(t.id && match) ||
+        match.label !== t.label ||
+        match.shape !== t.shape ||
+        match.x !== t.x ||
+        match.y !== t.y ||
+        match.sortOrder !== t.sortOrder ||
+        match.zoneId !== t.zoneKey
+      ) {
+        return true;
+      }
+    }
+    return false;
   });
 
   const activeZone = () => zones.find((z) => z.key === activeKey());
@@ -434,16 +473,18 @@ export function DiningEditorPage(): JSX.Element {
         <span class="font-bold font-display text-body-lg text-foreground">
           Editor Meja
         </span>
-        <div class="ml-auto flex gap-2">
-          <Button
-            data-testid="save-layout"
-            onClick={save}
-            size="sm"
-            type="button"
-          >
-            Simpan
-          </Button>
-        </div>
+        <Show when={isDirty()}>
+          <div class="ml-auto flex gap-2">
+            <Button
+              data-testid="save-layout"
+              onClick={save}
+              size="sm"
+              type="button"
+            >
+              Simpan
+            </Button>
+          </div>
+        </Show>
       </div>
 
       <div class="flex shrink-0 items-center justify-between gap-2 border-border border-b bg-background px-3.5 py-2">
@@ -490,6 +531,7 @@ export function DiningEditorPage(): JSX.Element {
             to at least the viewport; percent positions stay proportionate. */}
         <div
           class="relative min-h-full min-w-full touch-pan-x touch-pan-y border-border border-r border-b"
+          onClick={() => setSelectedKey(null)}
           onPointerCancel={surfacePointerUp}
           onPointerDown={surfacePointerDown}
           onPointerMove={surfacePointerMove}
