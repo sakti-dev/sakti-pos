@@ -385,7 +385,7 @@ export function DiningEditorPage(): JSX.Element {
 
       {/* One scroll column: canvas is a fixed-height block, the property
           panel follows in flow — the form is always reachable by scrolling. */}
-      <div class="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3.5 pb-6">
+      <div class="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3">
         <div class="flex flex-wrap gap-2 py-2">
           <Button
             data-testid="add-zone"
@@ -410,7 +410,7 @@ export function DiningEditorPage(): JSX.Element {
 
         {/* Canvas — percent positions */}
         <div
-          class="relative h-[420px] w-full rounded-2xl border border-border border-dashed"
+          class="relative h-full min-h-[240px] w-full rounded-2xl border border-border border-dashed"
           ref={setCanvasEl}
           style={{
             "background-image":
@@ -499,12 +499,17 @@ export function DiningEditorPage(): JSX.Element {
           </For>
         </div>
 
-        {/* Property panel for the selection — in flow, always reachable */}
+      </div>
+
+      {/* Property panel for the selection — pinned to the bottom, height
+          follows the active form; scrolls internally if it ever exceeds
+          the space the canvas gives up. */}
+      <div class="scrollbar-none max-h-[46vh] shrink-0 overflow-y-auto border-border border-t bg-background px-3.5 py-3">
         <Show
           fallback={
             <p class="text-caption text-muted-foreground">
-              Pilih zona atau meja untuk mengatur — drag untuk memindah, tarik
-              pojok zona untuk resize.
+              Pilih zona atau meja untuk mengatur — geser langsung di kanvas;
+              tarik pojok zona untuk resize.
             </p>
           }
           when={selected()}
