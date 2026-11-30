@@ -21,6 +21,8 @@ export interface DraftOrder {
   readonly lines: readonly CartLine[];
   readonly note: string | null;
   readonly orderNumber: string;
+  /** Soft-ref dining_tables.id — null = customer-name tab / no seat. */
+  readonly tableId: string | null;
   readonly total: number;
 }
 
@@ -30,6 +32,8 @@ export interface HeldDraftPayload {
   readonly lines: readonly CartLine[];
   readonly note: string | null;
   readonly orderNumber: string;
+  /** Dine-in seat; sale-session already resolves the continued-tab default. */
+  readonly tableId: string | null;
   readonly totals: OrderTotals;
 }
 
@@ -107,6 +111,7 @@ export class InMemoryOrderRepository implements OrderRepository {
       lines: [...draft.lines],
       note: draft.note,
       orderNumber: draft.orderNumber,
+      tableId: draft.tableId,
       total: draft.totals.total,
     });
     return { orderId };
@@ -129,6 +134,7 @@ export class InMemoryOrderRepository implements OrderRepository {
       customerName: draft.customerName,
       lines: [...draft.lines],
       note: draft.note,
+      tableId: draft.tableId,
       total: draft.totals.total,
     });
   }

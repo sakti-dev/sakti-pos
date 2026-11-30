@@ -43,6 +43,7 @@ let lastOrder: CompletedOrder | undefined;
 let draftOrderId: string | undefined;
 let draftCustomerName: string | null = null;
 let draftNote: string | null = null;
+let draftTableId: string | null = null;
 
 /* ── reads ─────────────────────────────────────────────────────── */
 
@@ -72,6 +73,11 @@ export function activeDraftCustomer(): string | null {
 
 export function activeDraftNote(): string | null {
   return draftNote;
+}
+
+/** Table of the continued tab — hold form prefills its table picker from this. */
+export function activeDraftTableId(): string | null {
+  return draftTableId;
 }
 
 /** Subtotal/charges/total for the current cart. Recomputed per read;
@@ -168,7 +174,7 @@ export function addCustomLine(name: string, price: number): void {
 /** Hold the current cart as an unpaid draft tab. The cart clears; the tab
  *  stays visible in the held list and syncs to other devices. */
 export async function holdDraft(
-  opts: { customerName?: string; note?: string } = {}
+  opts: { customerName?: string; note?: string; tableId?: string } = {}
 ): Promise<{ orderId: string }> {
   if (cart.length === 0) {
     throw new Error("holdDraft: cannot hold an empty cart");
@@ -176,6 +182,7 @@ export async function holdDraft(
   const t = totals();
   const customerName = opts.customerName?.trim() || null;
   const note = opts.note?.trim() || null;
+  const tableId = opts.tableId ?? draftTableId;
 
   // Holding while editing a continued tab UPDATES that tab — a second
   // hold must never fork a stale duplicate of the same order.
@@ -187,17 +194,20 @@ export async function holdDraft(
         customerName,
         lines: cart.map((l) => ({ ...l })),
         note,
+        tableId,
         totals: t,
       });
       saleLogger.info("draft_updated", {
         customerName,
         note,
         orderNumber: orderId,
+        tableId,
         total: t.total,
       });
       draftOrderId = undefined;
       draftCustomerName = null;
       draftNote = null;
+      draftTableId = null;
       clearCart();
       return { orderId };
     }
@@ -207,6 +217,7 @@ export async function holdDraft(
     draftOrderId = undefined;
     draftCustomerName = null;
     draftNote = null;
+    draftTableId = null;
   }
 
   const orderNumber = await orderRepository.nextOrderNumber();
@@ -215,12 +226,14 @@ export async function holdDraft(
     lines: cart.map((l) => ({ ...l })),
     note,
     orderNumber,
+    tableId,
     totals: t,
   });
   saleLogger.info("draft_held", {
     customerName,
     note,
     orderNumber,
+    tableId,
     total: t.total,
   });
   clearCart();
@@ -240,6 +253,7 @@ export async function continueDraft(orderId: string): Promise<void> {
   draftOrderId = draft.id;
   draftCustomerName = draft.customerName;
   draftNote = draft.note;
+  draftTableId = draft.tableId;
   setCart(draft.lines.map((l) => ({ ...l })));
   // Prefill the payment screen with the tab's customer + note.
   setPaymentState({
@@ -256,6 +270,7 @@ export async function abandonDraft(orderId: string): Promise<void> {
     draftOrderId = undefined;
     draftCustomerName = null;
     draftNote = null;
+    draftTableId = null;
     clearCart();
   }
 }
@@ -336,6 +351,7 @@ async function readSessionDraft(
 
 /** Clear the cart and reset payment details (start a fresh sale). */
 export function clearCart(): void {
+  draftTableId = null;
   setCart([]);
   setPaymentState(reconcile({ ...DEFAULT_PAYMENT }));
   // An empty cart is never a held-tab session — a stale draftOrderId here

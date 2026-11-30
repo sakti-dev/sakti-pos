@@ -124,7 +124,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
           productId: line.productId,
           productName: line.name,
           quantity: line.qty,
-          variantId: variantId,
+          variantId,
           unitPriceMinorUnits: line.price * 100,
           subtotalMinorUnits: line.price * line.qty * 100,
           createdAt: now,
@@ -161,12 +161,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
       /* Stock decrement: guarded no-op for untracked targets (row-exists
          convention). A sold variant decrements ITS OWN stock. */
       if (variantId) {
-        await decrementStockForSale(
-          tx,
-          "product_variant",
-          variantId,
-          line.qty
-        );
+        await decrementStockForSale(tx, "product_variant", variantId, line.qty);
       }
       if (line.productId && !variantId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
@@ -487,6 +482,7 @@ export async function holdDraft(
         // paymentMethod stays NULL — the tab is unpaid by definition.
         customerName: payload.customerName,
         note: payload.note ?? null,
+        tableId: payload.tableId,
         taxMinorUnits: payload.totals.tax * 100,
         serviceChargeMinorUnits: payload.totals.serviceCharge * 100,
         taxPercentage: Math.round(payload.totals.taxRate * 100),
@@ -520,8 +516,9 @@ export async function holdDraft(
         rowId: itemRow.id,
         table: TABLE.orderItems,
       });
-      for (const modifier of
-      line.modifiers.filter((m) => m.groupId !== "__variant__")) {
+      for (const modifier of line.modifiers.filter(
+        (m) => m.groupId !== "__variant__"
+      )) {
         const [modifierRow] = await tx
           .insert(TABLE.orderItemModifiers)
           .values({
@@ -581,6 +578,7 @@ async function readDraft(
     note: row.note,
     orderNumber: row.orderNumber,
     outletId: row.outletId,
+    tableId: row.tableId,
     total: row.totalMinorUnits / 100,
   };
 }
@@ -619,6 +617,7 @@ export async function listHeldDrafts(): Promise<DraftOrder[]> {
       lines: await cartLinesForItems(await getOrderItems(row.id)),
       note: row.note,
       orderNumber: row.orderNumber,
+      tableId: row.tableId,
       total: row.totalMinorUnits / 100,
     });
   }
@@ -753,8 +752,9 @@ export async function payDraft(input: {
       if (line.productId && !draftVariantId) {
         await decrementStockForSale(tx, "product", line.productId, line.qty);
       }
-      for (const modifier of
-      line.modifiers.filter((m) => m.groupId !== "__variant__")) {
+      for (const modifier of line.modifiers.filter(
+        (m) => m.groupId !== "__variant__"
+      )) {
         await decrementStockForSale(
           tx,
           "modifier_option",
@@ -843,6 +843,7 @@ export async function updateDraft(
       .set({
         customerName: payload.customerName,
         note: payload.note,
+        tableId: payload.tableId,
         totalMinorUnits: t.total * 100,
         taxMinorUnits: t.tax * 100,
         serviceChargeMinorUnits: t.serviceCharge * 100,

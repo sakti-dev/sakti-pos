@@ -7,6 +7,7 @@ import {
 import {
   abandonDraft,
   activeDraftId,
+  activeDraftTableId,
   addCustomLine,
   addToCart,
   clearCart,
@@ -60,6 +61,7 @@ const fakeRepoDrafts: {
   lines: ReturnType<typeof getCart>;
   note: string | null;
   orderNumber: string;
+  tableId: string | null;
   total: number;
 }[] = [];
 
@@ -86,6 +88,7 @@ const fakeRepo: OrderRepository = {
       lines: [...draft.lines],
       note: draft.note,
       orderNumber: draft.orderNumber,
+      tableId: draft.tableId,
       total: draft.totals.total,
     });
     return { orderId: id };
@@ -243,6 +246,32 @@ describe("sale session", () => {
     expect(draft.id).toBe(orderId);
     expect(draft.customerName).toBe("Budi");
     expect(draft.lines).toHaveLength(1);
+  });
+
+  it("holdDraft persists the tab's table", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    await holdDraft({ customerName: "Budi", tableId: "tbl-2" });
+    expect(fakeRepoDrafts[0].tableId).toBe("tbl-2");
+  });
+
+  it("continueDraft exposes the tab's table for hold prefill", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ tableId: "tbl-2" });
+    await continueDraft(orderId);
+    expect(activeDraftTableId()).toBe("tbl-2");
+  });
+
+  it("re-holding a continued tab keeps its table when none is given", async () => {
+    addToCart(product({ id: "prod-9" }), "minuman");
+    const { orderId } = await holdDraft({ tableId: "tbl-2" });
+    await continueDraft(orderId);
+    // edit: add another line, hold again WITHOUT a tableId
+    addToCart(product({ id: "prod-10" }), "minuman");
+    await holdDraft({ customerName: "Budi" });
+    const held = fakeRepoDrafts.find((d) => d.id === orderId);
+    expect(held!.tableId).toBe("tbl-2");
+    expect(held!.customerName).toBe("Budi");
+    expect(activeDraftTableId()).toBeNull();
   });
 
   it("continueDraft reloads a tab into the cart as the active draft", async () => {
