@@ -60,6 +60,13 @@ function startPointerDrag(opts: {
   canvas: () => HTMLElement | undefined;
   begin: (dxPercent: number, dyPercent: number) => void;
   move: (dxPercent: number, dyPercent: number) => void;
+  /** Drag termination diagnostics: pointercancel (the webview stole the
+      gesture for scrolling) vs a real pointerup. */
+  end?: (info: {
+    cancelled: boolean;
+    dxPercent: number;
+    dyPercent: number;
+  }) => void;
 }): (event: PointerEvent) => void {
   return (event: PointerEvent) => {
     const canvas = opts.canvas();
@@ -67,7 +74,8 @@ function startPointerDrag(opts: {
       return;
     }
     event.preventDefault();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const handle = event.currentTarget as HTMLElement;
+    handle.setPointerCapture(event.pointerId);
     const rect = canvas.getBoundingClientRect();
     const startX = event.clientX;
     const startY = event.clientY;
@@ -75,33 +83,29 @@ function startPointerDrag(opts: {
       (dx / rect.width) * 100,
       (dy / rect.height) * 100,
     ];
+    let lastDx = 0;
+    let lastDy = 0;
 
     const onMove = (ev: PointerEvent) => {
-      opts.move(...toPercent(ev.clientX - startX, ev.clientY - startY));
+      lastDx = ev.clientX - startX;
+      lastDy = ev.clientY - startY;
+      opts.move(...toPercent(lastDx, lastDy));
     };
-    const finish = () => {
-      (event.currentTarget as HTMLElement).removeEventListener(
-        "pointermove",
-        onMove
-      );
-      (event.currentTarget as HTMLElement).removeEventListener(
-        "pointerup",
-        finish
-      );
-      (event.currentTarget as HTMLElement).removeEventListener(
-        "pointercancel",
-        finish
-      );
+    const finish = (cancelled: boolean) => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onCancel);
+      opts.end?.({
+        cancelled,
+        dxPercent: rect.width > 0 ? (lastDx / rect.width) * 100 : 0,
+        dyPercent: rect.height > 0 ? (lastDy / rect.height) * 100 : 0,
+      });
     };
-    (event.currentTarget as HTMLElement).addEventListener(
-      "pointermove",
-      onMove
-    );
-    (event.currentTarget as HTMLElement).addEventListener("pointerup", finish);
-    (event.currentTarget as HTMLElement).addEventListener(
-      "pointercancel",
-      finish
-    );
+    const onUp = () => finish(false);
+    const onCancel = () => finish(true);
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onCancel);
     opts.begin(0, 0);
   };
 }
@@ -185,10 +189,14 @@ export function DiningEditorPage(): JSX.Element {
           setDragBase({ x: zone.x, y: zone.y });
         }
         setSelected({ kind: "zone", key });
+        logger.info("zone_drag_started", { key, mode: "move" });
       },
       move: (dx, dy) => {
         const base = dragBase();
         setZones((z) => z.key === key, { x: base.x + dx, y: base.y + dy });
+      },
+      end: (info) => {
+        logger.info("zone_drag_ended", { key, mode: "move", ...info });
       },
     });
 
@@ -200,6 +208,7 @@ export function DiningEditorPage(): JSX.Element {
         if (zone) {
           setDragBase({ x: zone.width, y: zone.height });
         }
+        logger.info("zone_drag_started", { key, mode: "resize" });
       },
       move: (dx, dy) => {
         const base = dragBase();
@@ -207,6 +216,9 @@ export function DiningEditorPage(): JSX.Element {
           height: Math.max(10, base.y + dy),
           width: Math.max(15, base.x + dx),
         });
+      },
+      end: (info) => {
+        logger.info("zone_drag_ended", { key, mode: "resize", ...info });
       },
     });
 
@@ -219,10 +231,14 @@ export function DiningEditorPage(): JSX.Element {
           setDragBase({ x: table.x, y: table.y });
         }
         setSelected({ kind: "table", key });
+        logger.info("table_drag_started", { key });
       },
       move: (dx, dy) => {
         const base = dragBase();
         setTables((t) => t.key === key, { x: base.x + dx, y: base.y + dy });
+      },
+      end: (info) => {
+        logger.info("table_drag_ended", { key, ...info });
       },
     });
 
@@ -403,7 +419,7 @@ export function DiningEditorPage(): JSX.Element {
           <For each={zones}>
             {(zone) => (
               <div
-                class="absolute rounded-2xl border border-dashed bg-muted/30"
+                class="absolute touch-none rounded-2xl border border-dashed bg-muted/30"
                 classList={{
                   "border-primary bg-primary/5": selected()?.key === zone.key,
                   "border-border": selected()?.key !== zone.key,
@@ -436,7 +452,7 @@ export function DiningEditorPage(): JSX.Element {
                   {zone.name}
                 </button>
                 <span
-                  class="absolute -right-1.5 -bottom-1.5 h-4 w-4 rounded-sm border border-border bg-card"
+                  class="absolute -right-1.5 -bottom-1.5 h-4 w-4 touch-none rounded-sm border border-border bg-card"
                   data-handle="resize"
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -449,7 +465,7 @@ export function DiningEditorPage(): JSX.Element {
           <For each={tables}>
             {(table) => (
               <button
-                class="absolute flex flex-col items-center justify-center border-2 text-center"
+                class="absolute flex touch-none select-none flex-col items-center justify-center border-2 text-center"
                 classList={{
                   "rounded-full border-primary bg-primary/10":
                     selected()?.key === table.key && table.shape === "circle",
