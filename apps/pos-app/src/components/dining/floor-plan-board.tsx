@@ -77,7 +77,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
             class="relative h-full w-full"
             style={{
               "background-image":
-                "linear-gradient(var(--muted) 1px, transparent 1px), linear-gradient(90deg, var(--muted) 1px, transparent 1px)",
+                "linear-gradient(rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,.28) 1px, transparent 1px)",
               "background-size": "44px 44px",
             }}
           >

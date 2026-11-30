@@ -339,6 +339,23 @@ export function DiningEditorPage(): JSX.Element {
       .map(Number);
     const next = (numbers.length > 0 ? Math.max(...numbers) : 0) + 1;
     const key = stagedKey();
+    // Drop the new table in the CENTER OF THE VIEWPORT — a fresh table
+    // must be visible immediately, never lost at 40% of a 1600px surface.
+    const container = containerEl();
+    const surface = CANVAS_BASE * canvasScale();
+    const vw = container?.clientWidth ?? 800;
+    const vh = container?.clientHeight ?? 600;
+    const x = Math.min(
+      95,
+      Math.max(
+        2,
+        (((container?.scrollLeft ?? 0) + vw / 2 - 36) / surface) * 100
+      )
+    );
+    const y = Math.min(
+      95,
+      Math.max(2, (((container?.scrollTop ?? 0) + vh / 2 - 36) / surface) * 100)
+    );
     setTables([
       ...tables,
       {
@@ -346,8 +363,8 @@ export function DiningEditorPage(): JSX.Element {
         label: `M${next}`,
         shape: "circle",
         sortOrder: tables.length,
-        x: 40,
-        y: 40,
+        x,
+        y,
         zoneKey,
       },
     ]);
@@ -499,7 +516,7 @@ export function DiningEditorPage(): JSX.Element {
             height: `${CANVAS_BASE * canvasScale()}px`,
             width: `${CANVAS_BASE * canvasScale()}px`,
             "background-image":
-              "linear-gradient(var(--muted) 1px, transparent 1px), linear-gradient(90deg, var(--muted) 1px, transparent 1px)",
+              "linear-gradient(rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,.28) 1px, transparent 1px)",
             "background-size": `${40 * canvasScale()}px ${40 * canvasScale()}px`,
           }}
         >
