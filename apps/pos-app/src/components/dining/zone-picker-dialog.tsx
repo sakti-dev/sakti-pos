@@ -1,4 +1,7 @@
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, Show } from "solid-js";
+import { createLogger } from "~/lib/utils";
+
+const logger = createLogger({ domain: "DB", module: "dining_picker" });
 import {
   AdaptiveDialog,
   AdaptiveDialogContent,
@@ -51,7 +54,21 @@ export function ZonePickerDialog(props: ZonePickerDialogProps): JSX.Element {
     props.onClose();
   };
 
+  createEffect(() => {
+    if (props.open) {
+      logger.info("zone_picker_opened", {
+        zones: props.zones.length,
+        active_id: props.activeId,
+      });
+    } else {
+      logger.info("zone_picker_closed", {});
+    }
+  });
+
   return (
+    /* Unmount while closed — a closed corvu Drawer keeps its sheet layers
+       mounted and swallows every tap on the page underneath. */
+    <Show when={props.open}>
     <AdaptiveDialog
       onOpenChange={(open) => {
         if (!open) {
@@ -165,8 +182,12 @@ export function ZonePickerDialog(props: ZonePickerDialogProps): JSX.Element {
                   data-testid="zone-create-confirm"
                   disabled={!newName().trim()}
                   onClick={() => {
+                    logger.info("zone_create_confirmed", {
+                      name: newName().trim(),
+                    });
                     props.onCreate?.(newName().trim());
                     reset();
+                    props.onClose();
                   }}
                   size="lg"
                   type="button"
@@ -208,6 +229,10 @@ export function ZonePickerDialog(props: ZonePickerDialogProps): JSX.Element {
                   class="flex-1 rounded-2xl"
                   data-testid="zone-delete-confirm"
                   onClick={() => {
+                    logger.info("zone_delete_confirmed", {
+                      id: zone().id,
+                      name: zone().name,
+                    });
                     props.onDelete?.(zone().id);
                     setConfirmingId(null);
                     reset();
@@ -225,5 +250,6 @@ export function ZonePickerDialog(props: ZonePickerDialogProps): JSX.Element {
         </Show>
       </AdaptiveDialogContent>
     </AdaptiveDialog>
+    </Show>
   );
 }

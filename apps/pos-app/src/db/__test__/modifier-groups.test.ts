@@ -83,6 +83,7 @@ vi.mock("~/lib/auth/session", () => ({
 
 vi.mock("~/lib/utils", () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
+  newId: () => "test-id",
 }));
 
 const { createModifierGroup, softDeleteModifierGroup } = await import(
