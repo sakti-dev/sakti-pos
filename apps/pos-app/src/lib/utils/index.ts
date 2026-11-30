@@ -3,6 +3,7 @@ export * from "./cn";
 export * from "./date-time";
 export * from "./format";
 export * from "./logger";
+export * from "./new-id";
 
 export function describeError(error: unknown): string {
   if (error instanceof Error) {

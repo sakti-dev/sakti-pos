@@ -6,7 +6,7 @@ import {
   currentOutletId,
   currentUser,
 } from "~/lib/auth/session";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 import { db, TABLE } from "./index";
 
 /** The drizzle transaction handle writeTransaction hands to callbacks. */
@@ -440,7 +440,7 @@ async function writeBalance(
   const [row] = await tx
     .insert(TABLE.inventoryStocks)
     .values({
-      id: crypto.randomUUID(),
+      id: newId(),
       outletId,
       targetType,
       targetId,

@@ -66,7 +66,7 @@ import { pickProductImage } from "~/lib/assets/product-image";
 import { resolveImageUrl } from "~/lib/assets/resolve";
 import { goBackTo } from "~/lib/nav/history-stack";
 import { createRowDragSort } from "~/lib/ui/drag-sort";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 import { RecipeField, type RecipeRowState } from "./components/recipe-field";
 import {
   saveProductFormDraft,
@@ -408,7 +408,7 @@ export default function ProductFormPage() {
           });
           setVariantDrafts(
             rows.map((r) => ({
-              key: crypto.randomUUID(),
+              key: newId(),
               id: r.id,
               name: r.name,
               price: String(r.priceMinorUnits / 100),
@@ -753,7 +753,7 @@ export default function ProductFormPage() {
                     onClick={() =>
                       setVariantDrafts([
                         ...variantDrafts,
-                        { key: crypto.randomUUID(), name: "", price: "" },
+                        { key: newId(), name: "", price: "" },
                       ])
                     }
                     type="button"

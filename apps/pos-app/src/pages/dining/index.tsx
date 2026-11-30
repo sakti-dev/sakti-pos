@@ -23,7 +23,7 @@ import {
   listDiningZones,
   saveDiningLayout,
 } from "~/db/dining";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 
 const logger = createLogger({ domain: "DB", module: "dining_editor" });
 
@@ -48,7 +48,7 @@ interface TableStaged {
   zoneKey: string | null;
 }
 
-const stagedKey = (): string => crypto.randomUUID();
+const stagedKey = (): string => newId();
 
 /** Drag math: one pointerdown → pointermove → pointerup cycle mutating
     staged percent coordinates. Same dependency-free approach as
@@ -263,10 +263,15 @@ export function DiningEditorPage(): JSX.Element {
     });
 
   const createZone = (name: string) => {
-    const key = stagedKey();
-    setZones([...zones, { key, name, sortOrder: zones.length }]);
-    setActiveKey(key);
-    logger.info("zone_created_staged", { key, name });
+    try {
+      const key = stagedKey();
+      setZones([...zones, { key, name, sortOrder: zones.length }]);
+      setActiveKey(key);
+      logger.info("zone_created_staged", { key, name });
+    } catch (error) {
+      logger.error("zone_create_failed", error);
+      toast.error(`Gagal membuat zona: ${String(error)}`);
+    }
   };
 
   const deleteZone = (key: string) => {

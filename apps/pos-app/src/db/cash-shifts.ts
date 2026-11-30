@@ -2,7 +2,7 @@ import dayjs from "dayjs";
 import { and, eq, gte, isNull, lt } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentOutletId, currentUser } from "~/lib/auth/session";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 import { db, TABLE } from "./index";
 import {
   applyWalletReconciliation,
@@ -261,7 +261,7 @@ export async function openShift(
     const [row] = await tx
       .insert(TABLE.cashShifts)
       .values({
-        id: crypto.randomUUID(),
+        id: newId(),
         outletId,
         openedByStaffId: staff.id,
         openedAt: now,

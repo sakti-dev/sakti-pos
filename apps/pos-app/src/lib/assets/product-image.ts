@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 import { db, TABLE } from "~/db/index";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentMerchantId } from "~/lib/auth/session";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 
 const logger = createLogger({ domain: "ASSET", module: "product-image" });
 
@@ -55,7 +55,7 @@ export async function pickProductImage(): Promise<PickedProductImage | null> {
   }
 
   const now = dayjs().toISOString();
-  const assetId = crypto.randomUUID();
+  const assetId = newId();
   const objectKey = `merchants/${merchantId}/products/${assetId}`;
 
   await getSyncClient().writeTransaction(db, async (tx) => {

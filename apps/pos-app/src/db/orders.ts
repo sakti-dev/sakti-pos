@@ -14,7 +14,7 @@ import type {
 } from "~/lib/sales/order-repository";
 import type { CartLine, CompletedOrder } from "~/lib/sales/types";
 import { computeTotals } from "~/lib/sales/types";
-import { createLogger } from "~/lib/utils";
+import { createLogger, newId } from "~/lib/utils";
 import { db, TABLE } from "./index";
 import { decrementStockForSale } from "./inventory";
 import { getRecipesForProducts } from "./recipes";
@@ -80,7 +80,7 @@ export async function persistOrder(order: CompletedOrder): Promise<OrderRow> {
     const [orderRow] = await tx
       .insert(TABLE.orders)
       .values({
-        id: crypto.randomUUID(),
+        id: newId(),
         outletId,
         ...(registerId ? { registerId } : {}),
         orderNumber: order.id,
@@ -327,7 +327,7 @@ export async function cancelOrder(input: {
       const [ledgerRow] = await tx
         .insert(TABLE.walletTransactions)
         .values({
-          id: crypto.randomUUID(),
+          id: newId(),
           outletId: deposit.outletId,
           walletId: deposit.walletId,
           type: "sale",
@@ -469,7 +469,7 @@ export async function holdDraft(
     throw new Error("holdDraft: no active outlet");
   }
   const now = dayjs().toISOString();
-  const orderId = crypto.randomUUID();
+  const orderId = newId();
   await getSyncClient().writeTransaction(db, async (tx) => {
     const [orderRow] = await tx
       .insert(TABLE.orders)

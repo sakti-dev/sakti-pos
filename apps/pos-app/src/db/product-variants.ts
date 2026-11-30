@@ -3,6 +3,7 @@ import { and, asc, count, eq, isNull, max, min } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentMerchantId } from "~/lib/auth/session";
 import { db, TABLE } from "./index";
+import { newId } from "~/lib/utils";
 
 type ProductVariantRow = typeof TABLE.productVariants.$inferSelect;
 
@@ -157,7 +158,7 @@ export async function setProductVariants(
             productId,
             name: draft.name,
             priceMinorUnits: draft.priceMinorUnits,
-            sku: crypto.randomUUID(),
+            sku: newId(),
             sortOrder,
             createdAt: now,
             updatedAt: now,
