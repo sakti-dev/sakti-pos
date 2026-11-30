@@ -267,6 +267,10 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [INVENTORY:ADJUSTMENT_CREATED]` | `db/inventory.ts` — penyesuaian persisted + delta applied, includes `targetId`, `qtyDelta`, `reason` |
 | `[JS] [INVENTORY:STOCK_SEEDED]` | `db/inventory.ts` — product form seeded the initial balance on tracking start, includes `targetId`, `targetType`, `initialQty` |
 | `[JS] [INVENTORY:STOCK_STEP_FAILED]` | `pages/catalog/product-form.tsx` — a stock step failed after the product was saved (non-blocking), includes `error` |
+| `[JS] [DB:layout_saved]` | `pages/dining/index.tsx` — dining layout committed via saveDiningLayout, includes `zones`, `tables` counts |
+| `[JS] [DB:layout_save_failed]` | `pages/dining/index.tsx` — dining layout save threw, includes `error` |
+| `[JS] [DB:table_deleted_staged]` | `pages/dining/index.tsx` — a table was removed from the staged layout, includes `label` |
+| `[JS] [POS:DRAFT_HELD]` | `lib/sales/sale-session.ts` — held tab created/updated, now also includes `table_id` |
 | `[JS] [POS:PRODUCT_HYDRATE_VARIANTS_STARTED/ROWS/DONE/FAILED]` | `pages/catalog/product-form.tsx` — edit-mode variant draft hydration: fetch start, row count/names, store length + toggle state after set, or failure |
 | `[JS] [POS:PRODUCT_SAVE_STARTED]` | `pages/catalog/product-form.tsx` — save flow begins, includes `mode`, `stock_mode`, `stock_level`, `variant_groups` |
 | `[JS] [POS:PRODUCT_PERSISTED]` | `pages/catalog/product-form.tsx` — product row written, includes `product_id`, `kind` (create/update) |
