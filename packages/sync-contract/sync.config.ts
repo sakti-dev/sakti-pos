@@ -37,6 +37,8 @@ export const syncGeneratorConfig = defineSyncConfig({
     walletTransactions: { scopeColumn: "outletId" },
     orderItemModifiers: { scopeColumn: "outletId" },
     productVariants: { scopeColumn: "merchantId" },
+    diningZones: { scopeColumn: "merchantId" },
+    diningTables: { scopeColumn: "merchantId" },
     merchantSettings: { scopeColumn: "merchantId" },
     paymentSettings: { scopeColumn: "merchantId" },
   },

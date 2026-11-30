@@ -16,6 +16,8 @@ import {
   orders,
   outletProducts,
   outlets,
+  diningTables,
+  diningZones,
   merchantSettings,
   paymentSettings,
   productVariants,
@@ -29,7 +31,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-29/api-synced-schema";
+} from "@sync-contract/generated/2026-11-30/api-synced-schema";
 import {
   configureSyncDbGuard,
   createDrizzleSyncRepository,
@@ -913,6 +915,8 @@ export const repository = createDrizzleSyncRepository({
         ),
         customerName: optionalString(row.customerName),
         note: optionalString(row.note),
+        tableId: optionalString(row.tableId),
+        billRequestedAt: optionalString(row.billRequestedAt),
         amountPaidMinorUnits: optionalNumber(row.amountPaidMinorUnits),
         changeAmountMinorUnits: optionalNumber(row.changeAmountMinorUnits),
         taxMinorUnits: optionalNumber(row.taxMinorUnits) ?? 0,
@@ -971,6 +975,8 @@ export const repository = createDrizzleSyncRepository({
               paymentMethod: sql.raw("excluded.payment_method"),
               customerName: sql.raw("excluded.customer_name"),
               note: sql.raw("excluded.note"),
+              tableId: sql.raw("excluded.table_id"),
+              billRequestedAt: sql.raw("excluded.bill_requested_at"),
               amountPaidMinorUnits: sql.raw("excluded.amount_paid_minor_units"),
               changeAmountMinorUnits: sql.raw(
                 "excluded.change_amount_minor_units"
@@ -2040,6 +2046,140 @@ export const repository = createDrizzleSyncRepository({
               name: sql.raw("excluded.name"),
               priceMinorUnits: sql.raw("excluded.price_minor_units"),
               sku: sql.raw("excluded.sku"),
+              sortOrder: sql.raw("excluded.sort_order"),
+              deletedAt: sql.raw("excluded.deleted_at"),
+              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
+              updatedAt: sql.raw("excluded.updated_at"),
+            },
+          }),
+    },
+    dining_zones: {
+      buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
+        id: requiredString(row.id, "dining_zones.id"),
+        merchantId: requiredString(
+          row.merchantId,
+          "dining_zones.merchantId"
+        ),
+        name: requiredString(row.name, "dining_zones.name"),
+        sortOrder: requiredNumber(row.sortOrder, "dining_zones.sortOrder"),
+        x: optionalNumber(row.x) ?? 0,
+        y: optionalNumber(row.y) ?? 0,
+        width: optionalNumber(row.width) ?? 100,
+        height: optionalNumber(row.height) ?? 30,
+        deletedAt: optionalString(row.deletedAt),
+        syncUpdatedAt,
+        createdAt: requiredString(
+          row.createdAt,
+          "dining_zones.createdAt"
+        ),
+        updatedAt,
+      }),
+      readLatestRow: ({ scopeId }) =>
+        db
+          .select()
+          .from(diningZones)
+          .where(eq(diningZones.merchantId, scopeId))
+          .orderBy(sql`${diningZones.syncUpdatedAt} DESC`)
+          .limit(1),
+      readRows: ({ cursorTimestamp, scopeId }) =>
+        db
+          .select()
+          .from(diningZones)
+          .where(
+            and(
+              eq(diningZones.merchantId, scopeId),
+              cursorTimestamp > 0
+                ? gt(diningZones.syncUpdatedAt, cursorTimestamp)
+                : undefined
+            )
+          )
+          .orderBy(asc(diningZones.syncUpdatedAt), asc(diningZones.id)),
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
+          .update(diningZones)
+          .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
+          .where(eq(diningZones.id, id)),
+      upsertRow: (row) =>
+        db
+          .insert(diningZones)
+          .values(row as never)
+          .onConflictDoUpdate({
+            target: diningZones.id,
+            set: {
+              merchantId: sql.raw("excluded.merchant_id"),
+              name: sql.raw("excluded.name"),
+              sortOrder: sql.raw("excluded.sort_order"),
+              x: sql.raw("excluded.x"),
+              y: sql.raw("excluded.y"),
+              width: sql.raw("excluded.width"),
+              height: sql.raw("excluded.height"),
+              deletedAt: sql.raw("excluded.deleted_at"),
+              syncUpdatedAt: sql.raw("excluded.sync_updated_at"),
+              updatedAt: sql.raw("excluded.updated_at"),
+            },
+          }),
+    },
+    dining_tables: {
+      buildRow: ({ row, scopeId: _scopeId, syncUpdatedAt, updatedAt }) => ({
+        id: requiredString(row.id, "dining_tables.id"),
+        merchantId: requiredString(
+          row.merchantId,
+          "dining_tables.merchantId"
+        ),
+        zoneId: optionalString(row.zoneId),
+        label: requiredString(row.label, "dining_tables.label"),
+        shape: optionalString(row.shape),
+        seats: optionalNumber(row.seats) ?? 4,
+        x: optionalNumber(row.x) ?? 0,
+        y: optionalNumber(row.y) ?? 0,
+        sortOrder: requiredNumber(row.sortOrder, "dining_tables.sortOrder"),
+        deletedAt: optionalString(row.deletedAt),
+        syncUpdatedAt,
+        createdAt: requiredString(
+          row.createdAt,
+          "dining_tables.createdAt"
+        ),
+        updatedAt,
+      }),
+      readLatestRow: ({ scopeId }) =>
+        db
+          .select()
+          .from(diningTables)
+          .where(eq(diningTables.merchantId, scopeId))
+          .orderBy(sql`${diningTables.syncUpdatedAt} DESC`)
+          .limit(1),
+      readRows: ({ cursorTimestamp, scopeId }) =>
+        db
+          .select()
+          .from(diningTables)
+          .where(
+            and(
+              eq(diningTables.merchantId, scopeId),
+              cursorTimestamp > 0
+                ? gt(diningTables.syncUpdatedAt, cursorTimestamp)
+                : undefined
+            )
+          )
+          .orderBy(asc(diningTables.syncUpdatedAt), asc(diningTables.id)),
+      softDeleteRow: ({ id, syncUpdatedAt, updatedAt }) =>
+        db
+          .update(diningTables)
+          .set({ deletedAt: updatedAt, syncUpdatedAt, updatedAt })
+          .where(eq(diningTables.id, id)),
+      upsertRow: (row) =>
+        db
+          .insert(diningTables)
+          .values(row as never)
+          .onConflictDoUpdate({
+            target: diningTables.id,
+            set: {
+              merchantId: sql.raw("excluded.merchant_id"),
+              zoneId: sql.raw("excluded.zone_id"),
+              label: sql.raw("excluded.label"),
+              shape: sql.raw("excluded.shape"),
+              seats: sql.raw("excluded.seats"),
+              x: sql.raw("excluded.x"),
+              y: sql.raw("excluded.y"),
               sortOrder: sql.raw("excluded.sort_order"),
               deletedAt: sql.raw("excluded.deleted_at"),
               syncUpdatedAt: sql.raw("excluded.sync_updated_at"),

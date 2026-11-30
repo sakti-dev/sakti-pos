@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Layout Meja — Mockup</title>
+    <style>
+      :root {
+        --bg: #0b0f14;
+        --card: #131a22;
+        --card-2: #1a2430;
+        --border: #26313e;
+        --fg: #e8eef4;
+        --muted: #8b9bab;
+        --primary: #f59e0b;
+        --primary-soft: rgba(245, 158, 11, 0.14);
+        --ok: #34d399;
+        --ok-soft: rgba(52, 211, 153, 0.12);
+        --warn: #f87171;
+        --warn-soft: rgba(248, 113, 113, 0.12);
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        padding: 28px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        align-items: flex-start;
+      }
+      .phone {
+        width: 340px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        overflow: hidden;
+        box-shadow: 0 12px 40px rgba(0,0,0,.4);
+      }
+      .screen-title {
+        padding: 10px 16px 0;
+        font-size: 11px;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      /* top bar */
+      .topbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+      }
+      .topbar h1 { font-size: 17px; font-weight: 700; }
+      .topbar .back { color: var(--muted); font-size: 18px; }
+      .topbar .spacer { flex: 1; }
+      .icon-btn {
+        width: 30px; height: 30px;
+        display: grid; place-items: center;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        color: var(--muted);
+        font-size: 14px;
+        background: var(--card-2);
+      }
+      /* zone tabs */
+      .zones {
+        display: flex; gap: 8px;
+        padding: 4px 16px 12px;
+        overflow-x: auto;
+      }
+      .zone {
+        padding: 7px 14px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        white-space: nowrap;
+        background: var(--card-2);
+      }
+      .zone.active {
+        background: var(--primary-soft);
+        border-color: var(--primary);
+        color: var(--primary);
+        font-weight: 600;
+      }
+      /* canvas */
+      .canvas {
+        position: relative;
+        margin: 0 12px 12px;
+        height: 420px;
+        border: 1.5px dashed var(--border);
+        border-radius: var(--radius);
+        background:
+          radial-gradient(circle at 1px 1px, rgba(139,155,171,.18) 1px, transparent 0) 0 0/22px 22px;
+      }
+      .zone-label {
+        position: absolute;
+        font-size: 10.5px;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--border);
+        width: 100%;
+      }
+      .zone-label.small { width: auto; border: 1px solid var(--border); border-radius: 999px; }
+      /* tables */
+      .table {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        cursor: pointer;
+        transition: transform .12s ease;
+      }
+      .table .lbl { font-size: 13px; font-weight: 700; line-height: 1.15; }
+      .table .meta { font-size: 10px; margin-top: 2px; }
+      .t-kosong {
+        border: 1.5px dashed var(--muted);
+        color: var(--muted);
+        background: transparent;
+      }
+      .t-terisi {
+        background: var(--ok-soft);
+        border: 1.5px solid var(--ok);
+        color: var(--fg);
+      }
+      .t-terisi .meta { color: var(--ok); font-weight: 600; }
+      .t-ditagih {
+        background: var(--warn-soft);
+        border: 1.5px solid var(--warn);
+        color: var(--fg);
+        box-shadow: 0 0 0 3px rgba(248,113,113,.15);
+      }
+      .t-ditagih .meta { color: var(--warn); font-weight: 600; }
+      .t-round { border-radius: 50%; }
+      .t-rect { border-radius: 12px; }
+      .t-selected {
+        transform: scale(1.06);
+        box-shadow: 0 0 0 3px var(--primary-soft), 0 0 0 1.5px var(--primary);
+      }
+      .legend {
+        display: flex; gap: 14px;
+        padding: 0 16px 14px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .legend b {
+        display: inline-block;
+        width: 10px; height: 10px;
+        border-radius: 4px;
+        margin-right: 5px;
+        vertical-align: -1px;
+      }
+      /* editor toolbar */
+      .editor-bar {
+        display: flex; gap: 8px;
+        padding: 4px 16px 12px;
+      }
+      .btn {
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        border: 1px solid var(--border);
+        background: var(--card-2);
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .btn.primary { background: var(--primary); border-color: var(--primary); color: #1a1205; }
+      .edit-panel {
+        margin: 0 16px 16px;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card-2);
+        font-size: 12px;
+      }
+      .edit-panel .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+      .edit-panel .row:last-child { margin-bottom: 0; }
+      .edit-panel label { color: var(--muted); width: 74px; }
+      .edit-panel .val {
+        flex: 1;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      .seg {
+        display: flex; gap: 6px;
+      }
+      .seg span {
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .seg span.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+      .link-danger { color: var(--warn); font-size: 11.5px; }
+      .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
+      /* hold subpage */
+      .subpage-header {
+        display: flex; align-items: center; gap: 10px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      .subpage-header h1 { font-size: 16px; font-weight: 700; }
+      .hold-body { padding: 16px; }
+      .field-label { font-size: 11.5px; color: var(--muted); margin: 14px 0 7px; font-weight: 600; }
+      .field-label:first-child { margin-top: 0; }
+      .mode-seg {
+        display: flex;
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        overflow: hidden;
+      }
+      .mode-seg div {
+        flex: 1;
+        text-align: center;
+        padding: 10px;
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .mode-seg div.on { background: var(--primary-soft); color: var(--primary); }
+      .input {
+        width: 100%;
+        padding: 11px 13px;
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        background: var(--card-2);
+        color: var(--fg);
+        font-size: 13.5px;
+      }
+      .mini-tables {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+      .mini {
+        padding: 10px 0;
+        text-align: center;
+        border-radius: 11px;
+        border: 1.5px dashed var(--muted);
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 700;
+      }
+      .mini.on {
+        background: var(--primary-soft);
+        border: 1.5px solid var(--primary);
+        color: var(--primary);
+      }
+      .mini.off { opacity: .35; border-style: solid; }
+      .btn-block {
+        margin-top: 20px;
+        width: 100%;
+        padding: 13px;
+        border-radius: 12px;
+        background: var(--primary);
+        color: #1a1205;
+        font-weight: 700;
+        font-size: 14px;
+        text-align: center;
+      }
+
+      .zone-area {
+        position: absolute;
+        border: 1.5px solid var(--border);
+        border-radius: 16px;
+        background: rgba(139,155,171,.05);
+      }
+      .zone-area.active {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+      }
+      .zone-tag {
+        position: absolute;
+        top: -9px; left: 14px;
+        padding: 1px 10px;
+        font-size: 10.5px;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--muted);
+      }
+      .zone-area.active .zone-tag { color: var(--primary); border-color: var(--primary); }
+
+      .picker-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+      }
+      .picker-val { flex: 1; color: var(--fg); }
+      .picker-cta {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--primary);
+        white-space: nowrap;
+      }
+
+      .canvas.scroll { height: auto; max-height: 470px; overflow-y: auto; }
+      .canvas.scroll::-webkit-scrollbar { width: 0; }
+      .cap {
+        max-width: 340px;
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.55;
+        padding-top: 6px;
+      }
+      .cap b { color: var(--fg); }
+    </style>
+  </head>
+  <body>
+    <!-- 1. PAPAN MEJA (kasir) -->
+    <div>
+      <div class="phone">
+        <div class="screen-title">Kasir · Papan Meja</div>
+        <div class="topbar">
+          <h1>Meja</h1>
+          <div class="spacer"></div>
+          <div class="icon-btn">＋</div>
+          <div class="icon-btn">⚙</div>
+        </div>
+        <div class="zones">
+          <div class="zone active">Semua</div>
+          <div class="zone">Lantai 1</div>
+          <div class="zone">Lantai 2</div>
+          <div class="zone">Lantai 3</div>
+        </div>
+        <div class="canvas scroll">
+          <div class="zone-area" style="left:4%; top:14px; width:92%; height:180px;">
+            <span class="zone-tag">Lantai 1</span>
+            <div class="table t-round t-terisi" style="width:70px;height:70px;left:8%;top:26%;">
+              <div><div class="lbl">M1</div><div class="meta">Ibu Sari · 86rb</div></div>
+            </div>
+            <div class="table t-round t-kosong" style="width:70px;height:70px;left:38%;top:26%;">
+              <div><div class="lbl">M2</div><div class="meta">2 kursi</div></div>
+            </div>
+            <div class="table t-rect t-ditagih" style="width:92px;height:58px;left:64%;top:28%;">
+              <div><div class="lbl">M3</div><div class="meta">Minta bill</div></div>
+            </div>
+            <div class="table t-rect t-terisi" style="width:92px;height:58px;left:20%;top:66%;">
+              <div><div class="lbl">M5</div><div class="meta">2 tab · 68rb</div></div>
+            </div>
+          </div>
+          <div class="zone-area" style="left:4%; top:214px; width:92%; height:150px;">
+            <span class="zone-tag">Lantai 2</span>
+            <div class="table t-round t-kosong" style="width:66px;height:66px;left:10%;top:24%;">
+              <div><div class="lbl">L1</div><div class="meta">4 kursi</div></div>
+            </div>
+            <div class="table t-round t-kosong" style="width:66px;height:66px;left:38%;top:24%;">
+              <div><div class="lbl">L2</div><div class="meta">4 kursi</div></div>
+            </div>
+            <div class="table t-rect t-kosong" style="width:92px;height:56px;left:63%;top:26%;">
+              <div><div class="lbl">L3</div><div class="meta">6 kursi</div></div>
+            </div>
+          </div>
+          <div class="zone-area" style="left:4%; top:384px; width:92%; height:150px;">
+            <span class="zone-tag">Lantai 3</span>
+            <div class="table t-round t-kosong" style="width:66px;height:66px;left:10%;top:24%;">
+              <div><div class="lbl">P1</div><div class="meta">2 kursi</div></div>
+            </div>
+            <div class="table t-round t-kosong" style="width:66px;height:66px;left:38%;top:24%;">
+              <div><div class="lbl">P2</div><div class="meta">2 kursi</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="legend">
+          <span><b style="border:1.5px dashed var(--muted)"></b>Kosong</span>
+          <span><b style="background:var(--ok-soft);border:1.5px solid var(--ok)"></b>Terisi</span>
+          <span><b style="background:var(--warn-soft);border:1.5px solid var(--warn)"></b>Ditagih</span>
+        </div>
+      </div>
+      <p class="cap">
+        <b>Papan Meja</b> — halaman kasir (sejajar Mode Jualan/Menu Jualan).
+        Status turunan dari data order: <b>kosong</b> = tidak ada draft,
+        <b>terisi</b> = ada held tab di meja itu (nama + total tampil),
+        <b>ditagih</b> = kasir udah pencet "Minta bill". Satu meja boleh
+        punya <b>beberapa tab</b> (duduk bareng, bayar sendiri-sendiri) —
+        papan nampilin jumlah tab + total gabungan.
+        Tap meja terisi → buka tabnya; tap kosong → order baru di meja itu.
+        Warung 3 lantai? Kanvas tinggal <b>di-scroll vertikal</b> — tiap
+        zona satu area. Tab zona = lompat/filter (tap "Lantai 2" → cuma
+        lantai 2 yang tampil, biar gak nyari meja sambil scroll panjang).
+      </p>
+    </div>
+
+    <!-- 2. HOLD SUBPAGE -->
+    <div>
+      <div class="phone">
+        <div class="screen-title">Tahan Pesanan · Subpage</div>
+        <div class="subpage-header">
+          <span class="back">←</span>
+          <h1>Tahan Pesanan</h1>
+        </div>
+        <div class="hold-body">
+          <div class="field-label">Meja <span style="opacity:.6">(opsional)</span></div>
+          <div class="input picker-row">
+            <span class="picker-val">M2 · Indoor · 4 kursi</span>
+            <span class="picker-cta">Pilih meja →</span>
+          </div>
+          <div class="field-label">Nama customer <span style="opacity:.6">(opsional)</span></div>
+          <div class="input" style="color:var(--muted)">Mis. "Ibu Sari"</div>
+          <div class="field-label">Catatan <span style="opacity:.6">(opsional)</span></div>
+          <div class="input" style="color:var(--muted)">Pedas, tanpa bawang…</div>
+          <div class="btn-block">Tahan di M2</div>
+        </div>
+      </div>
+      <p class="cap">
+        <b>Tanpa mode</b> — semua field opsional, tampil bareng:
+        pilih meja <i>dan/atau</i> isi nama. Meja <b>bukan grid mini</b> —
+        cuma tombol row yang membuka <b>papan meja mode pilih</b>
+        (read-only, lihat layar ke-4). Komponen papan tinggal satu,
+        dipakai dua konteks. Label tombol ngikutin konteks
+        ("Tahan di M2" / "Tahan Pesanan"); confirm gak pernah disabled.
+      </p>
+    </div>
+
+    <!-- 4. PAPAN MODE PILIH (dari hold) -->
+    <div>
+      <div class="phone">
+        <div class="screen-title">Papan Meja · Mode Pilih (read-only)</div>
+        <div class="subpage-header">
+          <span class="back">←</span>
+          <h1>Pilih meja</h1>
+          <div class="spacer"></div>
+          <span style="font-size:11px; color:var(--muted);">untuk: Tahan Pesanan</span>
+        </div>
+        <div class="zones">
+          <div class="zone active">Semua</div>
+          <div class="zone">Lantai 1</div>
+          <div class="zone">Lantai 2</div>
+          <div class="zone">Lantai 3</div>
+        </div>
+        <div class="canvas scroll" style="height:420px;">
+          <div class="zone-area active" style="left:4%; top:14px; width:92%; height:170px;">
+            <span class="zone-tag">Lantai 1 · aktif</span>
+            <div class="table t-round t-terisi" style="width:66px;height:66px;left:8%;top:28%;">
+              <div><div class="lbl">M1</div><div class="meta">Ibu Sari</div></div>
+            </div>
+            <div class="table t-round t-kosong t-selected" style="width:66px;height:66px;left:40%;top:28%;">
+              <div><div class="lbl">M2</div><div class="meta">tap ✓</div></div>
+            </div>
+            <div class="table t-rect t-ditagih" style="width:88px;height:54px;left:66%;top:30%;">
+              <div><div class="lbl">M3</div><div class="meta">Ditagih</div></div>
+            </div>
+          </div>
+          <div class="zone-area" style="left:4%; top:204px; width:92%; height:140px;">
+            <span class="zone-tag">Lantai 2</span>
+            <div class="table t-round t-kosong" style="width:62px;height:62px;left:10%;top:24%;">
+              <div><div class="lbl">L1</div></div>
+            </div>
+            <div class="table t-round t-kosong" style="width:62px;height:62px;left:40%;top:24%;">
+              <div><div class="lbl">L2</div></div>
+            </div>
+          </div>
+          <div class="zone-area" style="left:4%; top:364px; width:92%; height:120px;">
+            <span class="zone-tag">Lantai 3</span>
+            <div class="table t-round t-kosong" style="width:62px;height:62px;left:10%;top:22%;">
+              <div><div class="lbl">P1</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="legend">
+          <span style="color:var(--ok); font-weight:600;">Tap M2 → balik ke hold, row terisi "M2 · Indoor"</span>
+        </div>
+      </div>
+      <p class="cap">
+        <b>Papan read-only</b> — halaman yang sama dengan papan kasir
+        (zona, meja, status), tapi tanpa tombol ＋/⚙ dan tanpa aksi
+        lanjutkan/bayar: <b>tap meja = langsung balik</b> bawa pilihan —
+        <b>meja ber-tab tetap bisa dipilih</b> (duduk bareng bayar
+        sendiri-sendiri = beberapa tab di satu meja). Batal = tombol back.
+      </p>
+    </div>
+
+    <!-- 3. EDITOR LAYOUT — alur detail -->
+  <div style="max-width: none;">
+    <div class="screen-title" style="padding-left:28px;">Pengaturan · Editor Layout — Alur Lengkap</div>
+    <div style="display:flex; flex-wrap:wrap; gap:32px; padding:28px; align-items:flex-start;">
+
+      <!-- STEP 1 -->
+      <div>
+        <div class="phone">
+          <div class="topbar">
+            <span class="back">←</span>
+            <h1>Editor Meja</h1>
+            <div class="spacer"></div>
+          </div>
+          <div class="editor-bar"><div class="btn">＋ Zona</div><div class="btn" style="opacity:.4">＋ Meja</div></div>
+          <div class="canvas" style="display:grid; place-items:center; height:300px;">
+            <div style="text-align:center; color:var(--muted); font-size:12.5px; line-height:1.7;">
+              <div style="font-size:26px;">🗺️</div>
+              Belum ada zona.<br />Meja harus ada di dalam zona.
+            </div>
+          </div>
+          <div class="legend"><span>Langkah 1 — kondisi awal</span></div>
+        </div>
+        <p class="cap"><b>＋ Meja mati</b> (abu) — gak bisa nambah meja sebelum ada zona, karena setiap meja wajib punya zona (buat tab filter di papan kasir). Satu-satunya jalan: <b>＋ Zona</b>.</p>
+      </div>
+
+      <!-- STEP 2 -->
+      <div>
+        <div class="phone">
+          <div class="topbar">
+            <span class="back">←</span>
+            <h1>Editor Meja</h1>
+            <div class="spacer"></div>
+            <div class="btn primary" style="padding:7px 12px;">Simpan</div>
+          </div>
+          <div class="editor-bar"><div class="btn">＋ Zona</div><div class="btn" style="opacity:.4">＋ Meja</div></div>
+          <div class="canvas" style="height:300px;">
+            <div class="zone-area" style="left:6%; top:8%; width:88%; height:84%;">
+              <span class="zone-tag">Indoor</span>
+            </div>
+          </div>
+          <div class="legend"><span>Langkah 2 — zona dibikin</span></div>
+        </div>
+        <p class="cap">Tap <b>＋ Zona</b> → sheet kecil: <b>nama zona</b> ("Indoor"). Zona = <b>kotak area</b> di kanvas (bukan cuma teks): bisa di-<b>drag</b> buat mindahin, tarik pojoknya buat resize. Zona inilah yang jadi <b>tab filter di papan kasir</b> (Semua | Indoor | Teras).</p>
+      </div>
+
+      <!-- STEP 3 -->
+      <div>
+        <div class="phone">
+          <div class="topbar">
+            <span class="back">←</span>
+            <h1>Editor Meja</h1>
+            <div class="spacer"></div>
+            <div class="btn primary" style="padding:7px 12px;">Simpan</div>
+          </div>
+          <div class="editor-bar"><div class="btn">＋ Zona</div><div class="btn primary" style="background:var(--card-2);color:var(--primary);border-color:var(--primary);">＋ Meja</div></div>
+          <div class="canvas" style="height:300px;">
+            <div class="zone-area active" style="left:6%; top:8%; width:88%; height:84%;">
+              <span class="zone-tag">Indoor</span>
+              <div class="table t-round t-kosong t-selected" style="width:64px;height:64px;left:calc(50% - 32px);top:calc(50% - 42px);">
+                <div><div class="lbl">M1</div><div class="meta">4 kursi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="edit-panel">
+            <div class="row"><label>Label</label><div class="val">M1 <span style="color:var(--muted);font-size:10.5px;">· otomatis, bisa diedit</span></div></div>
+            <div class="row"><label>Bentuk</label><div class="seg"><span class="on">● Bulat</span><span>▭ Kotak</span></div></div>
+            <div class="row"><label>Kursi</label><div class="val">4</div></div>
+          </div>
+          <div class="legend"><span>Langkah 3 — meja baru</span></div>
+        </div>
+        <p class="cap">Zona yang terakhir disentuh jadi <b>zona aktif</b> (highlight oranye). <b>＋ Meja</b> naruh satu meja baru <b>di tengah zona aktif</b>: bulat, 4 kursi, label otomatis lanjut (M1, M2, …). Meja langsung <b>terpilih</b> → panel properti kebuka di bawah, tinggal edit.</p>
+      </div>
+
+      <!-- STEP 4 -->
+      <div>
+        <div class="phone">
+          <div class="topbar">
+            <span class="back">←</span>
+            <h1>Editor Meja</h1>
+            <div class="spacer"></div>
+            <div class="btn primary" style="padding:7px 12px;">Simpan</div>
+          </div>
+          <div class="editor-bar"><div class="btn">＋ Zona</div><div class="btn">＋ Meja</div></div>
+          <div class="canvas" style="height:230px;">
+            <div class="zone-area" style="left:5%; top:8%; width:90%; height:58%;">
+              <span class="zone-tag">Indoor</span>
+              <div class="table t-round t-kosong" style="width:58px;height:58px;left:14%;top:34%;"><div><div class="lbl">M1</div></div></div>
+              <div class="table t-rect t-kosong" style="width:86px;height:52px;left:52%;top:36%;"><div><div class="lbl">M2</div></div></div>
+            </div>
+            <div class="zone-area active" style="left:5%; top:70%; width:90%; height:26%;">
+              <span class="zone-tag">Teras ⤡</span>
+            </div>
+          </div>
+          <div class="edit-panel">
+            <div class="row"><label>Label</label><div class="val">M2</div></div>
+            <div class="row"><label>Bentuk</label><div class="seg"><span>● Bulat</span><span class="on">▭ Kotak</span></div></div>
+            <div class="row"><label>Kursi</label><div class="val">6</div></div>
+            <div class="row"><label>Zona</label><div class="val">Indoor ▾</div><span class="link-danger">Hapus meja</span></div>
+          </div>
+          <div class="legend"><span>Langkah 4 — atur ulang</span></div>
+        </div>
+        <p class="cap"><b>Drag meja</b> = pindah posisi bebas, bisa lintas zona (zona asal ikut berubah). <b>Drag pojok zona</b> = resize area. Panel meja: label, bentuk, kursi, <b>pindah zona</b> via dropdown, dan hapus. <b>Hapus meja yang lagi ditahan ada konfirmasi</b>: "M2 masih punya pesanan tertahan — pesanannya gak ikut kehapus."</p>
+      </div>
+
+      <!-- STEP 5 -->
+      <div>
+        <div class="phone">
+          <div class="topbar">
+            <span class="back">←</span>
+            <h1>Editor Meja</h1>
+            <div class="spacer"></div>
+            <div class="btn" style="opacity:.5">Simpan…</div>
+          </div>
+          <div class="editor-bar"><div class="btn" style="opacity:.4">＋ Zona</div><div class="btn" style="opacity:.4">＋ Meja</div></div>
+          <div class="canvas" style="height:230px; opacity:.75;">
+            <div class="zone-area" style="left:5%; top:8%; width:90%; height:58%;">
+              <span class="zone-tag">Indoor</span>
+              <div class="table t-round t-kosong" style="width:58px;height:58px;left:14%;top:34%;"><div><div class="lbl">M1</div></div></div>
+              <div class="table t-rect t-kosong" style="width:86px;height:52px;left:52%;top:36%;"><div><div class="lbl">M2</div></div></div>
+            </div>
+            <div class="zone-area" style="left:5%; top:70%; width:90%; height:26%;">
+              <span class="zone-tag">Teras</span>
+            </div>
+          </div>
+          <div style="margin:0 16px 10px; padding:10px 14px; border-radius:11px; background:var(--ok-soft); border:1px solid var(--ok); font-size:12px; color:var(--ok); font-weight:600;">✓ Layout tersimpan — ter-sync ke semua device</div>
+          <div class="legend"><span>Langkah 5 — simpan</span></div>
+        </div>
+        <p class="cap">Semua geser-geser di kanvas itu <b>draft dulu</b> (gak nulis DB tiap drag). <b>Simpan</b> = commit sekali (toast hijau), meja/zona langsung muncul di papan kasir + sync ke tablet. <b>Batal</b> = buang semua perubahan, balik ke layout terakhir tersimpan. Ganti nama zona / hapus zona yang ke-meja → meja di dalamnya ikut dipindah ke "Tanpa zona" atau konfirmasi hapus berantai.</p>
+      </div>
+
+    </div>
+  </div>
+</body>

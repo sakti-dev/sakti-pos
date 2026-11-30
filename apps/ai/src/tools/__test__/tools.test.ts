@@ -9,7 +9,7 @@ import {
   outlets,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-29/api-synced-schema";
+} from "@sync-contract/generated/2026-11-30/api-synced-schema";
 import { drizzle } from "drizzle-orm/libsql";
 import { shiftCashHistory, walletBalances } from "../cash";
 import type { AiDb, ToolContext } from "../context";
@@ -63,7 +63,9 @@ beforeAll(async () => {
   await client.execute(`CREATE TABLE orders (
 		id TEXT PRIMARY KEY, outlet_id TEXT NOT NULL, register_id TEXT, staff_id TEXT,
 		order_number TEXT NOT NULL, total_minor_units INTEGER NOT NULL,
-		payment_method TEXT NOT NULL, amount_paid_minor_units INTEGER,
+		payment_method TEXT, customer_name TEXT, note TEXT,
+		table_id TEXT, bill_requested_at TEXT,
+		amount_paid_minor_units INTEGER,
 		change_amount_minor_units INTEGER, tax_minor_units INTEGER NOT NULL DEFAULT 0,
 		service_charge_minor_units INTEGER NOT NULL DEFAULT 0, tax_percentage INTEGER NOT NULL DEFAULT 0,
 		service_charge_percentage INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL,
@@ -72,6 +74,7 @@ beforeAll(async () => {
   await client.execute(`CREATE TABLE order_items (
 		id TEXT PRIMARY KEY, order_id TEXT NOT NULL, outlet_id TEXT NOT NULL, product_id TEXT,
 		product_name TEXT NOT NULL, quantity INTEGER NOT NULL,
+		variant_id TEXT,
 		unit_price_minor_units INTEGER NOT NULL, original_price_minor_units INTEGER,
 		subtotal_minor_units INTEGER NOT NULL,
 		deleted_at TEXT, sync_updated_at INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);

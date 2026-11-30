@@ -1,4 +1,4 @@
-import { orders } from "@sync-contract/generated/2026-11-29/api-synced-schema";
+import { orders } from "@sync-contract/generated/2026-11-30/api-synced-schema";
 import { and, between, eq, inArray, isNull } from "drizzle-orm";
 import type { AiDb, Period, ToolContext } from "./context";
 import { scopedOutletIds } from "./scope";

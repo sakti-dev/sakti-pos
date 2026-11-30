@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-29",
+  "version": "2026-11-30",
   "generatorVersion": "0.1.0",
   "upsertOrder": [
     "merchants",
@@ -30,12 +30,16 @@
     "wallet_transactions",
     "order_item_modifiers",
     "product_variants",
+    "dining_zones",
+    "dining_tables",
     "merchant_settings",
     "payment_settings"
   ],
   "deleteOrder": [
     "payment_settings",
     "merchant_settings",
+    "dining_tables",
+    "dining_zones",
     "product_variants",
     "order_item_modifiers",
     "wallet_transactions",
@@ -304,6 +308,8 @@
         "payment_method",
         "customer_name",
         "note",
+        "table_id",
+        "bill_requested_at",
         "amount_paid_minor_units",
         "change_amount_minor_units",
         "tax_minor_units",
@@ -635,6 +641,49 @@
         "name",
         "price_minor_units",
         "sku",
+        "sort_order",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ],
+      "scope": {
+        "field": "merchantId"
+      },
+      "localOnlyColumns": ["isSynced"],
+      "serverOnlyColumns": ["syncUpdatedAt"]
+    },
+    "dining_zones": {
+      "columns": [
+        "id",
+        "merchant_id",
+        "name",
+        "sort_order",
+        "x",
+        "y",
+        "width",
+        "height",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ],
+      "scope": {
+        "field": "merchantId"
+      },
+      "localOnlyColumns": ["isSynced"],
+      "serverOnlyColumns": ["syncUpdatedAt"]
+    },
+    "dining_tables": {
+      "columns": [
+        "id",
+        "merchant_id",
+        "zone_id",
+        "label",
+        "shape",
+        "seats",
+        "x",
+        "y",
         "sort_order",
         "deleted_at",
         "is_synced",

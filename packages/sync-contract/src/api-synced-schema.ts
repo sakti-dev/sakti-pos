@@ -361,6 +361,10 @@ export const orders = sqliteTable(
     customerName: text("customer_name"),
     /** Customer-facing note (kitchen/requests) — captured at payment or hold. */
     note: text("note"),
+    /** Soft-ref `dining_tables.id` — dine-in seat (see local schema). */
+    tableId: text("table_id"),
+    /** Dine-in bill request — set when the cashier flags "minta bill". */
+    billRequestedAt: text("bill_requested_at"),
     amountPaidMinorUnits: integer("amount_paid_minor_units"),
     changeAmountMinorUnits: integer("change_amount_minor_units"),
     taxMinorUnits: integer("tax_minor_units").notNull().default(0),
@@ -385,6 +389,7 @@ export const orders = sqliteTable(
   (table) => [
     index("orders_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
     index("orders_outlet_created_idx").on(table.outletId, table.createdAt),
+    index("orders_table_idx").on(table.tableId),
     uniqueIndex("orders_outlet_number_unique").on(
       table.outletId,
       table.orderNumber
@@ -901,5 +906,56 @@ export const walletTransactions = sqliteTable(
       table.walletId,
       table.createdAt
     ),
+  ]
+);
+
+export const diningZones = sqliteTable(
+  "dining_zones",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    /** Floor-plan box, in percent of the board canvas. */
+    x: real("x").notNull().default(0),
+    y: real("y").notNull().default(0),
+    width: real("width").notNull().default(100),
+    height: real("height").notNull().default(30),
+    ...apiSyncColumns(),
+  },
+  (table) => [
+    index("dining_zones_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
+  ]
+);
+
+export const diningTables = sqliteTable(
+  "dining_tables",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** Soft-ref `dining_zones.id` — no hard FK; NULL = "Tanpa zona". */
+    zoneId: text("zone_id"),
+    label: text("label").notNull(),
+    shape: text("shape", { enum: ["circle", "rect"] })
+      .notNull()
+      .default("rect"),
+    seats: integer("seats").notNull().default(4),
+    /** Position on the board canvas, in percent. */
+    x: real("x").notNull().default(0),
+    y: real("y").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...apiSyncColumns(),
+  },
+  (table) => [
+    index("dining_tables_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
+    index("dining_tables_zone_idx").on(table.zoneId),
   ]
 );

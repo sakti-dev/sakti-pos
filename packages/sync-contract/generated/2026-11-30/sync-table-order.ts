@@ -29,6 +29,8 @@ export const SYNC_UPSERT_ORDER = [
   "wallet_transactions",
   "order_item_modifiers",
   "product_variants",
+  "dining_zones",
+  "dining_tables",
   "merchant_settings",
   "payment_settings",
 ] as const;
@@ -36,6 +38,8 @@ export const SYNC_UPSERT_ORDER = [
 export const SYNC_DELETE_ORDER = [
   "payment_settings",
   "merchant_settings",
+  "dining_tables",
+  "dining_zones",
   "product_variants",
   "order_item_modifiers",
   "wallet_transactions",

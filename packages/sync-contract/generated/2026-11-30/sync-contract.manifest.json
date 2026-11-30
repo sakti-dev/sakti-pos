@@ -1,5 +1,5 @@
 {
-  "contractVersion": "2026-11-29",
+  "contractVersion": "2026-11-30",
   "generatorVersion": "0.1.0",
   "tables": [
     {
@@ -346,20 +346,22 @@
         "payment_method": 7,
         "customer_name": 8,
         "note": 9,
-        "amount_paid_minor_units": 10,
-        "change_amount_minor_units": 11,
-        "tax_minor_units": 12,
-        "service_charge_minor_units": 13,
-        "tax_percentage": 14,
-        "service_charge_percentage": 15,
-        "status": 16,
-        "wallet_id": 17,
-        "cancelled_by_staff_id": 18,
-        "approved_by_staff_id": 19,
-        "deleted_at": 20,
-        "is_synced": 21,
-        "created_at": 22,
-        "updated_at": 23
+        "table_id": 10,
+        "bill_requested_at": 11,
+        "amount_paid_minor_units": 12,
+        "change_amount_minor_units": 13,
+        "tax_minor_units": 14,
+        "service_charge_minor_units": 15,
+        "tax_percentage": 16,
+        "service_charge_percentage": 17,
+        "status": 18,
+        "wallet_id": 19,
+        "cancelled_by_staff_id": 20,
+        "approved_by_staff_id": 21,
+        "deleted_at": 22,
+        "is_synced": 23,
+        "created_at": 24,
+        "updated_at": 25
       },
       "name": "orders",
       "fields": [
@@ -372,6 +374,8 @@
         "payment_method",
         "customer_name",
         "note",
+        "table_id",
+        "bill_requested_at",
         "amount_paid_minor_units",
         "change_amount_minor_units",
         "tax_minor_units",
@@ -860,6 +864,70 @@
       "fieldNumbers": {
         "id": 1,
         "merchant_id": 2,
+        "name": 3,
+        "sort_order": 4,
+        "x": 5,
+        "y": 6,
+        "width": 7,
+        "height": 8,
+        "deleted_at": 9,
+        "is_synced": 10,
+        "created_at": 11,
+        "updated_at": 12
+      },
+      "name": "dining_zones",
+      "fields": [
+        "id",
+        "merchant_id",
+        "name",
+        "sort_order",
+        "x",
+        "y",
+        "width",
+        "height",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "fieldNumbers": {
+        "id": 1,
+        "merchant_id": 2,
+        "zone_id": 3,
+        "label": 4,
+        "shape": 5,
+        "seats": 6,
+        "x": 7,
+        "y": 8,
+        "sort_order": 9,
+        "deleted_at": 10,
+        "is_synced": 11,
+        "created_at": 12,
+        "updated_at": 13
+      },
+      "name": "dining_tables",
+      "fields": [
+        "id",
+        "merchant_id",
+        "zone_id",
+        "label",
+        "shape",
+        "seats",
+        "x",
+        "y",
+        "sort_order",
+        "deleted_at",
+        "is_synced",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    {
+      "fieldNumbers": {
+        "id": 1,
+        "merchant_id": 2,
         "allow_sell_when_out_of_stock": 3,
         "deleted_at": 4,
         "is_synced": 5,
@@ -1017,6 +1085,14 @@
       "field": "merchantId"
     },
     {
+      "table": "dining_zones",
+      "field": "merchantId"
+    },
+    {
+      "table": "dining_tables",
+      "field": "merchantId"
+    },
+    {
       "table": "merchant_settings",
       "field": "merchantId"
     },
@@ -1055,12 +1131,16 @@
       "wallet_transactions",
       "order_item_modifiers",
       "product_variants",
+      "dining_zones",
+      "dining_tables",
       "merchant_settings",
       "payment_settings"
     ],
     "delete": [
       "payment_settings",
       "merchant_settings",
+      "dining_tables",
+      "dining_zones",
       "product_variants",
       "order_item_modifiers",
       "wallet_transactions",
