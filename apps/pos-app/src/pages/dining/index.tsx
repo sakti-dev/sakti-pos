@@ -634,54 +634,57 @@ export function DiningEditorPage(): JSX.Element {
       />
 
       {/* First-run: no zone yet → dedicated create dialog, closes itself
-          the moment the zone lands. */}
-      <AdaptiveDialog
-        onOpenChange={() => {
-          /* forced while no zone exists — closing is a no-op */
-        }}
-        open={zones.length === 0}
-      >
-        <AdaptiveDialogContent class="max-h-[85vh]">
-          <div class="flex flex-col gap-1">
-            <h2 class="font-bold font-display text-foreground text-h4">
-              Zona pertama
-            </h2>
-            <p class="text-caption text-muted-foreground">
-              Satu zona = satu canvas meja. Bikin dulu biar meja bisa ditaruh.
-            </p>
-          </div>
-          <TextField
-            class="py-2"
-            onChange={setFirstZoneName}
-            value={firstZoneName()}
-          >
-            <TextFieldLabel>Nama zona</TextFieldLabel>
-            <TextFieldInput
-              data-testid="first-zone-name"
-              onKeyDown={(e: KeyboardEvent) => {
-                if (e.key === "Enter" && firstZoneName().trim()) {
-                  createZone(firstZoneName().trim());
-                  setFirstZoneName("");
-                }
+          the moment the zone lands. Unmounted while closed — a closed
+          corvu Dialog keeps its blur backdrop mounted over every screen. */}
+      <Show when={zones.length === 0}>
+        <AdaptiveDialog
+          onOpenChange={() => {
+            /* forced while no zone exists — closing is a no-op */
+          }}
+          open
+        >
+          <AdaptiveDialogContent class="max-h-[85vh]">
+            <div class="flex flex-col gap-1">
+              <h2 class="font-bold font-display text-foreground text-h4">
+                Zona pertama
+              </h2>
+              <p class="text-caption text-muted-foreground">
+                Satu zona = satu canvas meja. Bikin dulu biar meja bisa ditaruh.
+              </p>
+            </div>
+            <TextField
+              class="py-2"
+              onChange={setFirstZoneName}
+              value={firstZoneName()}
+            >
+              <TextFieldLabel>Nama zona</TextFieldLabel>
+              <TextFieldInput
+                data-testid="first-zone-name"
+                onKeyDown={(e: KeyboardEvent) => {
+                  if (e.key === "Enter" && firstZoneName().trim()) {
+                    createZone(firstZoneName().trim());
+                    setFirstZoneName("");
+                  }
+                }}
+                placeholder="Misal: Indoor"
+              />
+            </TextField>
+            <Button
+              class="rounded-2xl"
+              data-testid="first-zone-create"
+              disabled={!firstZoneName().trim()}
+              onClick={() => {
+                createZone(firstZoneName().trim());
+                setFirstZoneName("");
               }}
-              placeholder="Misal: Indoor"
-            />
-          </TextField>
-          <Button
-            class="rounded-2xl"
-            data-testid="first-zone-create"
-            disabled={!firstZoneName().trim()}
-            onClick={() => {
-              createZone(firstZoneName().trim());
-              setFirstZoneName("");
-            }}
-            size="lg"
-            type="button"
-          >
-            Buat zona
-          </Button>
-        </AdaptiveDialogContent>
-      </AdaptiveDialog>
+              size="lg"
+              type="button"
+            >
+              Buat zona
+            </Button>
+          </AdaptiveDialogContent>
+        </AdaptiveDialog>
+      </Show>
     </div>
   );
 }
