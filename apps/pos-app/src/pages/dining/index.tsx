@@ -385,7 +385,7 @@ export function DiningEditorPage(): JSX.Element {
 
       {/* One scroll column: canvas is a fixed-height block, the property
           panel follows in flow — the form is always reachable by scrolling. */}
-      <div class="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3">
+      <div class="min-h-0 flex-1 overflow-auto">
         <div class="flex flex-wrap gap-2 py-2">
           <Button
             data-testid="add-zone"
@@ -409,8 +409,11 @@ export function DiningEditorPage(): JSX.Element {
         </div>
 
         {/* Canvas — percent positions */}
+        {/* Virtual surface: big fixed area, stretches to at least the
+            viewport — percent positions stay proportionate at any size and
+            the board renders the same layout on any screen. */}
         <div
-          class="relative h-full min-h-[240px] w-full rounded-2xl border border-border border-dashed"
+          class="relative h-[1600px] min-h-full w-[1600px] min-w-full border-border border-r border-b border-dashed"
           ref={setCanvasEl}
           style={{
             "background-image":
@@ -498,7 +501,6 @@ export function DiningEditorPage(): JSX.Element {
             )}
           </For>
         </div>
-
       </div>
 
       {/* Property panel for the selection — pinned to the bottom, height
