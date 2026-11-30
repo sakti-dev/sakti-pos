@@ -49,6 +49,8 @@ import { SectionTeams } from "./pages/setting/components/section-teams";
 import MemberDetailPage from "./pages/setting/member-detail";
 import Transactions from "./pages/transactions";
 import CashRegisterPage from "./pages/transactions/cash-register";
+import HoldTabPage from "./pages/transactions/cash-register/hold-tab/index";
+import HoldTablePickPage from "./pages/transactions/cash-register/hold-tab/pick";
 import ShiftClosePage from "./pages/transactions/cash-register/shift-close";
 import ShiftOpenPage from "./pages/transactions/cash-register/shift-open";
 import DompetPage from "./pages/transactions/dompet";
@@ -135,6 +137,11 @@ export default function AppRoutes() {
       <Route component={CategoryFormPage} path="/catalog/category/new" />
       <Route component={CategoryFormPage} path="/catalog/category/:id" />
       <Route component={DiningEditorPage} path="/tables" />
+      <Route
+        component={HoldTablePickPage}
+        path="/transactions/cash-register/hold/pick"
+      />
+      <Route component={HoldTabPage} path="/transactions/cash-register/hold" />
       <Route component={ModifierFormPage} path="/catalog/modifier/new" />
       <Route component={ModifierFormPage} path="/catalog/modifier/:id" />
       <Route component={ProductFormPage} path="/catalog/product/new" />

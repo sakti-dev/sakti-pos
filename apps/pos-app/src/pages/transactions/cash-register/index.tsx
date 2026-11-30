@@ -27,8 +27,8 @@ import {
   type ModifierGroupRow,
 } from "~/db/modifier-groups";
 import {
-  getVariantPriceRanges,
   getProductVariants,
+  getVariantPriceRanges,
 } from "~/db/product-variants";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import type { DraftOrder } from "~/lib/sales/order-repository";
@@ -40,7 +40,7 @@ import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
 import { CustomItemDialog } from "./components/custom-item-dialog";
 import { HeldOrdersDialog } from "./components/held-orders-dialog";
-import { type SheetVariant, ModifierSheet } from "./components/modifier-sheet";
+import { ModifierSheet, type SheetVariant } from "./components/modifier-sheet";
 import { ProcessModeDialog } from "./components/process-mode-dialog";
 import { ProductGrid } from "./components/product-grid";
 
@@ -92,10 +92,7 @@ export default function CashRegisterPage() {
       imageAssetId: row.imageAssetId,
       name: row.name,
       price: row.priceMinorUnits / 100,
-      priceDisplay: productPriceLine(
-        row,
-        variantRanges()?.get(row.id)
-      ),
+      priceDisplay: productPriceLine(row, variantRanges()?.get(row.id)),
     }));
 
   const filteredByCat = (cat: string) => {
@@ -130,7 +127,11 @@ export default function CashRegisterPage() {
     // Products with variants or modifier groups go through the sheet.
     setSheetGroups(groups);
     setSheetVariants(
-      variants.map((v) => ({ id: v.id, name: v.name, price: v.priceMinorUnits / 100 }))
+      variants.map((v) => ({
+        id: v.id,
+        name: v.name,
+        price: v.priceMinorUnits / 100,
+      }))
     );
     setSheetProduct(product);
   };
@@ -341,9 +342,9 @@ export default function CashRegisterPage() {
         <ModifierSheet
           groups={sheetGroups()}
           onAdd={addFromSheet}
-          variants={sheetVariants()}
           onClose={() => setSheetProduct(null)}
           product={sheetProduct()}
+          variants={sheetVariants()}
         />
         <CustomItemDialog
           onClose={() => setCustomOpen(false)}
@@ -355,29 +356,9 @@ export default function CashRegisterPage() {
         />
         <ProcessModeDialog
           onClose={() => setProcessOpen(false)}
-          onHold={(customerName, note) => {
-            sale
-              .holdDraft({
-                customerName: customerName ?? undefined,
-                note: note ?? undefined,
-              })
-              .then(() => {
-                toast.success("Pesanan ditahan — lihat di halaman Transaksi");
-                refreshHeld();
-                // Replace: the register page sits behind an empty cart now —
-                // hardware back from Transaksi shouldn't reopen it.
-                navigate("/transactions", { replace: true });
-              })
-              .catch((error) =>
-                toast.error(`Gagal menahan pesanan: ${String(error)}`)
-              );
-          }}
+          onHold={() => navigate("/transactions/cash-register/hold")}
           onPayNow={() => navigate("/transactions/payment")}
           open={processOpen()}
-          prefill={() => ({
-            customerName: sale.activeDraftCustomer(),
-            note: sale.activeDraftNote(),
-          })}
         />
         <HeldOrdersDialog
           drafts={heldDrafts()}
