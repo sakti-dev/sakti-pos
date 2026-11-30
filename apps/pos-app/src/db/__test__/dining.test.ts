@@ -202,9 +202,8 @@ const fakeTx = chain;
 
 vi.mock("~/lib/api/sync", () => ({
   getSyncClient: () => ({
-    enqueueChange: vi.fn(
-      async (_tx: unknown, change: { rowId: string }) =>
-        enqueued.push(change.rowId)
+    enqueueChange: vi.fn(async (_tx: unknown, change: { rowId: string }) =>
+      enqueued.push(change.rowId)
     ),
     writeTransaction: async (
       _db: unknown,
@@ -437,6 +436,18 @@ describe("getTableBoardState", () => {
     expect(board.has("t-1") && board.get("t-1")!.tabs[0].label).toBe(
       "Ibu Sari"
     );
+  });
+
+  test("setBillRequested stamps and clears the flag", async () => {
+    orderStore.push(draft({ id: "o-8", tableId: "t-1", totalMinorUnits: 1 }));
+
+    const { setBillRequested } = await import("../dining");
+    await setBillRequested("o-8", true);
+    expect(orderStore[0].billRequestedAt).not.toBeNull();
+    expect(enqueued).toContain("o-8");
+
+    await setBillRequested("o-8", false);
+    expect(orderStore[0].billRequestedAt).toBeNull();
   });
 
   test("tab label falls back to note, then order number", async () => {

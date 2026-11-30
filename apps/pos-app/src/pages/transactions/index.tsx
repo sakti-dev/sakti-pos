@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { FadeIn } from "~/components/ui/fade-in";
+import { listDiningTables } from "~/db/dining";
 import { cancelOrder, fulfillOrder, listRecentOrderEntries } from "~/db/orders";
 import { getStaff, verifySupervisorPin } from "~/db/staff";
 import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
@@ -66,6 +67,9 @@ export default function Transactions() {
   const role = currentUserRole() ?? "cashier";
 
   const [entries, { refetch }] = createResource(() => listRecentOrderEntries());
+  const [tables] = createResource(listDiningTables);
+  const tableLabel = (tableId: string | null): string | null =>
+    tableId ? (tables()?.find((t) => t.id === tableId)?.label ?? null) : null;
   const [staffNames, setStaffNames] = createSignal<Record<string, string>>({});
 
   createResource(async () => {
@@ -131,6 +135,10 @@ export default function Transactions() {
         return true;
       }
       if (e.order.customerName?.toLowerCase().includes(q)) {
+        return true;
+      }
+      const label = tableLabel(e.order.tableId);
+      if (label?.toLowerCase().includes(q)) {
         return true;
       }
       return (
@@ -231,6 +239,21 @@ export default function Transactions() {
         enable={enable()}
         y={8}
       >
+        <Show when={(tables()?.length ?? 0) > 0}>
+          <button
+            class="flex items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-primary/30"
+            data-testid="view-tables"
+            onClick={() => navigate("/transactions/meja")}
+            type="button"
+          >
+            <span class="font-semibold text-body-sm text-foreground">
+              Lihat Meja
+            </span>
+            <span class="font-semibold text-caption text-primary">
+              Buka papan →
+            </span>
+          </button>
+        </Show>
         <SearchBar
           onInput={setSearch}
           placeholder="Cari nomor atau item transaksi..."
@@ -359,6 +382,12 @@ export default function Transactions() {
                         <span class="truncate text-faint-foreground text-xs">
                           {formatItems(entry.items.map((i) => i.productName))} ·{" "}
                           {dayjs(entry.order.createdAt).format("HH:mm")}
+                          <Show when={tableLabel(entry.order.tableId)}>
+                            {" · "}
+                            <span class="font-medium text-muted-foreground">
+                              {tableLabel(entry.order.tableId)}
+                            </span>
+                          </Show>
                           <Show when={entry.order.customerName}>
                             {" · "}
                             <span class="font-medium text-muted-foreground">

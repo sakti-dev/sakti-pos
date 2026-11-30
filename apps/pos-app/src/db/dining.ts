@@ -329,6 +329,31 @@ export async function getTableBoardState(): Promise<
   return board;
 }
 
+/** "Minta bill" flag: stamps bill_requested_at on a held tab (clears
+    when the cashier retracts). The tab stays a draft — paying clears the
+    seat naturally when the draft becomes preparing. */
+export async function setBillRequested(
+  orderId: string,
+  requested: boolean
+): Promise<void> {
+  const now = dayjs().toISOString();
+  await getSyncClient().writeTransaction(db, async (tx) => {
+    await tx
+      .update(TABLE.orders)
+      .set({
+        billRequestedAt: requested ? now : null,
+        isSynced: false,
+        updatedAt: now,
+      })
+      .where(eq(TABLE.orders.id, orderId));
+    await getSyncClient().enqueueChange(tx, {
+      operation: "update",
+      rowId: orderId,
+      table: TABLE.orders,
+    });
+  });
+}
+
 /** Draft tabs sitting on one table — the board's tap-through list. */
 export async function getTabsForTable(
   tableId: string

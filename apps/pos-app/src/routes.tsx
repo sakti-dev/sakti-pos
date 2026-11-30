@@ -55,6 +55,7 @@ import ShiftClosePage from "./pages/transactions/cash-register/shift-close";
 import ShiftOpenPage from "./pages/transactions/cash-register/shift-open";
 import DompetPage from "./pages/transactions/dompet";
 import WalletRiwayatPage from "./pages/transactions/dompet/riwayat";
+import DiningBoardPage from "./pages/transactions/meja/index";
 import PaymentPage from "./pages/transactions/payment";
 import QrisPayScreen from "./pages/transactions/payment/qris";
 import Receipt from "./pages/transactions/receipt";
@@ -142,6 +143,7 @@ export default function AppRoutes() {
         path="/transactions/cash-register/hold/pick"
       />
       <Route component={HoldTabPage} path="/transactions/cash-register/hold" />
+      <Route component={DiningBoardPage} path="/transactions/meja" />
       <Route component={ModifierFormPage} path="/catalog/modifier/new" />
       <Route component={ModifierFormPage} path="/catalog/modifier/:id" />
       <Route component={ProductFormPage} path="/catalog/product/new" />
