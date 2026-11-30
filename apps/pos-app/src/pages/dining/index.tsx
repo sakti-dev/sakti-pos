@@ -439,18 +439,6 @@ export function DiningEditorPage(): JSX.Element {
         <span class="font-bold font-display text-body-lg text-foreground">
           Editor Meja
         </span>
-        {/* zone switcher — right side, justify-between */}
-        <Show when={zones.length > 0}>
-          <button
-            class="ml-auto flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 font-semibold text-body-sm text-foreground"
-            data-testid="zone-switcher"
-            onClick={() => setPickerOpen(true)}
-            type="button"
-          >
-            {activeZone()?.name ?? "Pilih zona"}
-            <span class="text-muted-foreground">▾</span>
-          </button>
-        </Show>
         <div class="ml-auto flex gap-2">
           <Button
             data-testid="cancel-layout"
@@ -473,29 +461,39 @@ export function DiningEditorPage(): JSX.Element {
         </div>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2 border-border border-b bg-background px-3.5 py-2">
-        <Button
-          data-testid="add-zone"
-          look="outline"
-          onClick={() => setPickerOpen(true)}
-          size="sm"
-          type="button"
-        >
-          ＋ Zona
-        </Button>
-        <Button
-          data-testid="add-table"
-          disabled={zones.length === 0}
-          look="outline"
-          onClick={addTable}
-          size="sm"
-          type="button"
-        >
-          ＋ Meja
-        </Button>
-        <span class="ml-auto text-caption text-muted-foreground">
-          {activeZone()?.name}
-        </span>
+      <div class="flex shrink-0 items-center justify-between gap-2 border-border border-b bg-background px-3.5 py-2">
+        <div class="flex gap-2">
+          <Button
+            data-testid="add-zone"
+            look="outline"
+            onClick={() => setPickerOpen(true)}
+            size="sm"
+            type="button"
+          >
+            ＋ Zona
+          </Button>
+          <Button
+            data-testid="add-table"
+            disabled={zones.length === 0}
+            look="outline"
+            onClick={addTable}
+            size="sm"
+            type="button"
+          >
+            ＋ Meja
+          </Button>
+        </div>
+        <Show when={zones.length > 0}>
+          <button
+            class="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 font-semibold text-body-sm text-foreground"
+            data-testid="zone-switcher"
+            onClick={() => setPickerOpen(true)}
+            type="button"
+          >
+            {activeZone()?.name ?? "Pilih zona"}
+            <span class="text-muted-foreground">▾</span>
+          </button>
+        </Show>
       </div>
 
       <div
