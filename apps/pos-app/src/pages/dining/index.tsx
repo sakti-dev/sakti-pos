@@ -383,32 +383,31 @@ export function DiningEditorPage(): JSX.Element {
         </div>
       </div>
 
-      {/* One scroll column: canvas is a fixed-height block, the property
-          panel follows in flow — the form is always reachable by scrolling. */}
-      <div class="min-h-0 flex-1 overflow-auto">
-        <div class="flex flex-wrap gap-2 py-2">
-          <Button
-            data-testid="add-zone"
-            look="outline"
-            onClick={addZone}
-            size="sm"
-            type="button"
-          >
-            ＋ Zona
-          </Button>
-          <Button
-            data-testid="add-table"
-            disabled={zones.length === 0}
-            look="outline"
-            onClick={addTable}
-            size="sm"
-            type="button"
-          >
-            ＋ Meja
-          </Button>
-        </div>
+      {/* Toolbar pinned under the header — buttons never scroll away */}
+      <div class="flex shrink-0 gap-2 border-border border-b bg-background px-3.5 py-2">
+        <Button
+          data-testid="add-zone"
+          look="outline"
+          onClick={addZone}
+          size="sm"
+          type="button"
+        >
+          ＋ Zona
+        </Button>
+        <Button
+          data-testid="add-table"
+          disabled={zones.length === 0}
+          look="outline"
+          onClick={addTable}
+          size="sm"
+          type="button"
+        >
+          ＋ Meja
+        </Button>
+      </div>
 
-        {/* Canvas — percent positions */}
+      <div class="min-h-0 flex-1 overflow-auto">
+                {/* Canvas — percent positions */}
         {/* Virtual surface: big fixed area, stretches to at least the
             viewport — percent positions stay proportionate at any size and
             the board renders the same layout on any screen. */}
