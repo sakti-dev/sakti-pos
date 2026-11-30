@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, isNull, max, min } from "drizzle-orm";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentMerchantId } from "~/lib/auth/session";
 import { db, TABLE } from "./index";
@@ -24,6 +24,49 @@ export async function getProductVariants(productId: string): Promise<
       )
     )
     .orderBy(asc(TABLE.productVariants.sortOrder), asc(TABLE.productVariants.id));
+}
+
+export interface VariantPriceRange {
+  readonly min: number;
+  readonly max: number;
+  readonly count: number;
+}
+
+/** Lowest/highest live variant price per product — used by listing pages
+    to render "Rp5.000" (all equal) or "Rp4.000 - Rp5.000" (range) for
+    variant products whose parent price is 0. */
+export async function getVariantPriceRanges(): Promise<
+  Map<string, VariantPriceRange>
+> {
+  const merchantId = currentMerchantId();
+  if (!merchantId) {
+    return new Map();
+  }
+  const rows = await db
+    .select({
+      productId: TABLE.productVariants.productId,
+      min: min(TABLE.productVariants.priceMinorUnits),
+      max: max(TABLE.productVariants.priceMinorUnits),
+      count: count(),
+    })
+    .from(TABLE.productVariants)
+    .where(
+      and(
+        eq(TABLE.productVariants.merchantId, merchantId),
+        isNull(TABLE.productVariants.deletedAt)
+      )
+    )
+    .groupBy(TABLE.productVariants.productId);
+
+  const map = new Map<string, VariantPriceRange>();
+  for (const row of rows) {
+    map.set(row.productId, {
+      min: Number(row.min ?? 0),
+      max: Number(row.max ?? 0),
+      count: Number(row.count ?? 0),
+    });
+  }
+  return map;
 }
 
 export interface ProductVariantDraft {

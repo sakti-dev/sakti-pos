@@ -63,15 +63,29 @@ const resetStore = () => {
 
 const col = (name: string) => ({ name });
 
+const priceRangeRows = [
+  { productId: "p-1", min: 400000, max: 500000, count: 3 },
+];
+
 vi.mock("~/db", () => ({
   TABLE: {
     productVariants: {
       id: col("id"),
       productId: col("productId"),
       deletedAt: col("deletedAt"),
+      priceMinorUnits: col("priceMinorUnits"),
+      merchantId: col("merchantId"),
     },
   },
-  db: {},
+  db: {
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          groupBy: async () => priceRangeRows,
+        }),
+      }),
+    }),
+  },
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -87,6 +101,9 @@ vi.mock("drizzle-orm", () => ({
     column: column.name,
   }),
   asc: (column: { name: string }) => ({ __op: "asc", column: column.name }),
+  min: (column: { name: string }) => ({ __op: "min", column: column.name }),
+  max: (column: { name: string }) => ({ __op: "max", column: column.name }),
+  count: () => ({ __op: "count" }),
 }));
 
 const matches = (row: VariantRow, condition: unknown): boolean => {
@@ -179,6 +196,18 @@ vi.mock("~/lib/auth/session", () => ({
 }));
 
 const { setProductVariants } = await import("../product-variants");
+
+describe("getVariantPriceRanges", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("groups min/max per product id", async () => {
+    const { getVariantPriceRanges } = await import("../product-variants");
+    const map = await getVariantPriceRanges();
+    expect(map.get("p-1")).toEqual({ min: 400000, max: 500000, count: 3 });
+  });
+});
 
 describe("setProductVariants ordering", () => {
   afterEach(() => {

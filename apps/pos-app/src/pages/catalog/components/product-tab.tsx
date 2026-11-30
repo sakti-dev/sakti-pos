@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/button";
 import { FadeIn } from "~/components/ui/fade-in";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { getCategories, getProducts, type ProductRow } from "~/db/catalog";
+import { getVariantPriceRanges, type VariantPriceRange } from "~/db/product-variants";
 import { formatRupiah } from "~/lib/utils";
 
 export function ProductTab() {
@@ -14,6 +15,7 @@ export function ProductTab() {
 
   const [categories] = createResource(getCategories);
   const [products] = createResource(() => getProducts());
+  const [variantRanges] = createResource(getVariantPriceRanges);
 
   const categoryById = createMemo(() => {
     const map = new Map<string, string>();
@@ -116,6 +118,7 @@ export function ProductTab() {
                           : "Tanpa kategori"
                       }
                       product={product}
+                      variantRange={variantRanges()?.get(product.id)}
                     />
                   </FadeIn>
                 )}
@@ -128,7 +131,28 @@ export function ProductTab() {
   );
 }
 
-function ProductListRow(props: { categoryName: string; product: ProductRow }) {
+/** Price line for a listing row: variant products keep 0 on the parent
+    row — render the variant price range instead (one price when all
+    variants share it, a span otherwise). */
+function productPriceLine(
+  product: ProductRow,
+  range?: VariantPriceRange
+): string {
+  if (product.priceMinorUnits === 0 && range && range.count > 0) {
+    const min = formatRupiah(range.min / 100);
+    if (range.min === range.max) {
+      return min;
+    }
+    return `${min} - ${formatRupiah(range.max / 100)}`;
+  }
+  return formatRupiah(product.priceMinorUnits / 100);
+}
+
+function ProductListRow(props: {
+  categoryName: string;
+  product: ProductRow;
+  variantRange?: VariantPriceRange;
+}) {
   return (
     <A
       aria-label={`Edit ${props.product.name}`}
@@ -141,7 +165,7 @@ function ProductListRow(props: { categoryName: string; product: ProductRow }) {
         </h3>
         <p class="mt-0.5 truncate text-caption-sm text-faint-foreground">
           {props.categoryName} ·{" "}
-          {formatRupiah(props.product.priceMinorUnits / 100)}
+          {productPriceLine(props.product, props.variantRange)}
         </p>
       </div>
       {!props.product.isActive && (
