@@ -1,7 +1,7 @@
 # Dining Tables — Layout Meja
 
 Tanggal: 2026-11-30
-Status: plan — menunggu eksekusi
+Status: eksekusi — Fase 1–7 selesai (commit per fase); go-live (migrasi Turso + worker + build APK) menunggu keputusan
 Mockup: `docs/plans/mockups/dining-tables.html` (4 layar, approved arah)
 
 ## Keputusan desain (dari diskusi)
