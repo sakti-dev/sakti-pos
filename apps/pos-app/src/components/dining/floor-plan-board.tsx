@@ -27,11 +27,6 @@ interface FloorPlanBoardProps {
 }
 
 const CANVAS_BASE = 1600;
-/** Table tokens keep their editor pixel size inside the logical canvas,
- *  so spacing on the usage page matches exactly what was designed. */
-const TOKEN_ALLOW_W = 130;
-const TOKEN_ALLOW_H = 90;
-const CANVAS_PAD = 24;
 
 /** The dining floor plan — one canvas per zone (switched via the zone
  *  picker). The zone renders at its logical size (bounding box of the
@@ -69,24 +64,14 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   const zoneTables = () =>
     (tables() ?? []).filter((t) => t.zoneId === activeZoneId());
 
+  /** WYSIWYG: the board is the FULL editor canvas (1600×1600) scaled to
+      fit the container — every table lands exactly where it was placed,
+      and the canvas fills the viewport per aspect ratio. */
   const layout = createMemo(() => {
-    const ts = zoneTables();
-    const contentW =
-      Math.max(
-        CANVAS_BASE * 0.25,
-        ...ts.map((t) => (t.x / 100) * CANVAS_BASE + TOKEN_ALLOW_W)
-      ) +
-      CANVAS_PAD * 2;
-    const contentH =
-      Math.max(
-        CANVAS_BASE * 0.25,
-        ...ts.map((t) => (t.y / 100) * CANVAS_BASE + TOKEN_ALLOW_H)
-      ) +
-      CANVAS_PAD * 2;
     const { w, h } = containerSize();
     const scale =
-      w > 0 && h > 0 ? Math.min(w / contentW, h / contentH, 2.5) : 1;
-    return { contentW, contentH, scale };
+      w > 0 && h > 0 ? Math.min(w / CANVAS_BASE, h / CANVAS_BASE, 2.5) : 1;
+    return { size: CANVAS_BASE * scale, scale };
   });
 
   return (
@@ -116,8 +101,8 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
           <div
             class="relative"
             style={{
-              width: `${layout().contentW * layout().scale}px`,
-              height: `${layout().contentH * layout().scale}px`,
+              width: `${layout().size}px`,
+              height: `${layout().size}px`,
               margin: "0 auto",
               "background-image":
                 "linear-gradient(rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,.28) 1px, transparent 1px)",
@@ -127,8 +112,8 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
             <div
               class="absolute top-0 left-0"
               style={{
-                width: `${layout().contentW}px`,
-                height: `${layout().contentH}px`,
+                width: `${CANVAS_BASE}px`,
+                height: `${CANVAS_BASE}px`,
                 transform: `scale(${layout().scale})`,
                 "transform-origin": "top left",
               }}
