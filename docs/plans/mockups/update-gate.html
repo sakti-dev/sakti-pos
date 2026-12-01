@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>UMKM Smart — Update Gate Mockup</title>
+<style>
+  :root {
+    --bg: #101012;
+    --phone-bg: #0a0a0b;
+    --card: #1c1c1e;
+    --card2: #232326;
+    --border: #2e2e32;
+    --fg: #f4f4f5;
+    --muted: #9d9da6;
+    --accent: #d3f26a;
+    --accent-fg: #1a2205;
+    --amber: #f5b944;
+    --amber-bg: #2a230d;
+    --danger: #f87171;
+    --danger-bg: #2c1214;
+    --ok: #6fce7e;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 28px 24px 40px;
+  }
+  h1 { font-size: 18px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 22px; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .col-label { font-size: 12px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
+  .col-label.amber { color: var(--amber); }
+  .col-label.red { color: var(--danger); }
+  .col-label.ok { color: var(--ok); }
+  .phone {
+    width: 300px; height: 600px;
+    background: var(--phone-bg);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    padding: 14px;
+    display: flex; flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+  .statusbar {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted); padding: 2px 6px 10px;
+  }
+  .screen { flex: 1; display: flex; flex-direction: column; padding: 8px 4px; }
+  .center { justify-content: center; align-items: center; text-align: center; gap: 12px; }
+  .icon {
+    width: 56px; height: 56px; border-radius: 18px;
+    display: grid; place-items: center; font-size: 26px;
+  }
+  .icon.amber { background: var(--amber-bg); color: var(--amber); }
+  .icon.red { background: var(--danger-bg); color: var(--danger); }
+  .title { font-size: 18px; font-weight: 800; }
+  .desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .deadline {
+    width: 100%; text-align: left;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 11px 13px;
+    display: flex; flex-direction: column; gap: 7px;
+    font-size: 11.5px;
+  }
+  .deadline .rowline { display: flex; justify-content: space-between; gap: 8px; }
+  .deadline .k { color: var(--muted); }
+  .deadline .v { font-weight: 600; }
+  .pill {
+    align-self: flex-start;
+    font-size: 10.5px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+  }
+  .pill.amber { background: var(--amber-bg); color: var(--amber); }
+  .pill.red { background: var(--danger-bg); color: var(--danger); }
+  .pill.ok { background: #122415; color: var(--ok); }
+  .btn {
+    width: 100%; border: 0; border-radius: 14px;
+    padding: 13px 0; font-size: 13.5px; font-weight: 700;
+    background: var(--accent); color: var(--accent-fg);
+  }
+  .btn.ghost {
+    background: transparent; color: var(--muted);
+    font-weight: 600; padding: 10px 0;
+  }
+  .safeline {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 10.5px; color: var(--ok);
+    background: #122415; border-radius: 10px; padding: 8px 11px;
+    text-align: left;
+  }
+  .syncstrip {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 10.5px;
+    border-radius: 10px; padding: 8px 11px;
+    text-align: left;
+  }
+  .syncstrip.warn { background: var(--amber-bg); color: var(--amber); }
+  .syncstrip.red { background: var(--danger-bg); color: var(--danger); }
+  .notes { max-width: 300px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .notes b { color: var(--fg); }
+  .notes code { background: var(--card2); padding: 1px 5px; border-radius: 5px; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Update Gate — 3 state berdasarkan deadline adapter</h1>
+  <p class="sub">Data dari server: <code style="background:var(--card2);padding:1px 6px;border-radius:5px">{ minAppVersion, deadline }</code> — deadline = ops set <code style="background:var(--card2);padding:1px 6px;border-radius:5px">MIN_APP_VERSION_DEADLINE</code> bareng MIN_APP_VERSION</p>
+
+  <div class="row">
+    <!-- STATE 1 -->
+    <div class="col">
+      <div class="col-label ok">State 1 — Info (aman, deadline jauh)</div>
+      <div class="phone">
+        <div class="statusbar"><span>19:13</span><span>▮▮▮ ▲ 19.6 Kb/s</span></div>
+        <div class="screen center">
+          <div class="icon" style="background:var(--card2);color:var(--muted)">↻</div>
+          <div class="title">Versi baru tersedia</div>
+          <p class="desc">App kamu <b style="color:var(--fg)">1.4.2</b> — versi terbaru <b style="color:var(--fg)">1.5.0</b>.</p>
+          <div class="deadline">
+            <div class="rowline"><span class="k">Dukungan versi ini sampai</span><span class="v">15 Des 2026</span></div>
+            <div class="rowline"><span class="k">Sisa waktu</span><span class="v" style="color:var(--ok)">41 hari</span></div>
+          </div>
+          <div class="syncstrip" style="background:#122415;color:var(--ok)">✓ Sinkronisasi berjalan normal</div>
+          <button class="btn">Unduh versi 1.5.0</button>
+          <button class="btn ghost">Nanti</button>
+          <div class="safeline">🔒 Semua transaksi tetap aman tersimpan di perangkat.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATE 2 -->
+    <div class="col">
+      <div class="col-label amber">State 2 — Warning (≤ 7 hari, snooze dibatasi)</div>
+      <div class="phone">
+        <div class="statusbar"><span>19:13</span><span>▮▮▮ ▲ 19.6 Kb/s</span></div>
+        <div class="screen center">
+          <span class="pill amber">⚠ 3 HARI LAGI</span>
+          <div class="icon amber">⚠</div>
+          <div class="title">Segera perbarui app</div>
+          <p class="desc">Setelah <b style="color:var(--fg)">15 Des 2026</b>, server berhenti menerima data dari versi <b style="color:var(--fg)">1.4.2</b>.</p>
+          <div class="deadline">
+            <div class="rowline"><span class="k">Versi app</span><span class="v">1.4.2 → perlu 1.5.0</span></div>
+            <div class="rowline"><span class="k">Batas update</span><span class="v" style="color:var(--amber)">15 Des 2026 · 3 hari lagi</span></div>
+          </div>
+          <div class="syncstrip warn">⚠ Sinkron masih jalan, tapi segera update</div>
+          <button class="btn">Unduh versi 1.5.0</button>
+          <button class="btn ghost">Lanjut sekarang · 1 jam lagi</button>
+          <div class="safeline">🔒 Transaksi tersimpan aman di perangkat — akan tersinkron setelah app diperbarui.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATE 3 -->
+    <div class="col">
+      <div class="col-label red">State 3 — Blocked (deadline lewat, tanpa bypass)</div>
+      <div class="phone">
+        <div class="statusbar"><span>19:13</span><span>▮▮▮ ▲ 19.6 Kb/s</span></div>
+        <div class="screen center">
+          <span class="pill red">KEDAULATAN VERSI BERAKHIR</span>
+          <div class="icon red">⛔</div>
+          <div class="title">App harus diperbarui</div>
+          <p class="desc">Dukungan versi <b style="color:var(--fg)">1.4.2</b> berakhir <b style="color:var(--fg)">15 Des 2026</b>. Update untuk melanjutkan sinkronisasi.</p>
+          <div class="deadline" style="border-color:#4a2024">
+            <div class="rowline"><span class="k">Versi app</span><span class="v">1.4.2 → perlu 1.5.0</span></div>
+            <div class="rowline"><span class="k">Batas update</span><span class="v" style="color:var(--danger)">TERLEWAT · 2 hari lalu</span></div>
+          </div>
+          <div class="syncstrip red">⛔ Sinkron dijeda — data menunggu di perangkat</div>
+          <button class="btn">Unduh versi 1.5.0</button>
+          <div class="safeline">🔒 Pesanan & transaksi aman di perangkat — otomatis tersinkron begitu app diperbarui.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <p><b>Logika state</b> (dari <code>minAppVersion</code> + <code>deadline</code>):</p>
+      <p style="margin-top:8px">1. <b>&gt;7 hari</b> → info santai, snooze bebas.</p>
+      <p style="margin-top:6px">2. <b>≤7 hari</b> → pill kuning hitung mundur, snooze "1 jam" (sekali per sesi, hilang saat restart).</p>
+      <p style="margin-top:6px">3. <b>lewat deadline</b> → hard block. Server (<code>MIN_APP_VERSION</code>) sudah menolak shape lama, sinkron memang mentok — layar jujur bilang "dijeda", bukan pura-pura aman. Data lokal utuh, outbox otomatis flush setelah update.</p>
+      <p style="margin-top:10px">Kalau ops tidak set <code>MIN_APP_VERSION_DEADLINE</code>, semua versi lama jatuh ke state 1 (info) sampai deadline di-set — <b>tanpa deadline tidak pernah ada hard block</b>, jadi kesalahan ops tidak bisa mengunci merchant.</p>
+    </div>
+  </div>
+</body>
+</html>

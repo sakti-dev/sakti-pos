@@ -7,6 +7,7 @@ import { setSyncClient, setSyncStatus } from "~/lib/api/sync";
 import { startAssetLifecycleListener } from "~/lib/assets/lifecycle";
 import { getSyncCredential } from "~/lib/auth/device";
 import { scopeId } from "~/lib/auth/session";
+import { fleetTelemetryHeaders } from "~/lib/fleet";
 import { createLogger } from "~/lib/utils";
 
 const syncProviderLogger = createLogger({
@@ -35,29 +36,34 @@ export const SyncClientProvider: ParentComponent = (props) => {
     const newClient = createSyncClient({ scopeId: scope, invoke });
     setSyncClient(newClient);
 
-    getSyncCredential().then((credential) => {
-      if (credential) {
+    // Telemetry headers ALWAYS — a credential-less device must stay
+    // visible in the fleet view (F6), it just can't authenticate.
+    const applyHeaders = async (): Promise<void> => {
+      const telemetry = await fleetTelemetryHeaders();
+      const credential = await getSyncCredential();
+      await newClient.setHeaders({
+        ...(credential ? { Authorization: `Bearer ${credential.token}` } : {}),
+        ...telemetry,
+      });
+      syncProviderLogger.info("headers_set", {
+        authenticated: credential != null,
+      });
+    };
+    applyHeaders()
+      .catch((err) => {
+        syncProviderLogger.error("headers_set_failed", err, {});
+      })
+      .then(() => {
+        syncProviderLogger.info("polling_starting", { scope });
         newClient
-          .setHeaders({ Authorization: `Bearer ${credential.token}` })
+          .startPolling()
           .then(() => {
-            syncProviderLogger.info("headers_set", { kind: credential.kind });
+            syncProviderLogger.info("polling_started", { scope });
           })
           .catch((err) => {
-            syncProviderLogger.error("headers_set_failed", err, {});
+            syncProviderLogger.error("polling_start_failed", err, { scope });
           });
-      } else {
-        syncProviderLogger.warn("headers_set_skipped", { noCredential: true });
-      }
-      syncProviderLogger.info("polling_starting", { scope });
-      newClient
-        .startPolling()
-        .then(() => {
-          syncProviderLogger.info("polling_started", { scope });
-        })
-        .catch((err) => {
-          syncProviderLogger.error("polling_start_failed", err, { scope });
-        });
-    });
+      });
 
     const pending = Promise.all([
       listen("baresync://data-changed", async () => {

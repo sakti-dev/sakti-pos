@@ -90,6 +90,10 @@ PID="$(adb shell pidof -s com.sakti_dev.umkmsmart | tr -d '\r')" && adb logcat -
 | `[JS] [AUTH:OWN_PIN_SET_AT_JOIN]` | `pages/auth/join/index.tsx` — karyawan's initial PIN set right after invite-code join (single server call, no current PIN); success then auto-logs them into the kasir |
 | `[JS] [AUTH:REDIRECT_JOINED_DEVICE]` | `lib/auth/provider.tsx` — staff-bound personal device routed to /auth/join |
 | `[JS] [SYNC:HEADERS_SET_SKIPPED]` | `lib/api/sync-client-provider.tsx` — no device or session credential available for sync |
+| `[JS] [SYNC:UPDATE_GATE_TRIPPED]` | `lib/fleet.ts` — running app older than the server's MIN_APP_VERSION (fleet rollout gate) |
+| `[JS] [SYNC:APP_VERSION_UNRESOLVABLE]` | `lib/fleet.ts` — Tauri version API unavailable (web dev); gate stays off, version header omitted |
+| `[JS] [SYNC:UPDATE_GATE_SKIPPED_VERSION_UNKNOWN]` | `lib/fleet.ts` — gate payload ignored because the app version is unresolvable |
+| `[JS] [SYNC:GATE_REFRESH_FAILED]` | `lib/fleet.ts` — periodic gate re-check failed (offline); falls back to the cached gate |
 | `[JS] [TEAM:ELEVATION_GRANTED]` /`[TEAM:ELEVATION_FAILED]` | `pages/setting/member-detail.tsx` — in-memory owner elevation for team management; `pages/setting/add-member.tsx` logs the same grant plus `TEAM:ELEVATION_REQUIRED` when the PIN prompt opens |
 | `[JS] [TEAM:MEMBER_CREATED]` /`[TEAM:MEMBER_CREATE_FAILED]` | `pages/setting/components/member-detail.tsx` — Add Karyawan (nama + role, no owner-invented PIN) |
 | `[JS] [TEAM:INVITE_GENERATED]` /`[TEAM:INVITE_FAILED]` | `pages/setting/components/member-detail.tsx` — per-staff invite code generation/regeneration |

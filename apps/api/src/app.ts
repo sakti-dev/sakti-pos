@@ -5,6 +5,7 @@ import { aiRoutes } from "./ai/routes";
 import { assetsRoutes } from "./assets/routes";
 import { authRoutes } from "./auth/routes";
 import { devicesRoutes } from "./devices/routes";
+import { fleetRoutes } from "./fleet/routes";
 import { requestLog } from "./lib/request-log";
 import { merchantsRoutes } from "./merchants/routes";
 import { outletsRoutes } from "./outlets/routes";
@@ -24,6 +25,7 @@ const app = new Elysia({ adapter: WebStandardAdapter })
       maxAge: 86_400,
     })
   )
+  .use(fleetRoutes)
   .use(requestLog)
   .use(authRoutes)
   .use(aiRoutes)

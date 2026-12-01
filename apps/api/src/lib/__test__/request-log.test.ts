@@ -32,6 +32,31 @@ describe("requestLog", () => {
     expect(typeof parsed.ms).toBe("number");
   });
 
+  test("carries fleet telemetry headers when present", async () => {
+    const app = new Elysia().use(requestLog).get("/ping", () => "pong");
+    await app.handle(
+      new Request("http://localhost/ping", {
+        headers: {
+          "X-App-Version": "1.4.2",
+          "X-Sync-Contract": "2026-12-01",
+        },
+      })
+    );
+
+    const parsed = parseLine(lines[0]!);
+    expect(parsed.app_version).toBe("1.4.2");
+    expect(parsed.sync_contract).toBe("2026-12-01");
+  });
+
+  test("omits fleet fields when headers are absent", async () => {
+    const app = new Elysia().use(requestLog).get("/ping", () => "pong");
+    await app.handle(new Request("http://localhost/ping"));
+
+    const parsed = parseLine(lines[0]!);
+    expect("app_version" in parsed).toBe(false);
+    expect("sync_contract" in parsed).toBe(false);
+  });
+
   test("does not log OPTIONS preflight", async () => {
     const app = new Elysia().use(requestLog);
     await app.handle(

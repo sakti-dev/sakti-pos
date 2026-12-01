@@ -24,6 +24,11 @@ export const requestLog = new Elysia({ name: "request-log" })
     // sync 500 is logged as a healthy 200.
     const responseStatus =
       responseValue instanceof Response ? responseValue.status : undefined;
+    // Fleet telemetry: which build is talking (sakti-pos-fleet-deployment).
+    // Logged ONLY when the device sends the headers, so the fleet view is
+    // aggregated from real traffic without new endpoints.
+    const appVersion = request.headers.get("X-App-Version");
+    const syncContract = request.headers.get("X-Sync-Contract");
     console.log(
       JSON.stringify({
         lvl: "info",
@@ -33,6 +38,8 @@ export const requestLog = new Elysia({ name: "request-log" })
         path: new URL(request.url).pathname,
         status: set.status ?? responseStatus ?? 200,
         ms: Math.round(performance.now() - started),
+        ...(appVersion ? { app_version: appVersion } : {}),
+        ...(syncContract ? { sync_contract: syncContract } : {}),
       })
     );
   })
@@ -51,8 +58,7 @@ export const requestLog = new Elysia({ name: "request-log" })
         method: request.method,
         path: new URL(request.url).pathname,
         name: error instanceof Error ? error.name : "UnknownError",
-        error_message:
-          error instanceof Error ? error.message : String(error),
+        error_message: error instanceof Error ? error.message : String(error),
         stack:
           error instanceof Error
             ? error.stack?.split("\n").slice(0, 6).join(" | ")

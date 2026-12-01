@@ -22,6 +22,7 @@ import {
 import { markStartupComplete } from "~/lib/auth/startup";
 import { AuthStorage } from "~/lib/auth/storage";
 import type { Region } from "~/lib/data/regions";
+import { fleetTelemetryHeaders } from "~/lib/fleet";
 import { createLogger } from "~/lib/utils";
 import { StepMerchant } from "./components/step-merchant";
 import {
@@ -369,12 +370,14 @@ export default function OnboardingPage() {
       // Initialize sync client imperatively (createEffect is async, we need it now)
       const syncClient = createSyncClient({ scopeId: merchantId, invoke });
       setSyncClient(syncClient);
+      // Telemetry headers ALWAYS — a token-less device must stay visible
+      // in the fleet view (F6), it just can't authenticate yet.
+      const telemetry = await fleetTelemetryHeaders();
       const sessionToken = await AuthStorage.getToken();
-      if (sessionToken) {
-        await syncClient.setHeaders({
-          Authorization: `Bearer ${sessionToken}`,
-        });
-      }
+      await syncClient.setHeaders({
+        ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+        ...telemetry,
+      });
 
       // If PIN was set, create staff. The owner typed this PIN themselves —
       // it is their final PIN, and the flow logs in with the in-memory PIN

@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { userMerchants } from "@sync-contract/api-schema";
 import {
   outlets,
@@ -237,6 +238,19 @@ export const startupRoutes = new Elysia({ prefix: "/api/v1/startup" }).post(
       userId: actorId,
     });
 
-    return { applied, ok: true };
+    // MIN_APP_VERSION deploys as a wrangler secret — the generated Env
+    // interface never carries it, hence the narrow cast (fleet rollout).
+    const fleetEnv = env as {
+      MIN_APP_VERSION?: string;
+      MIN_APP_VERSION_DEADLINE?: string;
+    };
+    const minAppVersion = fleetEnv.MIN_APP_VERSION;
+    const deadline = fleetEnv.MIN_APP_VERSION_DEADLINE;
+    return {
+      applied,
+      ok: true,
+      ...(minAppVersion ? { minAppVersion } : {}),
+      ...(minAppVersion && deadline ? { deadline } : {}),
+    };
   }
 );

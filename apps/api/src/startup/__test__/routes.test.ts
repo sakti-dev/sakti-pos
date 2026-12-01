@@ -37,15 +37,17 @@ vi.mock("../../devices/service", () => ({
     typeof token === "string" && token.startsWith("sakti_dev_"),
 }));
 
+const mockEnv: Record<string, string> = {
+  BUSINESS_TURSO_DATABASE_URL: "http://127.0.0.1:8080",
+  BUSINESS_TURSO_AUTH_TOKEN: "",
+  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_SECRET: "",
+  API_URL: "http://localhost:3001",
+  NODE_ENV: "development",
+};
+
 vi.mock("cloudflare:workers", () => ({
-  env: {
-    BUSINESS_TURSO_DATABASE_URL: "http://127.0.0.1:8080",
-    BUSINESS_TURSO_AUTH_TOKEN: "",
-    GOOGLE_CLIENT_ID: "",
-    GOOGLE_CLIENT_SECRET: "",
-    API_URL: "http://localhost:3001",
-    NODE_ENV: "development",
-  },
+  env: mockEnv,
 }));
 
 const { startupRoutes } = await import("../routes");
@@ -98,6 +100,8 @@ const outletRow = { id: "outlet-1", merchantId: "merchant-1" };
 const session = { id: "session-1", userId: "user-1" };
 
 beforeEach(() => {
+  delete mockEnv.MIN_APP_VERSION;
+  delete mockEnv.MIN_APP_VERSION_DEADLINE;
   vi.clearAllMocks();
   mockInsert.mockReset();
   mockSelect.mockReset();
@@ -152,6 +156,43 @@ describe("startup handshake", () => {
     expect(json.ok).toBe(true);
     expect(json.applied).toEqual(["ensure_default_wallets"]);
     expect(mockInsert).toHaveBeenCalledTimes(1);
+  });
+
+  test("response omits minAppVersion when the env gate is unset", async () => {
+    mockGetSessionFromRequest.mockResolvedValue(session);
+    selectQueue([
+      [outletRow], // outlet
+      [{ id: "um-1" }], // merchant access
+      [], // existing wallets
+      [{ qrisDinamisEnabled: false, qrisStatisEnabled: false }],
+    ]);
+    mockInsert.mockReturnValue({ values: mockValues });
+
+    const response = await makeJsonRequest("/api/v1/startup", {
+      body: { outletId: "outlet-1" },
+    });
+    const json = (await response.json()) as { minAppVersion?: string };
+
+    expect(json.minAppVersion).toBeUndefined();
+  });
+
+  test("response carries minAppVersion when the env gate is set", async () => {
+    mockEnv.MIN_APP_VERSION = "1.5.0";
+    mockGetSessionFromRequest.mockResolvedValue(session);
+    selectQueue([
+      [outletRow], // outlet
+      [{ id: "um-1" }], // merchant access
+      [], // existing wallets
+      [{ qrisDinamisEnabled: false, qrisStatisEnabled: false }],
+    ]);
+    mockInsert.mockReturnValue({ values: mockValues });
+
+    const response = await makeJsonRequest("/api/v1/startup", {
+      body: { outletId: "outlet-1" },
+    });
+    const json = (await response.json()) as { minAppVersion?: string };
+
+    expect(json.minAppVersion).toBe("1.5.0");
   });
 
   test("seeds both wallets when QRIS is enabled", async () => {

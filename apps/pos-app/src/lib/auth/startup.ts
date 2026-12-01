@@ -9,6 +9,7 @@ import {
   setOutletContext,
   setScope,
 } from "~/lib/auth/session";
+import { fleetTelemetryHeaders, noteStartupGate } from "~/lib/fleet";
 import { createLogger } from "~/lib/utils";
 
 const startupLogger = createLogger({
@@ -36,9 +37,12 @@ const markCompleted = (outletId: string): void => {
 
 async function callStartup(outletId: string): Promise<void> {
   const result = await eden.api.v1.startup.post({ outletId });
-  if (result.error) {
+  const data = result.data;
+  if (result.error || !data || "error" in data) {
     throw new Error(`startup handshake failed for ${outletId}`);
   }
+  // Fleet rollout gate: the server may demand a minimum app version.
+  await noteStartupGate(data.minAppVersion ?? null, data.deadline ?? null);
 }
 
 /**
@@ -174,12 +178,14 @@ export async function provisionDeviceScope(): Promise<void> {
   setScope(merchantId);
   const syncClient = createSyncClient({ invoke, scopeId: merchantId });
   setSyncClient(syncClient);
+  // Telemetry headers ALWAYS — a credential-less device must stay
+  // visible in the fleet view (F6), it just can't authenticate.
+  const telemetry = await fleetTelemetryHeaders();
   const credential = await getSyncCredential();
-  if (credential) {
-    await syncClient.setHeaders({
-      Authorization: `Bearer ${credential.token}`,
-    });
-  }
+  await syncClient.setHeaders({
+    ...(credential ? { Authorization: `Bearer ${credential.token}` } : {}),
+    ...telemetry,
+  });
 
   const outletId = await repairOutletContext();
   if (!outletId) {
