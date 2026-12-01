@@ -1,9 +1,12 @@
 import {
   createEffect,
+  createMemo,
   createResource,
   createSignal,
   For,
   type JSX,
+  onCleanup,
+  onMount,
   Show,
 } from "solid-js";
 import {
@@ -15,8 +18,6 @@ import { formatRupiah } from "~/lib/utils";
 import { TableToken } from "./table-token";
 import { ZonePickerDialog } from "./zone-picker-dialog";
 
-type DiningTable = Awaited<ReturnType<typeof listDiningTables>>[number];
-
 interface FloorPlanBoardProps {
   /** board = operational surface (tab counts, bill flags); select =
       read-only picker for the hold form — tap = pick. */
@@ -25,15 +26,26 @@ interface FloorPlanBoardProps {
   readonly onPick?: (tableId: string) => void;
 }
 
+const CANVAS_BASE = 1600;
+/** Table tokens keep their editor pixel size inside the logical canvas,
+ *  so spacing on the usage page matches exactly what was designed. */
+const TOKEN_ALLOW_W = 130;
+const TOKEN_ALLOW_H = 90;
+const CANVAS_PAD = 24;
+
 /** The dining floor plan — one canvas per zone (switched via the zone
- *  picker), content auto-fitted to the furthest table so the usage page
- *  never scrolls. One component, two modes: never a second layout. */
+ *  picker). The zone renders at its logical size (bounding box of the
+ *  tables, in editor pixels) and scales to fit the container, so the
+ *  usage page is a shrunken copy of the designed layout: same spacing,
+ *  same proportions, never cramped, never scrolling. */
 export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   const [zones] = createResource(listDiningZones);
   const [tables] = createResource(listDiningTables);
   const [boardState] = createResource(getTableBoardState);
   const [activeZoneId, setActiveZoneId] = createSignal<string | null>(null);
   const [pickerOpen, setPickerOpen] = createSignal(false);
+  const [containerSize, setContainerSize] = createSignal({ w: 0, h: 0 });
+  let containerRef: HTMLDivElement | undefined;
 
   createEffect(() => {
     const list = zones() ?? [];
@@ -42,15 +54,40 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
     }
   });
 
+  onMount(() => {
+    const update = () =>
+      setContainerSize({
+        w: containerRef?.clientWidth ?? 0,
+        h: containerRef?.clientHeight ?? 0,
+      });
+    update();
+    window.addEventListener("resize", update);
+    onCleanup(() => window.removeEventListener("resize", update));
+  });
+
   const activeZone = () => zones()?.find((z) => z.id === activeZoneId());
-  const zoneTables = (): DiningTable[] =>
+  const zoneTables = () =>
     (tables() ?? []).filter((t) => t.zoneId === activeZoneId());
 
-  /** Smart dimensions: remap the furthest table to fill the viewport —
-      bound = furthest position + allowance, floored so sparse zones still
-      spread. No scrolling on the usage page. */
-  const boundX = () => Math.max(55, ...zoneTables().map((t) => t.x + 14));
-  const boundY = () => Math.max(55, ...zoneTables().map((t) => t.y + 14));
+  const layout = createMemo(() => {
+    const ts = zoneTables();
+    const contentW =
+      Math.max(
+        CANVAS_BASE * 0.25,
+        ...ts.map((t) => (t.x / 100) * CANVAS_BASE + TOKEN_ALLOW_W)
+      ) +
+      CANVAS_PAD * 2;
+    const contentH =
+      Math.max(
+        CANVAS_BASE * 0.25,
+        ...ts.map((t) => (t.y / 100) * CANVAS_BASE + TOKEN_ALLOW_H)
+      ) +
+      CANVAS_PAD * 2;
+    const { w, h } = containerSize();
+    const scale =
+      w > 0 && h > 0 ? Math.min(w / contentW, h / contentH, 2.5) : 1;
+    return { contentW, contentH, scale };
+  });
 
   return (
     <div class="flex min-h-0 flex-1 flex-col gap-3">
@@ -72,61 +109,77 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
           <span class="text-caption text-muted-foreground">Ganti zona ▾</span>
         </button>
 
-        <div class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border">
+        <div
+          class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border"
+          ref={containerRef}
+        >
           <div
-            class="relative h-full w-full"
+            class="relative"
             style={{
+              width: `${layout().contentW * layout().scale}px`,
+              height: `${layout().contentH * layout().scale}px`,
+              margin: "0 auto",
               "background-image":
                 "linear-gradient(rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,.28) 1px, transparent 1px)",
               "background-size": "44px 44px",
             }}
           >
-            <Show
-              fallback={
-                <div class="grid h-40 place-items-center text-body-sm text-muted-foreground">
-                  Zona kosong — belum ada meja di sini.
-                </div>
-              }
-              when={zoneTables().length > 0}
+            <div
+              class="absolute top-0 left-0"
+              style={{
+                width: `${layout().contentW}px`,
+                height: `${layout().contentH}px`,
+                transform: `scale(${layout().scale})`,
+                "transform-origin": "top left",
+              }}
             >
-              <For each={zoneTables()}>
-                {(table) => {
-                  const state = () => boardState()?.get(table.id);
-                  const status = () => {
-                    const s = state();
-                    if (!s || s.tabCount === 0) {
-                      return "empty" as const;
-                    }
-                    return s.billRequested
-                      ? ("bill" as const)
-                      : ("occupied" as const);
-                  };
-                  const sub = () => {
-                    const s = state();
-                    if (!s || s.tabCount === 0) {
-                      return;
-                    }
-                    if (s.billRequested) {
-                      return "Minta bill";
-                    }
-                    return s.tabCount === 1
-                      ? formatRupiah(s.totalMinorUnits / 100)
-                      : `${s.tabCount} tab · ${formatRupiah(s.totalMinorUnits / 100)}`;
-                  };
-                  return (
-                    <TableToken
-                      label={table.label}
-                      onClick={() => props.onPick?.(table.id)}
-                      shape={table.shape}
-                      status={status()}
-                      sub={sub()}
-                      x={(table.x / boundX()) * 100}
-                      y={(table.y / boundY()) * 100}
-                    />
-                  );
-                }}
-              </For>
-            </Show>
+              <Show
+                fallback={
+                  <div class="grid h-40 place-items-center text-body-sm text-muted-foreground">
+                    Zona kosong — belum ada meja di sini.
+                  </div>
+                }
+                when={zoneTables().length > 0}
+              >
+                <For each={zoneTables()}>
+                  {(table) => {
+                    const state = () => boardState()?.get(table.id);
+                    const status = () => {
+                      const s = state();
+                      if (!s || s.tabCount === 0) {
+                        return "empty" as const;
+                      }
+                      return s.billRequested
+                        ? ("bill" as const)
+                        : ("occupied" as const);
+                    };
+                    const sub = () => {
+                      const s = state();
+                      if (!s || s.tabCount === 0) {
+                        return;
+                      }
+                      if (s.billRequested) {
+                        return "Minta bill";
+                      }
+                      return s.tabCount === 1
+                        ? formatRupiah(s.totalMinorUnits / 100)
+                        : `${s.tabCount} tab · ${formatRupiah(s.totalMinorUnits / 100)}`;
+                    };
+                    return (
+                      <TableToken
+                        label={table.label}
+                        onClick={() => props.onPick?.(table.id)}
+                        shape={table.shape}
+                        status={status()}
+                        sub={sub()}
+                        x={(table.x / 100) * CANVAS_BASE}
+                        y={(table.y / 100) * CANVAS_BASE}
+                      />
+                    );
+                  }}
+                </For>
+              </Show>
+            </div>
           </div>
         </div>
       </Show>
