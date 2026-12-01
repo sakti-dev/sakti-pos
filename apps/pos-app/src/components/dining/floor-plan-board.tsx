@@ -6,7 +6,6 @@ import {
   For,
   type JSX,
   onCleanup,
-  onMount,
   Show,
 } from "solid-js";
 import {
@@ -43,7 +42,11 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   const [activeZoneId, setActiveZoneId] = createSignal<string | null>(null);
   const [pickerOpen, setPickerOpen] = createSignal(false);
   const [containerSize, setContainerSize] = createSignal({ w: 0, h: 0 });
-  let containerRef: HTMLDivElement | undefined;
+  // Function ref: plain `let` variable refs never get assigned in this
+  // codebase's Solid setup (every other component uses setter refs).
+  const setContainerRef = (el: HTMLDivElement) => {
+    startMeasurement(el);
+  };
 
   createEffect(() => {
     const list = zones() ?? [];
@@ -55,11 +58,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   // Measure with a ResizeObserver — clientWidth is 0 when measured at
   // mount (pre-layout), and window resize never fires afterwards, which
   // left the board stuck at scale=1 with the surface 4x the container.
-  onMount(() => {
-    const el = containerRef;
-    if (!el) {
-      return;
-    }
+  const startMeasurement = (el: HTMLDivElement) => {
     const update = () =>
       setContainerSize({
         w: el.clientWidth,
@@ -69,7 +68,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
     const observer = new ResizeObserver(update);
     observer.observe(el);
     onCleanup(() => observer.disconnect());
-  });
+  };
 
   const activeZone = () => zones()?.find((z) => z.id === activeZoneId());
   const zoneTables = () =>
@@ -141,7 +140,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
 
         <div
           class="min-h-[280px] flex-1 touch-pan-x touch-pan-y overflow-auto border-border border-y"
-          ref={containerRef}
+          ref={setContainerRef}
         >
           <div
             class="relative"
