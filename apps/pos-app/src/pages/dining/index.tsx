@@ -34,6 +34,14 @@ const logger = createLogger({ domain: "DB", module: "dining_editor" });
 
 const TABLE_LABEL_RE = /^M(\d+)$/;
 
+/** Grid: 40px steps on the 1600px canvas = 2.5% steps. Zoom-invariant —
+    both scale together, so snapping always lands on a drawn grid line. */
+export const GRID_STEP_PERCENT = 2.5;
+
+export function snapToGrid(value: number): number {
+  return Math.round(value / GRID_STEP_PERCENT) * GRID_STEP_PERCENT;
+}
+
 interface ZoneStaged {
   id?: string;
   key: string;
@@ -333,7 +341,11 @@ export function DiningEditorPage(): JSX.Element {
       },
       move: (dx, dy) => {
         const base = dragBase();
-        setTables((t) => t.key === key, { x: base.x + dx, y: base.y + dy });
+        // Magnetic: the table snaps to the drawn grid lines while dragging.
+        setTables((t) => t.key === key, {
+          x: snapToGrid(base.x + dx),
+          y: snapToGrid(base.y + dy),
+        });
       },
       end: (info) => {
         logger.info("table_drag_ended", { key, ...info });
@@ -529,12 +541,12 @@ export function DiningEditorPage(): JSX.Element {
               setSelectedKey(null);
             }
           }}
-          role="presentation"
           onPointerCancel={surfacePointerUp}
           onPointerDown={surfacePointerDown}
           onPointerMove={surfacePointerMove}
           onPointerUp={surfacePointerUp}
           ref={setCanvasEl}
+          role="presentation"
           style={{
             height: `${CANVAS_BASE * canvasScale()}px`,
             width: `${CANVAS_BASE * canvasScale()}px`,

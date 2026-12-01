@@ -84,7 +84,23 @@ beforeEach(() => {
   mockMatches = { "600": true, "768": true, "900": true, "1200": true };
 });
 
-const { DiningEditorPage } = await import("../index");
+const { DiningEditorPage, snapToGrid, GRID_STEP_PERCENT } = await import(
+  "../index"
+);
+
+describe("snapToGrid", () => {
+  it("snaps to the nearest 2.5% grid step", () => {
+    expect(snapToGrid(11.3)).toBeCloseTo(12.5);
+    expect(snapToGrid(13.7)).toBeCloseTo(12.5);
+    expect(snapToGrid(48.8)).toBeCloseTo(50);
+    expect(snapToGrid(0)).toBe(0);
+  });
+
+  it("keeps already-aligned values in place", () => {
+    expect(snapToGrid(25)).toBe(25);
+    expect(snapToGrid(GRID_STEP_PERCENT * 7)).toBeCloseTo(17.5);
+  });
+});
 
 describe("DiningEditorPage", () => {
   beforeEach(() => {
