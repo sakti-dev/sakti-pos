@@ -223,25 +223,20 @@ export default function Transactions() {
         <h1 class="font-bold font-display text-foreground text-heading-sm">
           Transaksi
         </h1>
-        <A
-          class="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 font-semibold text-body-sm text-foreground transition hover:border-primary/30"
-          href="/transactions/dompet"
-        >
-          <WalletIcon class="h-4 w-4" /> Dompet
-        </A>
       </FadeIn>
 
-      {/* Search + status filter row */}
+      {/* Action row: table board + wallet sit together under the title —
+          two half-width cards that stay balanced on phone and tablet. */}
       <FadeIn
-        class="flex shrink-0 flex-col gap-3 px-gutter pb-3 lg:px-6"
-        delay={0.05}
-        duration={0.4}
+        class="flex shrink-0 gap-2 px-gutter pb-3 lg:px-6"
+        delay={0.03}
+        duration={0.35}
         enable={enable()}
         y={8}
       >
         <Show when={(tables()?.length ?? 0) > 0}>
           <button
-            class="flex items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-primary/30"
+            class="flex flex-1 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-primary/30"
             data-testid="view-tables"
             onClick={() => navigate("/transactions/meja")}
             type="button"
@@ -254,6 +249,26 @@ export default function Transactions() {
             </span>
           </button>
         </Show>
+        <A
+          class="flex flex-1 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-primary/30"
+          data-testid="wallet-button"
+          href="/transactions/dompet"
+        >
+          <span class="flex items-center gap-1.5 font-semibold text-body-sm text-foreground">
+            <WalletIcon class="h-4 w-4" /> Dompet
+          </span>
+          <span class="font-semibold text-caption text-primary">Buka →</span>
+        </A>
+      </FadeIn>
+
+      {/* Search + status filter row */}
+      <FadeIn
+        class="flex shrink-0 flex-col gap-3 px-gutter pb-3 lg:px-6"
+        delay={0.05}
+        duration={0.4}
+        enable={enable()}
+        y={8}
+      >
         <SearchBar
           onInput={setSearch}
           placeholder="Cari nomor atau item transaksi..."
