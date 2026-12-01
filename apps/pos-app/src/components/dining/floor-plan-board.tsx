@@ -14,7 +14,9 @@ import {
   listDiningTables,
   listDiningZones,
 } from "~/db/dining";
-import { formatRupiah } from "~/lib/utils";
+import { createLogger, formatRupiah } from "~/lib/utils";
+
+const logger = createLogger({ domain: "DB", module: "dining_board" });
 import { TableToken } from "./table-token";
 import { ZonePickerDialog } from "./zone-picker-dialog";
 
