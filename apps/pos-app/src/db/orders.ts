@@ -234,8 +234,15 @@ async function applyRecipeDeductions(
   }
 }
 
+/** An order_items row plus the display context the transaction list
+ *  needs: which variant was bought and which modifiers were attached. */
+export interface OrderEntryItem extends OrderItemRow {
+  readonly modifierLabels: readonly string[];
+  readonly variantName: string | null;
+}
+
 export interface OrderWithItems {
-  readonly items: readonly OrderItemRow[];
+  readonly items: readonly OrderEntryItem[];
   readonly order: OrderRow;
 }
 
@@ -1075,10 +1082,56 @@ export async function listRecentOrderEntries(
     .select()
     .from(TABLE.orderItems)
     .where(and(...conditions));
-  const byOrder = new Map<string, OrderItemRow[]>();
+  const variantIds = [
+    ...new Set(allItems.map((i) => i.variantId).filter((v) => v != null)),
+  ];
+  const variantNames = new Map<string, string>();
+  if (variantIds.length > 0) {
+    const vRows = await db
+      .select({
+        id: TABLE.productVariants.id,
+        name: TABLE.productVariants.name,
+      })
+      .from(TABLE.productVariants)
+      .where(inArray(TABLE.productVariants.id, variantIds));
+    for (const v of vRows) {
+      variantNames.set(v.id, v.name);
+    }
+  }
+  const modifierRows = await db
+    .select({
+      orderItemId: TABLE.orderItemModifiers.orderItemId,
+      label: TABLE.orderItemModifiers.modifierName,
+    })
+    .from(TABLE.orderItemModifiers)
+    .where(
+      and(
+        isNull(TABLE.orderItemModifiers.deletedAt),
+        inArray(
+          TABLE.orderItemModifiers.orderItemId,
+          allItems.map((i) => i.id)
+        )
+      )
+    );
+  const modifiersByItem = new Map<string, string[]>();
+  for (const m of modifierRows) {
+    if (!m.label) {
+      continue;
+    }
+    const list = modifiersByItem.get(m.orderItemId) ?? [];
+    list.push(m.label);
+    modifiersByItem.set(m.orderItemId, list);
+  }
+  const byOrder = new Map<string, OrderEntryItem[]>();
   for (const item of allItems) {
     const list = byOrder.get(item.orderId) ?? [];
-    list.push(item);
+    list.push({
+      ...item,
+      modifierLabels: modifiersByItem.get(item.id) ?? [],
+      variantName: item.variantId
+        ? (variantNames.get(item.variantId) ?? null)
+        : null,
+    });
     byOrder.set(item.orderId, list);
   }
   return rows.map((order) => ({

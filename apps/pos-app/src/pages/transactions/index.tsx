@@ -2,12 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import dayjs from "dayjs";
 import { createResource, createSignal, For, Show } from "solid-js";
 import { toast } from "solid-sonner";
-import {
-  BanknoteIcon,
-  ChevronDownIcon,
-  QrCodeIcon,
-  WalletIcon,
-} from "~/assets";
+import { BanknoteIcon, QrCodeIcon, WalletIcon } from "~/assets";
 import { Numpad, PinDots } from "~/components/pin";
 import { SearchBar } from "~/components/search-bar";
 import { Button } from "~/components/ui/button";
@@ -21,6 +16,7 @@ import {
 } from "~/components/ui/dialog";
 import { FadeIn } from "~/components/ui/fade-in";
 import { listDiningTables } from "~/db/dining";
+import type { OrderEntryItem } from "~/db/orders";
 import { cancelOrder, fulfillOrder, listRecentOrderEntries } from "~/db/orders";
 import { getStaff, verifySupervisorPin } from "~/db/staff";
 import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
@@ -28,6 +24,14 @@ import { currentUser, currentUserRole } from "~/lib/auth/session";
 import { continueDraft } from "~/lib/sales/sale-session";
 import { useOrientation } from "~/lib/ui/use-orientation";
 import { createLogger, formatItems, formatRupiah } from "~/lib/utils";
+
+/** Scan-friendly line name: "Product — Variant". Modifiers render as a
+ *  second line in the detail table, not in this compact form. */
+function entryItemName(item: OrderEntryItem): string {
+  return item.variantName
+    ? `${item.productName} — ${item.variantName}`
+    : item.productName;
+}
 
 const METHOD_META: Record<
   string,
@@ -91,8 +95,6 @@ export default function Transactions() {
   const [cancelling, setCancelling] = createSignal(false);
   const [statusFilter, setStatusFilter] = createSignal<StatusFilter>("all");
   const [fulfillingId, setFulfillingId] = createSignal("");
-  /** Accordion: one expanded card at a time ("" = none). */
-  const [expandedId, setExpandedId] = createSignal("");
 
   const fulfill = async (order: {
     readonly id: string;
@@ -321,9 +323,6 @@ export default function Transactions() {
               const isCancelled = entry.order.status === "cancelled";
               const isDraft = entry.order.status === "draft";
               const approver = approverName(entry.order.approvedByStaffId);
-              const expanded = () => expandedId() === entry.order.id;
-              const toggle = () =>
-                setExpandedId(expanded() ? "" : entry.order.id);
               return (
                 <FadeIn
                   class="flex flex-col rounded-2xl border bg-card shadow-card"
@@ -332,20 +331,10 @@ export default function Transactions() {
                   enable={enable()}
                   y={12}
                 >
-                  {/* Clickable header */}
+                  {/* Card header */}
                   <div
-                    aria-expanded={expanded()}
-                    class="flex cursor-pointer select-none items-start gap-3 p-4"
+                    class="flex items-start gap-3 p-4"
                     data-testid={`tx-card-${entry.order.id}`}
-                    onClick={() => toggle()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggle();
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
                   >
                     {/* Icon */}
                     <div
@@ -382,16 +371,11 @@ export default function Transactions() {
                           >
                             {formatRupiah(entry.order.totalMinorUnits / 100)}
                           </span>
-                          <ChevronDownIcon
-                            class={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
-                              expanded() ? "rotate-180" : ""
-                            }`}
-                          />
                         </span>
                       </div>
                       <div class="flex items-center justify-between gap-2">
                         <span class="truncate text-faint-foreground text-xs">
-                          {formatItems(entry.items.map((i) => i.productName))} ·{" "}
+                          {formatItems(entry.items.map(entryItemName))} ·{" "}
                           {dayjs(entry.order.createdAt).format("HH:mm")}
                           <Show when={tableLabel(entry.order.tableId)}>
                             {" · "}
@@ -435,84 +419,86 @@ export default function Transactions() {
                     </div>
                   </div>
 
-                  {/* Expanded detail — items as a table */}
-                  <Show when={expanded()}>
-                    <div
-                      class="border-border border-t px-4 pt-3 pb-1"
-                      data-testid={`detail-${entry.order.id}`}
-                    >
-                      <div class="overflow-x-auto rounded-xl border border-border">
-                        <table class="w-full min-w-max border-collapse text-sm">
-                          <thead>
-                            <tr class="border-border border-b text-left text-muted-foreground text-xs">
-                              <th class="px-3 py-2 font-medium">Item</th>
-                              <th class="px-3 py-2 text-right font-medium">
-                                Qty
-                              </th>
-                              {/* Unit price is redundant on narrow screens —
+                  {/* Detail — items as a table, always visible so orders
+                      are scannable without tapping */}
+                  <div
+                    class="border-border border-t px-4 pt-3 pb-1"
+                    data-testid={`detail-${entry.order.id}`}
+                  >
+                    <div class="overflow-x-auto rounded-xl border border-border">
+                      <table class="w-full min-w-max border-collapse text-sm">
+                        <thead>
+                          <tr class="border-border border-b text-left text-muted-foreground text-xs">
+                            <th class="px-3 py-2 font-medium">Item</th>
+                            <th class="px-3 py-2 text-right font-medium">
+                              Qty
+                            </th>
+                            {/* Unit price is redundant on narrow screens —
                                   subtotal carries the math. */}
-                              <th class="hidden px-3 py-2 text-right font-medium sm:table-cell">
-                                Harga
-                              </th>
-                              <th class="px-3 py-2 text-right font-medium">
-                                Subtotal
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody class="divide-y divide-border">
-                            <For each={entry.items}>
-                              {(item) => (
-                                <tr>
-                                  <td class="whitespace-nowrap px-3 py-2">
-                                    {item.productName}
-                                  </td>
-                                  <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
-                                    {item.quantity}
-                                  </td>
-                                  <td class="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums sm:table-cell">
-                                    {formatRupiah(
-                                      item.unitPriceMinorUnits / 100
-                                    )}
-                                  </td>
-                                  <td class="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
-                                    {formatRupiah(
-                                      item.subtotalMinorUnits / 100
-                                    )}
-                                  </td>
-                                </tr>
-                              )}
-                            </For>
-                          </tbody>
-                        </table>
-                      </div>
-                      <p class="py-2 text-muted-foreground text-xs">
-                        Bayar{" "}
-                        {formatRupiah(
-                          (entry.order.amountPaidMinorUnits ??
-                            entry.order.totalMinorUnits) / 100
-                        )}
-                        <Show
-                          when={(entry.order.changeAmountMinorUnits ?? 0) > 0}
-                        >
-                          {" "}
-                          · kembali{" "}
-                          {formatRupiah(
-                            (entry.order.changeAmountMinorUnits ?? 0) / 100
-                          )}
-                        </Show>
-                      </p>
-                      <Show
-                        when={
-                          entry.order.staffId != null &&
-                          (staffNames()[entry.order.staffId] ?? null)
-                        }
-                      >
-                        <p class="pb-2 text-muted-foreground text-xs">
-                          Diproses oleh {staffNames()[entry.order.staffId!]}
-                        </p>
-                      </Show>
+                            <th class="hidden px-3 py-2 text-right font-medium sm:table-cell">
+                              Harga
+                            </th>
+                            <th class="px-3 py-2 text-right font-medium">
+                              Subtotal
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                          <For each={entry.items}>
+                            {(item) => (
+                              <tr>
+                                <td class="px-3 py-2">
+                                  <span class="whitespace-nowrap">
+                                    {entryItemName(item)}
+                                  </span>
+                                  <Show when={item.modifierLabels.length > 0}>
+                                    <span class="block whitespace-nowrap text-muted-foreground text-xs">
+                                      {item.modifierLabels.join(", ")}
+                                    </span>
+                                  </Show>
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                                  {item.quantity}
+                                </td>
+                                <td class="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums sm:table-cell">
+                                  {formatRupiah(item.unitPriceMinorUnits / 100)}
+                                </td>
+                                <td class="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
+                                  {formatRupiah(item.subtotalMinorUnits / 100)}
+                                </td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
                     </div>
-                  </Show>
+                    <p class="py-2 text-muted-foreground text-xs">
+                      Bayar{" "}
+                      {formatRupiah(
+                        (entry.order.amountPaidMinorUnits ??
+                          entry.order.totalMinorUnits) / 100
+                      )}
+                      <Show
+                        when={(entry.order.changeAmountMinorUnits ?? 0) > 0}
+                      >
+                        {" "}
+                        · kembali{" "}
+                        {formatRupiah(
+                          (entry.order.changeAmountMinorUnits ?? 0) / 100
+                        )}
+                      </Show>
+                    </p>
+                    <Show
+                      when={
+                        entry.order.staffId != null &&
+                        (staffNames()[entry.order.staffId] ?? null)
+                      }
+                    >
+                      <p class="pb-2 text-muted-foreground text-xs">
+                        Diproses oleh {staffNames()[entry.order.staffId!]}
+                      </p>
+                    </Show>
+                  </div>
 
                   {/* Actions — always visible, never part of the toggle */}
                   <div class="flex items-center gap-2 px-4 pb-4">
