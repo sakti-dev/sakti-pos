@@ -609,6 +609,7 @@ export function DiningEditorPage(): JSX.Element {
                 <p class="mb-1 text-caption text-muted-foreground">Bentuk</p>
                 <div class="flex gap-1">
                   <Button
+                    aria-label="Bulat"
                     data-testid={`shape-${table().key}-circle`}
                     look={table().shape === "circle" ? "solid" : "outline"}
                     onClick={() =>
@@ -619,9 +620,13 @@ export function DiningEditorPage(): JSX.Element {
                     size="sm"
                     type="button"
                   >
-                    Bulat
+                    <svg aria-hidden class="size-4" viewBox="0 0 16 16">
+                      <circle cx="8" cy="8" fill="currentColor" r="6" />
+                    </svg>
                   </Button>
                   <Button
+                    aria-label="Kotak mendatar"
+                    data-testid={`shape-${table().key}-rect`}
                     look={table().shape === "rect" ? "solid" : "outline"}
                     onClick={() =>
                       setTables((t) => t.key === table().key, {
@@ -631,7 +636,41 @@ export function DiningEditorPage(): JSX.Element {
                     size="sm"
                     type="button"
                   >
-                    Kotak
+                    <svg aria-hidden class="size-4" viewBox="0 0 16 16">
+                      <rect
+                        fill="currentColor"
+                        height="9"
+                        rx="2"
+                        width="14"
+                        x="1"
+                        y="3.5"
+                      />
+                    </svg>
+                  </Button>
+                  <Button
+                    aria-label="Kotak tegak"
+                    data-testid={`shape-${table().key}-rect_portrait`}
+                    look={
+                      table().shape === "rect_portrait" ? "solid" : "outline"
+                    }
+                    onClick={() =>
+                      setTables((t) => t.key === table().key, {
+                        shape: "rect_portrait",
+                      })
+                    }
+                    size="sm"
+                    type="button"
+                  >
+                    <svg aria-hidden class="size-4" viewBox="0 0 16 16">
+                      <rect
+                        fill="currentColor"
+                        height="14"
+                        rx="2"
+                        width="9"
+                        x="3.5"
+                        y="1"
+                      />
+                    </svg>
                   </Button>
                 </div>
               </div>
