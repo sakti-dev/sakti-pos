@@ -1,4 +1,4 @@
-import { localSyncColumns } from "baresync/schema";
+import { apiSyncColumns } from "baresync/schema";
 import {
   index,
   integer,
@@ -23,9 +23,11 @@ export const merchants = sqliteTable(
     })
       .notNull()
       .default("hybrid"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
-  (table) => [index("merchants_is_synced_idx").on(table.isSynced)]
+  (table) => [
+    index("merchants_scope_sync_idx").on(table.id, table.syncUpdatedAt),
+  ]
 );
 
 export const outlets = sqliteTable(
@@ -51,9 +53,11 @@ export const outlets = sqliteTable(
     serviceChargePercentage: integer("service_charge_percentage")
       .notNull()
       .default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
-  (table) => [index("outlets_is_synced_idx").on(table.isSynced)]
+  (table) => [
+    index("outlets_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
+  ]
 );
 
 export const registers = sqliteTable(
@@ -66,12 +70,14 @@ export const registers = sqliteTable(
       .notNull()
       .references(() => outlets.id),
     name: text("name").notNull(),
-    shortId: text("short_id").notNull(),
+    shortId: text("short_id").notNull().unique(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     lastSeenAt: text("last_seen_at"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
-  (table) => [index("registers_is_synced_idx").on(table.isSynced)]
+  (table) => [
+    index("registers_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
+  ]
 );
 
 export const staff = sqliteTable(
@@ -93,10 +99,10 @@ export const staff = sqliteTable(
     staffInviteExpiresAt: text("staff_invite_expires_at"),
     role: text("role", { enum: ["cashier", "manager", "owner"] }).notNull(),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("staff_is_synced_idx").on(table.isSynced),
+    index("staff_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
     index("staff_merchant_active_idx").on(table.merchantId, table.isActive),
   ]
 );
@@ -113,10 +119,13 @@ export const categories = sqliteTable(
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("categories_is_synced_idx").on(table.isSynced),
+    index("categories_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("categories_merchant_sort_idx").on(table.merchantId, table.sortOrder),
   ]
 );
@@ -143,9 +152,11 @@ export const assets = sqliteTable(
       enum: ["pending", "compressed", "ready", "failed"],
     }).notNull(),
     createdByUserId: text("created_by_user_id"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
-  (table) => [index("assets_is_synced_idx").on(table.isSynced)]
+  (table) => [
+    index("assets_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
+  ]
 );
 
 export const products = sqliteTable(
@@ -166,10 +177,10 @@ export const products = sqliteTable(
     stockManaged: integer("stock_managed", { mode: "boolean" })
       .notNull()
       .default(false),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("products_is_synced_idx").on(table.isSynced),
+    index("products_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
     index("products_merchant_active_sort_idx").on(
       table.merchantId,
       table.isActive,
@@ -195,10 +206,13 @@ export const outletProducts = sqliteTable(
       .notNull()
       .default(true),
     sortOrder: integer("sort_order"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("outlet_products_is_synced_idx").on(table.isSynced),
+    index("outlet_products_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("outlet_products_outlet_product_idx").on(
       table.outletId,
       table.productId
@@ -222,10 +236,13 @@ export const productVariants = sqliteTable(
     priceMinorUnits: integer("price_minor_units").notNull(),
     sku: text("sku").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("product_variants_is_synced_idx").on(table.isSynced),
+    index("product_variants_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("product_variants_product_idx").on(table.productId),
   ]
 );
@@ -247,10 +264,13 @@ export const modifierGroups = sqliteTable(
       .notNull()
       .default(false),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("modifier_groups_is_synced_idx").on(table.isSynced),
+    index("modifier_groups_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("modifier_groups_merchant_sort_idx").on(
       table.merchantId,
       table.sortOrder
@@ -276,10 +296,13 @@ export const modifierOptions = sqliteTable(
       .default(0),
     priceOverrideMinorUnits: integer("price_override_minor_units"),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("modifier_options_is_synced_idx").on(table.isSynced),
+    index("modifier_options_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("modifier_options_group_sort_idx").on(table.groupId, table.sortOrder),
   ]
 );
@@ -300,10 +323,13 @@ export const productModifierGroups = sqliteTable(
       .notNull()
       .references(() => modifierGroups.id),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("product_modifier_groups_is_synced_idx").on(table.isSynced),
+    index("product_modifier_groups_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("product_modifier_groups_product_idx").on(
       table.productId,
       table.sortOrder
@@ -335,9 +361,7 @@ export const orders = sqliteTable(
     customerName: text("customer_name"),
     /** Customer-facing note (kitchen/requests) — captured at payment or hold. */
     note: text("note"),
-    /** Soft-ref `dining_tables.id` — dine-in seat. Nullable: non-table holds
-     *  (customer-name tabs) and pay-first sales have no seat. Multiple live
-     *  drafts may share one table (friends sitting together, paying apart). */
+    /** Soft-ref `dining_tables.id` — dine-in seat (see local schema). */
     tableId: text("table_id"),
     /** Dine-in bill request — set when the cashier flags "minta bill". */
     billRequestedAt: text("bill_requested_at"),
@@ -360,16 +384,16 @@ export const orders = sqliteTable(
     cancelledByStaffId: text("cancelled_by_staff_id"),
     /** Soft-ref to `staff.id` — manager/owner who approved a cashier-initiated cancel. */
     approvedByStaffId: text("approved_by_staff_id"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
+    index("orders_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
+    index("orders_outlet_created_idx").on(table.outletId, table.createdAt),
     index("orders_table_idx").on(table.tableId),
     uniqueIndex("orders_outlet_number_unique").on(
       table.outletId,
       table.orderNumber
     ),
-    index("orders_is_synced_idx").on(table.isSynced),
-    index("orders_outlet_created_idx").on(table.outletId, table.createdAt),
   ]
 );
 
@@ -380,8 +404,8 @@ export const orderItems = sqliteTable(
       .primaryKey()
       .$defaultFn(() => uuidv7()),
     orderId: text("order_id")
-      .notNull()
-      .references(() => orders.id),
+      .references(() => orders.id)
+      .notNull(),
     outletId: text("outlet_id")
       .notNull()
       .references(() => outlets.id),
@@ -392,10 +416,10 @@ export const orderItems = sqliteTable(
     unitPriceMinorUnits: integer("unit_price_minor_units").notNull(),
     originalPriceMinorUnits: integer("original_price_minor_units"),
     subtotalMinorUnits: integer("subtotal_minor_units").notNull(),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("order_items_is_synced_idx").on(table.isSynced),
+    index("order_items_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
     index("order_items_order_idx").on(table.orderId),
   ]
 );
@@ -414,10 +438,13 @@ export const ingredients = sqliteTable(
     unit: text("unit").notNull().default("Pcs"),
     category: text("category"),
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("ingredients_is_synced_idx").on(table.isSynced),
+    index("ingredients_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("ingredients_merchant_active_idx").on(
       table.merchantId,
       table.isActive
@@ -436,10 +463,13 @@ export const ingredientCategories = sqliteTable(
       .references(() => merchants.id),
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("ingredient_categories_is_synced_idx").on(table.isSynced),
+    index("ingredient_categories_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("ingredient_categories_merchant_sort_idx").on(
       table.merchantId,
       table.sortOrder
@@ -468,39 +498,18 @@ export const productIngredients = sqliteTable(
       .references(() => ingredients.id),
     /** Bahan consumed per one unit of the product sold (fractional ok). */
     qtyPerUnit: real("qty_per_unit").notNull(),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("product_ingredients_is_synced_idx").on(table.isSynced),
+    index("product_ingredients_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     index("product_ingredients_product_idx").on(table.productId),
     uniqueIndex("product_ingredients_product_ingredient_unique").on(
       table.productId,
       table.ingredientId
     ),
-  ]
-);
-
-export const cookingRecipes = sqliteTable(
-  "cooking_recipes",
-  {
-    id: text("id")
-      .primaryKey()
-      .$defaultFn(() => uuidv7()),
-    merchantId: text("merchant_id")
-      .notNull()
-      .references(() => merchants.id),
-    /** Display name ("Ayam goreng pagi"). */
-    name: text("name").notNull(),
-    /**
-     * Batch plan JSON: { products: [{productId, portions, anchorIngredientId?}],
-     * extraIngredients: [{ingredientId, qty}] }. Ad-hoc lines live here only.
-     */
-    payload: text("payload").notNull(),
-    ...localSyncColumns(),
-  },
-  (table) => [
-    index("cooking_recipes_is_synced_idx").on(table.isSynced),
-    index("cooking_recipes_merchant_idx").on(table.merchantId),
   ]
 );
 
@@ -517,10 +526,13 @@ export const inventoryStocks = sqliteTable(
     targetId: text("target_id").notNull(),
     onHandQty: real("on_hand_qty").notNull().default(0),
     lowStockThreshold: real("low_stock_threshold").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("inventory_stocks_is_synced_idx").on(table.isSynced),
+    index("inventory_stocks_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("inventory_stocks_outlet_target_idx").on(
       table.outletId,
       table.targetType,
@@ -552,10 +564,10 @@ export const stocktakes = sqliteTable(
     }).notNull(),
     reason: text("reason").notNull(),
     countedAt: text("counted_at").notNull(),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("stocktakes_is_synced_idx").on(table.isSynced),
+    index("stocktakes_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
     index("stocktakes_outlet_counted_idx").on(table.outletId, table.countedAt),
   ]
 );
@@ -576,10 +588,13 @@ export const stocktakeLines = sqliteTable(
     systemQtyBefore: real("system_qty_before").notNull(),
     countedQty: real("counted_qty").notNull(),
     varianceQty: real("variance_qty").notNull(),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("stocktake_lines_is_synced_idx").on(table.isSynced),
+    index("stocktake_lines_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("stocktake_lines_stocktake_idx").on(table.stocktakeId),
   ]
 );
@@ -600,10 +615,13 @@ export const goodsReceipts = sqliteTable(
     supplierName: text("supplier_name"),
     note: text("note"),
     receivedAt: text("received_at").notNull(),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("goods_receipts_is_synced_idx").on(table.isSynced),
+    index("goods_receipts_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("goods_receipts_outlet_received_idx").on(
       table.outletId,
       table.receivedAt
@@ -626,11 +644,40 @@ export const goodsReceiptLines = sqliteTable(
     targetId: text("target_id").notNull(),
     receivedQty: real("received_qty").notNull(),
     unitCostMinorUnits: integer("unit_cost_minor_units"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("goods_receipt_lines_is_synced_idx").on(table.isSynced),
+    index("goods_receipt_lines_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("goods_receipt_lines_receipt_idx").on(table.goodsReceiptId),
+  ]
+);
+
+export const cookingRecipes = sqliteTable(
+  "cooking_recipes",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => uuidv7()),
+    merchantId: text("merchant_id")
+      .notNull()
+      .references(() => merchants.id),
+    /** Display name ("Ayam goreng pagi"). */
+    name: text("name").notNull(),
+    /**
+     * Batch plan JSON: { products: [{productId, portions, anchorIngredientId?}],
+     * extraIngredients: [{ingredientId, qty}] }. Ad-hoc lines live here only.
+     */
+    payload: text("payload").notNull(),
+    ...apiSyncColumns(),
+  },
+  (table) => [
+    index("cooking_recipes_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
   ]
 );
 
@@ -663,10 +710,13 @@ export const stockAdjustments = sqliteTable(
       ],
     }).notNull(),
     note: text("note"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("stock_adjustments_is_synced_idx").on(table.isSynced),
+    index("stock_adjustments_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("stock_adjustments_outlet_target_idx").on(
       table.outletId,
       table.targetId
@@ -700,10 +750,10 @@ export const cashShifts = sqliteTable(
     differenceMinorUnits: integer("difference_minor_units"),
     status: text("status", { enum: ["open", "closed"] }).notNull(),
     note: text("note"),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("cash_shifts_is_synced_idx").on(table.isSynced),
+    index("cash_shifts_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
     index("cash_shifts_outlet_status_idx").on(table.outletId, table.status),
   ]
 );
@@ -726,10 +776,13 @@ export const orderItemModifiers = sqliteTable(
       .notNull()
       .default(0),
     quantity: integer("quantity").notNull().default(1),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("order_item_modifiers_is_synced_idx").on(table.isSynced),
+    index("order_item_modifiers_scope_sync_idx").on(
+      table.outletId,
+      table.syncUpdatedAt
+    ),
     index("order_item_modifiers_order_item_idx").on(table.orderItemId),
   ]
 );
@@ -750,10 +803,13 @@ export const paymentSettings = sqliteTable(
     qrisDinamisEnabled: integer("qris_dinamis_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("payment_settings_is_synced_idx").on(table.isSynced),
+    index("payment_settings_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     uniqueIndex("payment_settings_merchant_idx").on(table.merchantId),
   ]
 );
@@ -772,10 +828,13 @@ export const merchantSettings = sqliteTable(
     })
       .notNull()
       .default(true),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("merchant_settings_is_synced_idx").on(table.isSynced),
+    index("merchant_settings_scope_sync_idx").on(
+      table.merchantId,
+      table.syncUpdatedAt
+    ),
     uniqueIndex("merchant_settings_merchant_idx").on(table.merchantId),
   ]
 );
@@ -799,10 +858,10 @@ export const wallets = sqliteTable(
     currentBalanceMinorUnits: integer("current_balance_minor_units")
       .notNull()
       .default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("wallets_is_synced_idx").on(table.isSynced),
+    index("wallets_scope_sync_idx").on(table.outletId, table.syncUpdatedAt),
     index("wallets_outlet_type_idx").on(table.outletId, table.type),
   ]
 );
@@ -836,13 +895,12 @@ export const walletTransactions = sqliteTable(
     createdByStaffId: text("created_by_staff_id")
       .notNull()
       .references(() => staff.id),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("wallet_transactions_is_synced_idx").on(table.isSynced),
-    index("wallet_transactions_outlet_created_idx").on(
+    index("wallet_transactions_scope_sync_idx").on(
       table.outletId,
-      table.createdAt
+      table.syncUpdatedAt
     ),
     index("wallet_transactions_wallet_created_idx").on(
       table.walletId,
@@ -862,11 +920,10 @@ export const diningZones = sqliteTable(
       .references(() => merchants.id),
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("dining_zones_is_synced_idx").on(table.isSynced),
-    index("dining_zones_scope_sync_idx").on(table.merchantId, table.sortOrder),
+    index("dining_zones_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
   ]
 );
 
@@ -879,22 +936,20 @@ export const diningTables = sqliteTable(
     merchantId: text("merchant_id")
       .notNull()
       .references(() => merchants.id),
-    /** Soft-ref `dining_zones.id` — no hard FK so a zone delete never trips
-     *  FK enforcement in the device migrator; NULL = "Tanpa zona". */
+    /** Soft-ref `dining_zones.id` — no hard FK; NULL = "Tanpa zona". */
     zoneId: text("zone_id"),
     label: text("label").notNull(),
-    shape: text("shape", { enum: ["circle", "rect"] })
+    shape: text("shape", { enum: ["circle", "rect", "rect_portrait"] })
       .notNull()
       .default("rect"),
     /** Position on the zone canvas, in percent. */
     x: real("x").notNull().default(0),
     y: real("y").notNull().default(0),
     sortOrder: integer("sort_order").notNull().default(0),
-    ...localSyncColumns(),
+    ...apiSyncColumns(),
   },
   (table) => [
-    index("dining_tables_is_synced_idx").on(table.isSynced),
-    index("dining_tables_scope_sync_idx").on(table.merchantId, table.sortOrder),
+    index("dining_tables_scope_sync_idx").on(table.merchantId, table.syncUpdatedAt),
     index("dining_tables_zone_idx").on(table.zoneId),
   ]
 );

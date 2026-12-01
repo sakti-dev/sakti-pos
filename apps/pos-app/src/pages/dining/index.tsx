@@ -11,6 +11,7 @@ import {
 import { createStore } from "solid-js/store";
 import { toast } from "solid-sonner";
 import { ArrowLeftIcon } from "~/assets";
+import type { TableShape } from "~/components/dining/table-token";
 import { TableToken } from "~/components/dining/table-token";
 import { ZonePickerDialog } from "~/components/dining/zone-picker-dialog";
 import {
@@ -53,7 +54,7 @@ interface TableStaged {
   id?: string;
   key: string;
   label: string;
-  shape: "circle" | "rect";
+  shape: TableShape;
   sortOrder: number;
   x: number;
   y: number;

@@ -242,7 +242,7 @@ const table = (over: Partial<TableRow> & { id: string }): TableRow => ({
 
 const draft = (over: Partial<OrderRow> & { id: string }): OrderRow => ({
   outletId: "outlet-1",
-  orderNumber: "2026-11-30-001",
+  orderNumber: "2026-12-01-001",
   status: "draft",
   tableId: null,
   customerName: null,
@@ -362,7 +362,7 @@ describe("getTableBoardState", () => {
         id: "o-3",
         tableId: "t-2",
         totalMinorUnits: 50_000,
-        billRequestedAt: "2026-11-30T10:00:00Z",
+        billRequestedAt: "2026-12-01T10:00:00Z",
       }),
       draft({ id: "o-4", tableId: null, customerName: "No seat" }),
       // paid — no longer on the board
@@ -405,7 +405,7 @@ describe("getTableBoardState", () => {
       tabs: [
         {
           orderId: "o-3",
-          label: "2026-11-30-001",
+          label: "2026-12-01-001",
           totalMinorUnits: 50_000,
           billRequested: true,
         },

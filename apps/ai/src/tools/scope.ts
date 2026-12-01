@@ -1,4 +1,4 @@
-import { outlets } from "@sync-contract/generated/2026-11-30/api-synced-schema";
+import { outlets } from "@sync-contract/generated/2026-12-01/api-synced-schema";
 import { and, eq, isNull } from "drizzle-orm";
 import type { AiDb, ToolContext } from "./context";
 

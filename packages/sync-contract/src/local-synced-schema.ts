@@ -883,7 +883,7 @@ export const diningTables = sqliteTable(
      *  FK enforcement in the device migrator; NULL = "Tanpa zona". */
     zoneId: text("zone_id"),
     label: text("label").notNull(),
-    shape: text("shape", { enum: ["circle", "rect"] })
+    shape: text("shape", { enum: ["circle", "rect", "rect_portrait"] })
       .notNull()
       .default("rect"),
     /** Position on the zone canvas, in percent. */

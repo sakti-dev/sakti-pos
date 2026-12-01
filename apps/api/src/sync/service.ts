@@ -31,7 +31,7 @@ import {
   stocktakes,
   wallets,
   walletTransactions,
-} from "@sync-contract/generated/2026-11-30/api-synced-schema";
+} from "@sync-contract/generated/2026-12-01/api-synced-schema";
 import {
   configureSyncDbGuard,
   createDrizzleSyncRepository,

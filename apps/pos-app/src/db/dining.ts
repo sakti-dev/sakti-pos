@@ -65,7 +65,7 @@ export interface DiningTableSave {
   /** Staged zone key — resolved to dining_zones.id by this save. */
   readonly zoneKey: string | null;
   readonly label: string;
-  readonly shape: "circle" | "rect";
+  readonly shape: "circle" | "rect" | "rect_portrait";
   readonly sortOrder: number;
   readonly x: number;
   readonly y: number;

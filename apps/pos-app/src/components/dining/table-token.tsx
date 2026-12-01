@@ -3,12 +3,14 @@ import { type JSX, Show } from "solid-js";
 /** A styled table token for the dining canvases — the visual from the
  *  approved design: filled core with the number, chair stubs on the
  *  sides, theme-variable colors (light/dark adapt automatically). */
+export type TableShape = "circle" | "rect" | "rect_portrait";
+
 export interface TableTokenProps {
   readonly label: string;
   readonly onClick?: () => void;
   readonly onPointerDown?: (event: PointerEvent) => void;
   readonly selected?: boolean;
-  readonly shape: "circle" | "rect";
+  readonly shape: TableShape;
   /** empty (dashed) | neutral (filled, editor) | occupied (success) |
       bill (destructive) */
   readonly status?: "empty" | "neutral" | "occupied" | "bill";
@@ -22,8 +24,18 @@ export interface TableTokenProps {
 const CHAIR = "absolute h-2.5 w-7 rounded-md bg-muted-foreground/30";
 
 export function TableToken(props: TableTokenProps): JSX.Element {
-  const width = () => (props.shape === "circle" ? "72px" : "112px");
-  const height = () => (props.shape === "circle" ? "72px" : "64px");
+  const width = () =>
+    props.shape === "circle"
+      ? "72px"
+      : props.shape === "rect"
+        ? "112px"
+        : "64px";
+  const height = () =>
+    props.shape === "circle"
+      ? "72px"
+      : props.shape === "rect"
+        ? "64px"
+        : "112px";
   const status = () => props.status ?? "neutral";
 
   return (
@@ -31,7 +43,7 @@ export function TableToken(props: TableTokenProps): JSX.Element {
       class="absolute flex touch-none select-none flex-col items-center justify-center border-2 text-center transition-transform duration-150 active:scale-95"
       classList={{
         "rounded-full": props.shape === "circle",
-        "rounded-2xl": props.shape === "rect",
+        "rounded-2xl": props.shape !== "circle",
         "border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground":
           status() === "empty",
         "border-border bg-card text-foreground shadow-sm": status() !== "empty",
@@ -66,7 +78,7 @@ export function TableToken(props: TableTokenProps): JSX.Element {
             />
           </>
         }
-        when={props.shape === "circle"}
+        when={props.shape !== "rect"}
       >
         <span class={`${CHAIR} top-1/2 -left-4 -mt-1.5 h-7 w-2.5`} />
         <span class={`${CHAIR} top-1/2 -right-4 -mt-1.5 h-7 w-2.5`} />

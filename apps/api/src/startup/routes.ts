@@ -3,7 +3,7 @@ import {
   outlets,
   paymentSettings,
   wallets,
-} from "@sync-contract/generated/2026-11-30/api-synced-schema";
+} from "@sync-contract/generated/2026-12-01/api-synced-schema";
 import { and, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { db } from "../db";

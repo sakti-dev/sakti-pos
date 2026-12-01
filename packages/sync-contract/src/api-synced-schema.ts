@@ -939,7 +939,7 @@ export const diningTables = sqliteTable(
     /** Soft-ref `dining_zones.id` — no hard FK; NULL = "Tanpa zona". */
     zoneId: text("zone_id"),
     label: text("label").notNull(),
-    shape: text("shape", { enum: ["circle", "rect"] })
+    shape: text("shape", { enum: ["circle", "rect", "rect_portrait"] })
       .notNull()
       .default("rect"),
     /** Position on the zone canvas, in percent. */
