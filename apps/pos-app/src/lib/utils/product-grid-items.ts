@@ -91,3 +91,39 @@ function sectionLetter(name: string): string {
   const c = name.trim().charAt(0).toUpperCase();
   return LETTER_RE.test(c) ? c : "#";
 }
+
+/** Find the section letter at scroll offset y and where the next
+ *  section starts — from the rendered window first (real measured
+ *  starts), estimated offsets as fallback. */
+export function resolveStickyLetter(
+  visible: readonly { entry: { start: number }; item: GridItem | undefined }[],
+  letterOffsets: readonly { letter: string; start: number }[],
+  y: number
+): { letter: string; nextHeaderStart: number | undefined } | null {
+  let letter: string | null = null;
+  let nextHeaderStart: number | undefined;
+  for (const { entry, item } of visible) {
+    if (!item || item.kind !== "header") {
+      continue;
+    }
+    if (entry.start <= y + 4) {
+      letter = item.letter;
+    } else {
+      nextHeaderStart = entry.start;
+      break;
+    }
+  }
+  if (letter === null) {
+    // Slice starts past the section header — estimated fallback.
+    let prev: string | null = null;
+    for (const offset of letterOffsets) {
+      if (offset.start <= y + 4) {
+        prev = offset.letter;
+      } else {
+        break;
+      }
+    }
+    letter = prev;
+  }
+  return letter === null ? null : { letter, nextHeaderStart };
+}

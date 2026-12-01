@@ -4,6 +4,7 @@ import type { Product } from "~/lib/sales/types";
 import {
   deriveColumns,
   type GridItem,
+  resolveStickyLetter,
   toGridItems,
 } from "../product-grid-items";
 
@@ -74,5 +75,41 @@ describe("toGridItems", () => {
 
   test("empty list → no items", () => {
     expect(toGridItems([], 2, 160)).toEqual([]);
+  });
+});
+
+describe("resolveStickyLetter", () => {
+  const offsets = [
+    { letter: "J", start: 2400 },
+    { letter: "K", start: 2680 },
+    { letter: "L", start: 3400 },
+  ];
+
+  test("slice has headers: last header at-or-above the viewport wins", () => {
+    const resolved = resolveStickyLetter(
+      [
+        { entry: { start: 2680 }, item: { kind: "header", letter: "K", start: 2680, size: 40 } },
+        { entry: { start: 2720 }, item: { kind: "row", letter: "K", start: 2720, size: 220, products: [] } },
+        { entry: { start: 3400 }, item: { kind: "header", letter: "L", start: 3400, size: 40 } },
+      ],
+      offsets,
+      2800
+    );
+    expect(resolved?.letter).toBe("K");
+    expect(resolved?.nextHeaderStart).toBe(3400);
+  });
+
+  test("REGRESSION: slice without headers deep in K falls back to K, not the last header of earlier sections", () => {
+    // Visible window starts past the K header (only rows rendered) — the
+    // estimated letterOffsets fallback must resolve K.
+    const resolved = resolveStickyLetter(
+      [
+        { entry: { start: 2900 }, item: { kind: "row", letter: "K", start: 2900, size: 220, products: [] } },
+        { entry: { start: 3120 }, item: { kind: "row", letter: "K", start: 3120, size: 220, products: [] } },
+      ],
+      offsets,
+      2800
+    );
+    expect(resolved?.letter).toBe("K");
   });
 });

@@ -15,6 +15,7 @@ import { createVirtualList } from "~/lib/utils/create-virtual-list";
 import {
   deriveColumns,
   type GridItem,
+  resolveStickyLetter,
   toGridItems,
 } from "~/lib/utils/product-grid-items";
 
@@ -137,11 +138,12 @@ export const ProductGrid = (props: ProductGridProps): JSX.Element => {
     // first header exactly, so there is no late-appear jump on scroll.
     const y = scrollY();
     // REAL starts from the virtual layout's visible slice — estimated
-    // offsets drift against measured row heights.
+    // offsets drift against measured row heights. entry.index is the
+    // index into the FULL gridItems array (slice position ≠ item index).
     const resolved = resolveStickyLetter(
-      virtual.state().items.map((entry, index) => ({
+      virtual.state().items.map((entry) => ({
         entry,
-        item: gridItems()[index] ?? gridItems()[entry.index],
+        item: gridItems()[entry.index],
       })),
       letterOffsets(),
       y
@@ -292,42 +294,6 @@ export const ProductGrid = (props: ProductGridProps): JSX.Element => {
     </div>
   );
 };
-
-/** Find the section letter at scroll offset y and where the next
- *  section starts — from the rendered window first (real measured
- *  starts), estimated offsets as fallback. */
-function resolveStickyLetter(
-  visible: readonly { entry: { start: number }; item: GridItem | undefined }[],
-  letterOffsets: readonly { letter: string; start: number }[],
-  y: number
-): { letter: string; nextHeaderStart: number | undefined } | null {
-  let letter: string | null = null;
-  let nextHeaderStart: number | undefined;
-  for (const { entry, item } of visible) {
-    if (!item || item.kind !== "header") {
-      continue;
-    }
-    if (entry.start <= y + 4) {
-      letter = item.letter;
-    } else {
-      nextHeaderStart = entry.start;
-      break;
-    }
-  }
-  if (letter === null) {
-    // Slice starts past the section header — estimated fallback.
-    let prev: string | null = null;
-    for (const offset of letterOffsets) {
-      if (offset.start <= y + 4) {
-        prev = offset.letter;
-      } else {
-        break;
-      }
-    }
-    letter = prev;
-  }
-  return letter === null ? null : { letter, nextHeaderStart };
-}
 
 function ProductRow(props: {
   columns: number;
