@@ -23,7 +23,7 @@ import { ROLE_PERMISSIONS } from "~/lib/auth/roles";
 import { currentUser, currentUserRole } from "~/lib/auth/session";
 import { continueDraft } from "~/lib/sales/sale-session";
 import { useOrientation } from "~/lib/ui/use-orientation";
-import { createLogger, formatItems, formatRupiah } from "~/lib/utils";
+import { createLogger, formatRupiah } from "~/lib/utils";
 
 /** Scan-friendly line name: "Product — Variant". Modifiers render as a
  *  second line in the detail table, not in this compact form. */
@@ -375,7 +375,6 @@ export default function Transactions() {
                       </div>
                       <div class="flex items-center justify-between gap-2">
                         <span class="truncate text-faint-foreground text-xs">
-                          {formatItems(entry.items.map(entryItemName))} ·{" "}
                           {dayjs(entry.order.createdAt).format("HH:mm")}
                           <Show when={tableLabel(entry.order.tableId)}>
                             {" · "}
