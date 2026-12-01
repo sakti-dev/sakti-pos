@@ -1066,6 +1066,90 @@ function rowToCompletedOrder(
 }
 
 /** Recent orders with their items in two queries (no N+1 IPC). */
+/** Attach variant names + modifier labels to raw order_items rows —
+ *  the display context every print/list surface needs. */
+async function enrichOrderItems(
+  items: readonly OrderItemRow[]
+): Promise<OrderEntryItem[]> {
+  const variantIds = [
+    ...new Set(items.map((i) => i.variantId).filter((v) => v != null)),
+  ];
+  const variantNames = new Map<string, string>();
+  if (variantIds.length > 0) {
+    const vRows = await db
+      .select({
+        id: TABLE.productVariants.id,
+        name: TABLE.productVariants.name,
+      })
+      .from(TABLE.productVariants)
+      .where(inArray(TABLE.productVariants.id, variantIds));
+    for (const v of vRows) {
+      variantNames.set(v.id, v.name);
+    }
+  }
+  const modifierRows = items.length
+    ? (await db
+        .select({
+          orderItemId: TABLE.orderItemModifiers.orderItemId,
+          label: TABLE.orderItemModifiers.modifierName,
+        })
+        .from(TABLE.orderItemModifiers)
+        .where(
+          and(
+            isNull(TABLE.orderItemModifiers.deletedAt),
+            inArray(
+              TABLE.orderItemModifiers.orderItemId,
+              items.map((i) => i.id)
+            )
+          )
+        ))
+    : [];
+  const modifiersByItem = new Map<string, string[]>();
+  for (const m of modifierRows) {
+    if (!m.label) {
+      continue;
+    }
+    const list = modifiersByItem.get(m.orderItemId) ?? [];
+    list.push(m.label);
+    modifiersByItem.set(m.orderItemId, list);
+  }
+  return items.map((item) => ({
+    ...item,
+    modifierLabels: modifiersByItem.get(item.id) ?? [],
+    variantName: item.variantId
+      ? (variantNames.get(item.variantId) ?? null)
+      : null,
+  }));
+}
+
+/** One order + enriched items (variant + modifier labels) — the meja
+    dialog's print-bill reads a single draft through this. */
+export async function getOrderEntry(
+  orderId: string
+): Promise<OrderWithItems | null> {
+  const rows = await db
+    .select()
+    .from(TABLE.orders)
+    .where(
+      and(eq(TABLE.orders.id, orderId), isNull(TABLE.orders.deletedAt))
+    )
+    .limit(1);
+  const order = rows[0];
+  if (!order) {
+    return null;
+  }
+  const items = await db
+    .select()
+    .from(TABLE.orderItems)
+    .where(
+      and(
+        eq(TABLE.orderItems.orderId, orderId),
+        isNull(TABLE.orderItems.deletedAt)
+      )
+    );
+  return { items: await enrichOrderItems(items), order };
+}
+
 export async function listRecentOrderEntries(
   limit = 50
 ): Promise<readonly OrderWithItems[]> {
@@ -1082,56 +1166,11 @@ export async function listRecentOrderEntries(
     .select()
     .from(TABLE.orderItems)
     .where(and(...conditions));
-  const variantIds = [
-    ...new Set(allItems.map((i) => i.variantId).filter((v) => v != null)),
-  ];
-  const variantNames = new Map<string, string>();
-  if (variantIds.length > 0) {
-    const vRows = await db
-      .select({
-        id: TABLE.productVariants.id,
-        name: TABLE.productVariants.name,
-      })
-      .from(TABLE.productVariants)
-      .where(inArray(TABLE.productVariants.id, variantIds));
-    for (const v of vRows) {
-      variantNames.set(v.id, v.name);
-    }
-  }
-  const modifierRows = await db
-    .select({
-      orderItemId: TABLE.orderItemModifiers.orderItemId,
-      label: TABLE.orderItemModifiers.modifierName,
-    })
-    .from(TABLE.orderItemModifiers)
-    .where(
-      and(
-        isNull(TABLE.orderItemModifiers.deletedAt),
-        inArray(
-          TABLE.orderItemModifiers.orderItemId,
-          allItems.map((i) => i.id)
-        )
-      )
-    );
-  const modifiersByItem = new Map<string, string[]>();
-  for (const m of modifierRows) {
-    if (!m.label) {
-      continue;
-    }
-    const list = modifiersByItem.get(m.orderItemId) ?? [];
-    list.push(m.label);
-    modifiersByItem.set(m.orderItemId, list);
-  }
+  const enriched = await enrichOrderItems(allItems);
   const byOrder = new Map<string, OrderEntryItem[]>();
-  for (const item of allItems) {
+  for (const item of enriched) {
     const list = byOrder.get(item.orderId) ?? [];
-    list.push({
-      ...item,
-      modifierLabels: modifiersByItem.get(item.id) ?? [],
-      variantName: item.variantId
-        ? (variantNames.get(item.variantId) ?? null)
-        : null,
-    });
+    list.push(item);
     byOrder.set(item.orderId, list);
   }
   return rows.map((order) => ({

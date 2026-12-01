@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Meja Dialog — Konfirmasi Batalkan Pesanan</title>
+<style>
+  :root {
+    --bg: #101012; --phone: #161618; --card: #1c1c1e; --card2: #232326;
+    --border: #2e2e32; --fg: #f4f4f5; --muted: #9d9da6;
+    --accent: #d3f26a; --accent-fg: #1a2205;
+    --danger: #f87171; --danger-bg: #2c1214; --danger-border: #5a2626;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 26px 22px 36px;
+  }
+  h1 { font-size: 17px; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 20px; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .col { width: 292px; }
+  .label { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin-bottom: 8px; }
+  .label.bad { color: var(--danger); }
+  .label.good { color: var(--accent); }
+  .sheet {
+    background: var(--card); border-radius: 18px 18px 0 0; padding: 14px;
+    border: 1px solid var(--border); border-bottom: 0;
+    min-height: 210px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .head { display: flex; justify-content: space-between; align-items: center; }
+  .head b { font-size: 15px; }
+  .close { color: var(--muted); font-size: 14px; }
+  .tabcard {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tabname { font-size: 13.5px; font-weight: 700; }
+  .tabtotal { font-size: 11.5px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 6px; }
+  .btn {
+    flex: 1; border-radius: 10px; padding: 11px 6px;
+    font-size: 12.5px; font-weight: 700; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); }
+  .btn.outline { border: 1px solid var(--border); color: var(--fg); }
+  .btn.ghost-danger { color: var(--danger); }
+  .btn.danger-solid { background: #b91c1c; color: #fff; }
+  .btn.danger-outline { border: 1px solid var(--danger-border); color: var(--danger); }
+  .warn {
+    display: flex; gap: 8px; align-items: flex-start;
+    background: var(--danger-bg); border: 1px solid var(--danger-border);
+    border-radius: 10px; padding: 9px 11px;
+    font-size: 11.5px; line-height: 1.45; color: #fca5a5;
+  }
+  .warn b { color: #fff; }
+  .notes { max-width: 290px; font-size: 12px; color: var(--muted); line-height: 1.55; }
+  .notes b { color: var(--fg); }
+  .tag { display: inline-block; background: var(--card2); border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Dialog Meja — konfirmasi batalkan pesanan</h1>
+  <p class="sub">Masalah sekarang: 4 tombol berdempet, "Ya, hapus" ke-wrap 2 baris, teks peringatan ke-squeeze out, dan Proses/Print masih tampil di mode konfirmasi.</p>
+
+  <div class="row">
+    <!-- CURRENT -->
+    <div class="col">
+      <div class="label bad">✗ Sekarang — berantakan</div>
+      <div class="sheet">
+        <div class="head"><b>M1</b><span class="close">✕</span></div>
+        <div class="tabcard">
+          <div class="tabname">2026-12-02-001</div>
+          <div class="tabtotal">Rp 22.000</div>
+          <div class="actions">
+            <div class="btn primary">Proses</div>
+            <div class="btn outline">Print bill</div>
+            <div class="btn danger-solid">Ya,<br>hapus</div>
+            <div class="btn outline">Tidak</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROPOSED NORMAL -->
+    <div class="col">
+      <div class="label good">Usulan — state normal</div>
+      <div class="sheet">
+        <div class="head"><b>M1</b><span class="close">✕</span></div>
+        <div class="tabcard">
+          <div class="tabname">2026-12-02-001</div>
+          <div class="tabtotal">Rp 22.000</div>
+          <div class="actions">
+            <div class="btn primary">Proses</div>
+            <div class="btn outline">Print bill</div>
+            <div class="btn danger-outline">Batalkan</div>
+          </div>
+        </div>
+      </div>
+      <p class="notes">3 tombol sama lebar, penuh selebar card. Label <b>"Batalkan"</b> singkat (bukan "Batalkan pesanan") biar gak ke-wrap — konteksnya udah jelas ada di kartu pesanan.</p>
+    </div>
+
+    <!-- PROPOSED CONFIRM -->
+    <div class="col">
+      <div class="label good">Usulan — state konfirmasi (full swap)</div>
+      <div class="sheet">
+        <div class="head"><b>M1</b><span class="close">✕</span></div>
+        <div class="tabcard" style="border-color: var(--danger-border)">
+          <div class="tabname">2026-12-02-001</div>
+          <div class="tabtotal">Rp 22.000</div>
+          <div class="warn">
+            <span>⚠</span>
+            <span>Batalkan pesanan <b>2026-12-02-001</b>? Draft <b>dihapus permanen</b> dan tidak bisa dikembalikan.</span>
+          </div>
+          <div class="actions">
+            <div class="btn danger-solid">Ya, batalkan</div>
+            <div class="btn outline">Kembali</div>
+          </div>
+        </div>
+      </div>
+      <p class="notes">Confirm mode = <b>full swap</b>: Proses &amp; Print bill <b>disembunyikan</b> (gak ada salah tap), kartu dikasih border danger, peringatan <b>selalu muat</b> (bukan span yang ke-squeeze), 2 tombol sama lebar. Label pake nomor pesanan, bukan "draft ini".</p>
+    </div>
+  </div>
+</body>
+</html>
