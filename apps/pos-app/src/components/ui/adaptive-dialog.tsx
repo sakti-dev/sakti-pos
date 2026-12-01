@@ -11,6 +11,7 @@ import {
 
 import { XCloseIcon } from "~/assets";
 import { useBreakpoints } from "~/lib/ui/breakpoints";
+import { armClickGuardIfPointerClose } from "~/lib/ui/dialog-click-guard";
 import { useDismissibleVisibility } from "~/lib/ui/dismissible-stack";
 import { createKeyboardInset } from "~/lib/ui/keyboard-inset";
 import { cn, createLogger } from "~/lib/utils";
@@ -90,12 +91,22 @@ function AdaptiveDialog(props: AdaptiveDialogProps) {
   const breakpoints = useBreakpoints();
   useDialogBackGuard(props);
 
+  // Outside-tap closes fire on `pointerup` (overlay unmounts) — the same
+  // interaction's `click` then lands on the element beneath (e.g. a
+  // product card re-opening a new dialog). Swallow exactly that click.
+  const handleOpenChange = (open: boolean): void => {
+    if (!open) {
+      armClickGuardIfPointerClose();
+    }
+    props.onOpenChange?.(open);
+  };
+
   return (
     <Show
       fallback={
         <Drawer
           breakPoints={props.breakPoints}
-          onOpenChange={props.onOpenChange}
+          onOpenChange={handleOpenChange}
           open={props.open}
           side="bottom"
           /* 60% sheet by default: shorter than the viewport, so the
@@ -110,7 +121,7 @@ function AdaptiveDialog(props: AdaptiveDialogProps) {
       when={breakpoints.md}
     >
       <CorvuDialog
-        onOpenChange={props.onOpenChange}
+        onOpenChange={handleOpenChange}
         open={props.open}
         trapFocus={props.trapFocus ?? false}
       >

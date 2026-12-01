@@ -2,6 +2,7 @@ import CorvuDrawer from "@corvu/drawer";
 import type { JSX } from "solid-js";
 import { createKeyboardInset } from "~/lib/ui/keyboard-inset";
 import { cn } from "~/lib/utils";
+import { armClickGuardIfPointerClose } from "~/lib/ui/dialog-click-guard";
 
 // ── Root ─────────────────────────────────────────────────────────
 
@@ -34,12 +35,21 @@ export const DrawerRoot = (props: DrawerRootProps) => {
   const keyboard = createKeyboardInset();
   const bottomSide = () => (props.side ?? "bottom") === "bottom";
 
+  // Outside-tap closes: swallow the follow-up click (see
+  // dialog-click-guard.ts).
+  const handleOpenChange = (open: boolean): void => {
+    if (!open) {
+      armClickGuardIfPointerClose();
+    }
+    props.onOpenChange?.(open);
+  };
+
   return (
     <CorvuDrawer
       breakPoints={[0.5]}
       initialOpen={props.initialOpen}
       modal={props.modal ?? true}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={handleOpenChange}
       open={props.open}
       side={props.side ?? "bottom"}
       trapFocus={props.trapFocus ?? false}

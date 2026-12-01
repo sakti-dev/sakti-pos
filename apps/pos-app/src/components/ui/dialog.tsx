@@ -5,6 +5,7 @@ import { createMemo, splitProps } from "solid-js";
 import { XCloseIcon } from "~/assets";
 import { useDismissibleVisibility } from "~/lib/ui/dismissible-stack";
 import { cn } from "~/lib/utils";
+import { armClickGuardIfPointerClose } from "~/lib/ui/dialog-click-guard";
 
 // ── Root ─────────────────────────────────────────────────────────
 
@@ -15,8 +16,16 @@ interface DialogProps {
 }
 
 function Dialog(props: DialogProps) {
+  // Outside-tap closes: swallow the follow-up click so it can't hit the
+  // element beneath the unmounted overlay (see dialog-click-guard.ts).
+  const handleOpenChange = (open: boolean): void => {
+    if (!open) {
+      armClickGuardIfPointerClose();
+    }
+    props.onOpenChange?.(open);
+  };
   return (
-    <CorvuDialog onOpenChange={props.onOpenChange} open={props.open}>
+    <CorvuDialog onOpenChange={handleOpenChange} open={props.open}>
       {props.children}
     </CorvuDialog>
   );
