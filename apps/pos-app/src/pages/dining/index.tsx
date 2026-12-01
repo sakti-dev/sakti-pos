@@ -490,15 +490,6 @@ export function DiningEditorPage(): JSX.Element {
       <div class="flex shrink-0 items-center justify-between gap-2 border-border border-b bg-background px-3.5 py-2">
         <div class="flex gap-2">
           <Button
-            data-testid="add-zone"
-            look="outline"
-            onClick={() => setPickerOpen(true)}
-            size="sm"
-            type="button"
-          >
-            ＋ Zona
-          </Button>
-          <Button
             data-testid="add-table"
             disabled={zones.length === 0}
             look="outline"

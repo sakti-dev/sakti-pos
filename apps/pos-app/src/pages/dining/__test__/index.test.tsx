@@ -145,7 +145,8 @@ describe("DiningEditorPage", () => {
     const screen = render(() => <DiningEditorPage />);
     await waitFor(() => expect(screen.getByText("M1")).toBeTruthy());
 
-    fireEvent.click(screen.getByTestId("add-zone"));
+    // zone creation lives in the picker dialog now
+    fireEvent.click(screen.getByTestId("zone-switcher"));
     await waitFor(() =>
       expect(screen.baseElement.textContent).toContain("＋ Zona baru")
     );
