@@ -75,9 +75,35 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   const zoneTables = () =>
     (tables() ?? []).filter((t) => t.zoneId === activeZoneId());
 
-  /** WYSIWYG: the board is the FULL editor canvas (1600×1600) scaled to
-      fit the container — every table lands exactly where it was placed,
-      and the canvas fills the viewport per aspect ratio. */
+  /** Smart canvas: the logical surface is the tables' bounding box plus
+   *  one grid (40px) of breathing room per side — never the whole
+   *  1600×1600. If that fits the screen, scale UP to fill (letterboxed,
+   *  capped so a lone table doesn't go gigantic). If it overflows, render
+   *  at the editor's default 1:1 scale and let the user scroll — the
+   *  placement then looks exactly like the editor. */
+  const layout = createMemo(() => {
+    const ts = zoneTables();
+    const px = ts.map((t) => ({
+      x: (t.x / 100) * CANVAS_BASE,
+      y: (t.y / 100) * CANVAS_BASE,
+    }));
+    const GRID = 40;
+    const originX = Math.max(0, Math.min(...px.map((p) => p.x)) - GRID);
+    const originY = Math.max(0, Math.min(...px.map((p) => p.y)) - GRID);
+    const rawW = Math.max(...px.map((p) => p.x)) - originX + GRID * 2;
+    const rawH = Math.max(...px.map((p) => p.y)) - originY + GRID * 2;
+    const { w, h } = containerSize();
+    const contentW = Math.max(rawW, w);
+    const contentH = Math.max(rawH, h);
+    const overflows = rawW > w || rawH > h;
+    const scale = overflows
+      ? 1
+      : w > 0 && h > 0
+        ? Math.min(w / contentW, h / contentH, 2.5)
+        : 1;
+    return { contentW, contentH, originX, originY, scale };
+  });
+
   // Strategic probe: one log per reactive change pinpoints where the
   // board goes empty (zones load? tables load? zone picked? size measured?)
   createEffect(() => {
@@ -91,13 +117,6 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
       scale: layout().scale,
       mode: props.mode,
     });
-  });
-
-  const layout = createMemo(() => {
-    const { w, h } = containerSize();
-    const scale =
-      w > 0 && h > 0 ? Math.min(w / CANVAS_BASE, h / CANVAS_BASE, 2.5) : 1;
-    return { size: CANVAS_BASE * scale, scale };
   });
 
   return (
@@ -121,14 +140,14 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
         </button>
 
         <div
-          class="min-h-[280px] flex-1 overflow-hidden border-border border-y"
+          class="min-h-[280px] flex-1 touch-pan-x touch-pan-y overflow-auto border-border border-y"
           ref={containerRef}
         >
           <div
             class="relative"
             style={{
-              width: `${layout().size}px`,
-              height: `${layout().size}px`,
+              width: `${layout().contentW * layout().scale}px`,
+              height: `${layout().contentH * layout().scale}px`,
               margin: "0 auto",
               "background-image":
                 "linear-gradient(rgba(128,128,128,.28) 1px, transparent 1px), linear-gradient(90deg, rgba(128,128,128,.28) 1px, transparent 1px)",
@@ -138,8 +157,8 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
             <div
               class="absolute top-0 left-0"
               style={{
-                width: `${CANVAS_BASE}px`,
-                height: `${CANVAS_BASE}px`,
+                width: `${layout().contentW}px`,
+                height: `${layout().contentH}px`,
                 transform: `scale(${layout().scale})`,
                 "transform-origin": "top left",
               }}
@@ -184,9 +203,18 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
                         status={status()}
                         sub={sub()}
                         // TableToken positions in percent of the surface;
-                        // the surface IS the 1600px logical canvas.
-                        x={table.x}
-                        y={table.y}
+                        // offset by the bbox origin so the margin grid
+                        // frames the tables.
+                        x={
+                          (((table.x / 100) * CANVAS_BASE - layout().originX) /
+                            layout().contentW) *
+                          100
+                        }
+                        y={
+                          (((table.y / 100) * CANVAS_BASE - layout().originY) /
+                            layout().contentH) *
+                          100
+                        }
                       />
                     );
                   }}
