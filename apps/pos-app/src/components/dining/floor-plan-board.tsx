@@ -95,7 +95,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
         </button>
 
         <div
-          class="min-h-0 flex-1 overflow-hidden rounded-2xl border border-border"
+          class="min-h-[280px] flex-1 overflow-hidden rounded-2xl border border-border"
           ref={containerRef}
         >
           <div
