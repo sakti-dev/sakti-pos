@@ -76,6 +76,21 @@ else
 fi
 export VITE_API_URL="$API_URL"
 export SAKTI_API_URL="$API_URL"
+
+# AI target: must mirror the API wiring — without this, vite falls back to
+# .env's LAN AI worker and a release APK ships with a dead chat endpoint
+# ("gagal menyiapkan asisten"). sse.ts treats VITE_AI_URL as a BASE URL and
+# appends /v1/chat itself, matching deploy.ts's export.
+PROD_AI_URL="https://umkm-smart.hieka.id/ai"
+DEV_FALLBACK_AI_URL="http://192.168.1.2:3002"
+if [ -n "${AI_URL:-}" ]; then
+  : # explicit override wins
+elif [ -n "${DEV:-}" ]; then
+  AI_URL="${DEV_AI_URL:-$DEV_FALLBACK_AI_URL}"
+else
+  AI_URL="$PROD_AI_URL"
+fi
+export VITE_AI_URL="$AI_URL"
 if [ "$API_URL" = "$PROD_API_URL" ]; then
   APK_NAME="sakti-pos-prod"
   echo "==> Building against PROD API: $API_URL"
