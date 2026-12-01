@@ -244,9 +244,6 @@ export default function Transactions() {
             <span class="font-semibold text-body-sm text-foreground">
               Lihat Meja
             </span>
-            <span class="font-semibold text-caption text-primary">
-              Buka papan →
-            </span>
           </button>
         </Show>
         <A
@@ -257,7 +254,6 @@ export default function Transactions() {
           <span class="flex items-center gap-1.5 font-semibold text-body-sm text-foreground">
             <WalletIcon class="h-4 w-4" /> Dompet
           </span>
-          <span class="font-semibold text-caption text-primary">Buka →</span>
         </A>
       </FadeIn>
 
