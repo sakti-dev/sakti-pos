@@ -314,6 +314,12 @@ if (scope.api) {
 
 // ── 5. Deploy api worker ────────────────────────────────────────────
 if (scope.api) {
+  // The API routes into a gitignored AOT manifest (workerd bans lazy
+  // JIT) — regenerate so a fresh clone can never deploy a stale route
+  // table: new routes would 404 in production with tests all green.
+  if (run(["bun", "run", "gen:manifest"], { cwd: apiDir }) !== 0) {
+    die("api route manifest generation failed");
+  }
   log("deploying api worker");
   const apiDeploy = spawnSync("bunx", ["wrangler", "deploy"], {
     cwd: apiDir,
@@ -395,12 +401,19 @@ if (scope.api || scope.ai) {
   const aiSmoke = await fetch(`${aiUrl}/v1/me`, {
     headers: { authorization: "Bearer probe" },
   });
+  // Fleet gate: unauthenticated read, 200 with (usually) no fields until
+  // MIN_APP_VERSION is deployed as a secret.
+  const fleetSmoke = await fetch(`${apiUrl}/api/v1/fleet/gate`);
   log(
     `api /api/v1/ai/authorize (wrong key) -> ${apiSmoke.status} (expect 401)`
   );
   log(`ai /v1/me (bogus bearer) -> ${aiSmoke.status} (expect 401)`);
+  log(`api /api/v1/fleet/gate -> ${fleetSmoke.status} (expect 200)`);
   if (apiSmoke.status !== 401 || aiSmoke.status !== 401) {
     die("smoke check failed — unexpected status from the auth gates");
+  }
+  if (fleetSmoke.status !== 200) {
+    die("smoke check failed — fleet gate route not healthy");
   }
 }
 
