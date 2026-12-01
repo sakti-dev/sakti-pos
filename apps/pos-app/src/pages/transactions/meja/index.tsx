@@ -62,7 +62,7 @@ export function DiningBoardPage(): JSX.Element {
 
   return (
     <SubPageShell backHref="/transactions" title="Meja">
-      <div class="flex min-h-0 flex-1 flex-col p-4">
+      <div class="flex min-h-0 flex-1 flex-col pt-3">
         <FloorPlanBoard mode="board" onPick={openTable} />
       </div>
 

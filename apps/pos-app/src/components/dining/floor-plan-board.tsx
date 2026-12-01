@@ -111,7 +111,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
         when={(zones()?.length ?? 0) > 0}
       >
         <button
-          class="flex w-full items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 font-semibold text-body-sm text-foreground"
+          class="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 font-semibold text-body-sm text-foreground"
           data-testid="zone-switcher"
           onClick={() => setPickerOpen(true)}
           type="button"
@@ -121,7 +121,7 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
         </button>
 
         <div
-          class="min-h-[280px] flex-1 overflow-hidden rounded-2xl border border-border"
+          class="min-h-[280px] flex-1 overflow-hidden border-border border-y"
           ref={containerRef}
         >
           <div

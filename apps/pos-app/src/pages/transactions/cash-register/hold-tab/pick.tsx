@@ -13,7 +13,7 @@ export function HoldTablePickPage(): JSX.Element {
       backHref="/transactions/cash-register/hold"
       title="Pilih meja"
     >
-      <div class="flex min-h-0 flex-1 flex-col p-4">
+      <div class="flex min-h-0 flex-1 flex-col pt-3">
         <FloorPlanBoard
           mode="select"
           onPick={(tableId) => {
