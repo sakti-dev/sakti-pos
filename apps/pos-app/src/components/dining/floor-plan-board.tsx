@@ -128,15 +128,19 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
         }
         when={(zones()?.length ?? 0) > 0}
       >
-        <button
-          class="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 font-semibold text-body-sm text-foreground"
-          data-testid="zone-switcher"
-          onClick={() => setPickerOpen(true)}
-          type="button"
-        >
-          {activeZone()?.name ?? "Pilih zona"}
-          <span class="text-caption text-muted-foreground">Ganti zona ▾</span>
-        </button>
+        {/* Single zone: nothing to switch — the dropdown would be noise.
+            The editor keeps its own switcher regardless. */}
+        <Show when={(zones()?.length ?? 0) > 1}>
+          <button
+            class="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl border border-border bg-card px-3.5 py-2.5 font-semibold text-body-sm text-foreground"
+            data-testid="zone-switcher"
+            onClick={() => setPickerOpen(true)}
+            type="button"
+          >
+            {activeZone()?.name ?? "Pilih zona"}
+            <span class="text-caption text-muted-foreground">Ganti zona ▾</span>
+          </button>
+        </Show>
 
         <div
           class="min-h-[280px] flex-1 touch-pan-x touch-pan-y overflow-auto border-border border-y"
