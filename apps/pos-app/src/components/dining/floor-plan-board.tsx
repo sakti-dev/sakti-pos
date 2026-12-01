@@ -17,6 +17,7 @@ import {
 import { createLogger, formatRupiah } from "~/lib/utils";
 
 const logger = createLogger({ domain: "DB", module: "dining_board" });
+
 import { TableToken } from "./table-token";
 import { ZonePickerDialog } from "./zone-picker-dialog";
 
@@ -51,15 +52,23 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
     }
   });
 
+  // Measure with a ResizeObserver — clientWidth is 0 when measured at
+  // mount (pre-layout), and window resize never fires afterwards, which
+  // left the board stuck at scale=1 with the surface 4x the container.
   onMount(() => {
+    const el = containerRef;
+    if (!el) {
+      return;
+    }
     const update = () =>
       setContainerSize({
-        w: containerRef?.clientWidth ?? 0,
-        h: containerRef?.clientHeight ?? 0,
+        w: el.clientWidth,
+        h: el.clientHeight,
       });
     update();
-    window.addEventListener("resize", update);
-    onCleanup(() => window.removeEventListener("resize", update));
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    onCleanup(() => observer.disconnect());
   });
 
   const activeZone = () => zones()?.find((z) => z.id === activeZoneId());
