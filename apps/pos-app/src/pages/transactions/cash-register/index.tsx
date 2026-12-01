@@ -190,20 +190,6 @@ export default function CashRegisterPage() {
                   Transaksi Baru
                 </span>
               </div>
-              <button
-                aria-label="Tutup shift"
-                class="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3.5 py-2 font-semibold text-caption-sm text-success transition-colors hover:bg-success/20 lg:ml-0"
-                onClick={() =>
-                  navigate("/transactions/cash-register/shift-close")
-                }
-                type="button"
-              >
-                <span class="relative flex size-2">
-                  <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-current opacity-60" />
-                  <span class="relative inline-flex size-2 rounded-full bg-current" />
-                </span>
-                Shift Buka
-              </button>
               <SearchBar
                 class="hidden w-72 lg:flex"
                 mode="compact"
