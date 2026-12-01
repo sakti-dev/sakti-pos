@@ -183,8 +183,10 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
                         shape={table.shape}
                         status={status()}
                         sub={sub()}
-                        x={(table.x / 100) * CANVAS_BASE}
-                        y={(table.y / 100) * CANVAS_BASE}
+                        // TableToken positions in percent of the surface;
+                        // the surface IS the 1600px logical canvas.
+                        x={table.x}
+                        y={table.y}
                       />
                     );
                   }}
