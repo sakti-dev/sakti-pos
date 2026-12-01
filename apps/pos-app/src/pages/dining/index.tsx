@@ -397,17 +397,31 @@ export function DiningEditorPage(): JSX.Element {
     const surface = CANVAS_BASE * canvasScale();
     const vw = container?.clientWidth ?? 800;
     const vh = container?.clientHeight ?? 600;
-    const x = Math.min(
+    let x = Math.min(
       95,
       Math.max(
         2,
         (((container?.scrollLeft ?? 0) + vw / 2 - 36) / surface) * 100
       )
     );
-    const y = Math.min(
+    let y = Math.min(
       95,
       Math.max(2, (((container?.scrollTop ?? 0) + vh / 2 - 36) / surface) * 100)
     );
+    // Cascade: never spawn on an occupied grid cell — shift diagonally
+    // until a free cell is found, so new tables never stack invisibly.
+    const occupied = (px: number, py: number): boolean =>
+      tables.some(
+        (t) =>
+          Math.abs(t.x - px) < GRID_STEP_PERCENT &&
+          Math.abs(t.y - py) < GRID_STEP_PERCENT
+      );
+    let guard = 0;
+    while (occupied(x, y) && guard < 40) {
+      x = snapToGrid(x + GRID_STEP_PERCENT);
+      y = snapToGrid(y + GRID_STEP_PERCENT);
+      guard += 1;
+    }
     setTables([
       ...tables,
       {
