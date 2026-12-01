@@ -69,6 +69,21 @@ export function FloorPlanBoard(props: FloorPlanBoardProps): JSX.Element {
   /** WYSIWYG: the board is the FULL editor canvas (1600×1600) scaled to
       fit the container — every table lands exactly where it was placed,
       and the canvas fills the viewport per aspect ratio. */
+  // Strategic probe: one log per reactive change pinpoints where the
+  // board goes empty (zones load? tables load? zone picked? size measured?)
+  createEffect(() => {
+    logger.info("board_state", {
+      zones: zones()?.length ?? -1,
+      tables: tables()?.length ?? -1,
+      active_zone: activeZoneId(),
+      tables_in_zone: zoneTables().length,
+      container_w: containerSize().w,
+      container_h: containerSize().h,
+      scale: layout().scale,
+      mode: props.mode,
+    });
+  });
+
   const layout = createMemo(() => {
     const { w, h } = containerSize();
     const scale =
