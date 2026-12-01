@@ -521,8 +521,15 @@ export function DiningEditorPage(): JSX.Element {
         {/* Virtual surface for the ACTIVE zone — big fixed area, stretches
             to at least the viewport; percent positions stay proportionate. */}
         <div
+          aria-hidden
           class="relative min-h-full min-w-full touch-pan-x touch-pan-y border-border border-r border-b"
           onClick={() => setSelectedKey(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              setSelectedKey(null);
+            }
+          }}
+          role="presentation"
           onPointerCancel={surfacePointerUp}
           onPointerDown={surfacePointerDown}
           onPointerMove={surfacePointerMove}
