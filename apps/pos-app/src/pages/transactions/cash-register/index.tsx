@@ -34,7 +34,11 @@ import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
 import type { DraftOrder } from "~/lib/sales/order-repository";
 import * as sale from "~/lib/sales/sale-session";
 import type { LineModifier, Product } from "~/lib/sales/types";
-import { formatRupiah, productPriceLine } from "~/lib/utils";
+import {
+  formatRupiah,
+  minorUnitsToRupiah,
+  productPriceLine,
+} from "~/lib/utils";
 import { CartList } from "./components/cart-list";
 import { CartPanel } from "./components/cart-panel";
 import { CartTotals } from "./components/cart-totals";
@@ -77,23 +81,35 @@ export default function CashRegisterPage() {
 
   const cart = sale.getCart;
 
+  const activeCategories = () => (categories() ?? []).filter((c) => c.isActive);
+
+  const inactiveCategoryIds = () =>
+    new Set((categories() ?? []).filter((c) => !c.isActive).map((c) => c.id));
+
   const categoryNames = () => {
     const map = new Map<string, string>();
-    for (const c of categories() ?? []) {
+    for (const c of activeCategories()) {
       map.set(c.id, c.name);
     }
     return map;
   };
 
-  const products = (): Product[] =>
-    (productRows() ?? []).map((row) => ({
-      categoryId: row.categoryId,
-      id: row.id,
-      imageAssetId: row.imageAssetId,
-      name: row.name,
-      price: row.priceMinorUnits / 100,
-      priceDisplay: productPriceLine(row, variantRanges()?.get(row.id)),
-    }));
+  const products = (): Product[] => {
+    const inactive = inactiveCategoryIds();
+    return (productRows() ?? [])
+      .filter(
+        (row) =>
+          row.isActive && !(row.categoryId && inactive.has(row.categoryId))
+      )
+      .map((row) => ({
+        categoryId: row.categoryId,
+        id: row.id,
+        imageAssetId: row.imageAssetId,
+        name: row.name,
+        price: minorUnitsToRupiah(row.priceMinorUnits),
+        priceDisplay: productPriceLine(row, variantRanges()?.get(row.id)),
+      }));
+  };
 
   const filteredByCat = (cat: string) => {
     const q = search().toLowerCase();
@@ -221,7 +237,7 @@ export default function CashRegisterPage() {
                     >
                       <GridIcon class="size-5" />
                     </TabsTrigger>
-                    <For each={categories() ?? []}>
+                    <For each={activeCategories()}>
                       {(cat) => (
                         <TabsTrigger
                           aria-label={cat.name}

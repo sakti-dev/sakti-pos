@@ -36,6 +36,8 @@ export interface EventMatch {
 export const eventKey = (event: QrisPaymentEvent): string =>
   `${event.packageName}:${event.postTimeMillis}:${event.amountRupiah}`;
 
+export const PAYMENT_EVENTS_CAPACITY = 20;
+
 export const mergeEvents = (
   existing: readonly QrisPaymentEvent[],
   incoming: readonly QrisPaymentEvent[]
@@ -44,9 +46,12 @@ export const mergeEvents = (
   for (const event of incoming) {
     byKey.set(eventKey(event), event);
   }
-  return [...byKey.values()].sort(
+  const sorted = [...byKey.values()].sort(
     (a, b) => a.postTimeMillis - b.postTimeMillis
   );
+  return sorted.length > PAYMENT_EVENTS_CAPACITY
+    ? sorted.slice(-PAYMENT_EVENTS_CAPACITY)
+    : sorted;
 };
 
 export const evaluateEvents = (
@@ -55,17 +60,18 @@ export const evaluateEvents = (
   sessionAnchorMillis: number | null
 ): EventMatch[] =>
   events.map((event) => {
-    if (event.amountRupiah !== pendingTotalRupiah) {
-      return { event, status: "mismatch" satisfies EventMatchStatus };
-    }
     const anchored =
       sessionAnchorMillis !== null &&
       event.postTimeMillis >= sessionAnchorMillis;
+    if (!anchored) {
+      return { event, status: "stale" satisfies EventMatchStatus };
+    }
     return {
       event,
-      status: anchored
-        ? ("match" satisfies EventMatchStatus)
-        : ("stale" satisfies EventMatchStatus),
+      status:
+        event.amountRupiah === pendingTotalRupiah
+          ? ("match" satisfies EventMatchStatus)
+          : ("mismatch" satisfies EventMatchStatus),
     };
   });
 

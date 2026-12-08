@@ -25,7 +25,7 @@ const FLOW_ROUTES: RegExp[] = [
   /^\/tables/,
   /^\/transactions\/meja/,
   /^\/transactions\/cash-register/,
-  /^\/transactions\/dompet\/riwayat/,
+  /^\/transactions\/dompet(?:\/.*)?$/,
   /^\/transactions\/payment/,
   /^\/transactions\/receipt/,
 ];

@@ -97,6 +97,19 @@ export async function updateCategory(
 export async function softDeleteCategory(id: string): Promise<void> {
   const now = dayjs().toISOString();
   await getSyncClient().writeTransaction(db, async (tx) => {
+    const detachedProducts = await tx
+      .update(TABLE.products)
+      .set({ categoryId: null, updatedAt: now, isSynced: false })
+      .where(eq(TABLE.products.categoryId, id))
+      .returning({ id: TABLE.products.id });
+    for (const product of detachedProducts) {
+      await getSyncClient().enqueueChange(tx, {
+        operation: "update",
+        rowId: product.id,
+        table: TABLE.products,
+      });
+    }
+
     const [row] = await tx
       .update(TABLE.categories)
       .set({ deletedAt: now, isActive: false, updatedAt: now, isSynced: false })

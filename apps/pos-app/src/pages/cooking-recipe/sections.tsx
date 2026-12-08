@@ -27,7 +27,7 @@ import {
   unitLabel,
   unitsForKind,
 } from "~/lib/units";
-import { formatRupiahMinor } from "~/lib/utils/format";
+import { formatRupiahMinor } from "~/lib/utils";
 
 export interface IngredientInfo {
   readonly id: string;

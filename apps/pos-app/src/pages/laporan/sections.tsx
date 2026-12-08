@@ -33,7 +33,7 @@ export const SectionCard = (props: {
   readonly children: import("solid-js").JSX.Element;
   readonly title: string;
 }) => (
-  <section class="rounded-2xl border border-border bg-card p-4">
+  <section class="min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4">
     <h2 class="mb-3 font-semibold text-caption-sm text-muted-foreground uppercase tracking-[0.14em]">
       {props.title}
     </h2>
@@ -457,8 +457,10 @@ export const MethodDonut = (props: {
   return (
     <Show fallback={null} when={rows().length > 0}>
       <SectionCard title="Metode pembayaran">
-        <div class="h-[160px]">
-          <Doughnut data={data()} options={options()} />
+        <div class="scrollbar-none overflow-x-auto">
+          <div class="h-[160px] min-w-[340px]">
+            <Doughnut data={data()} options={options()} />
+          </div>
         </div>
       </SectionCard>
     </Show>
@@ -522,8 +524,10 @@ const CategoryDonut = (props: {
   return (
     <Show fallback={null} when={props.rows.length > 0}>
       <SectionCard title={props.title}>
-        <div class="h-[160px]">
-          <Doughnut data={data()} options={options()} />
+        <div class="scrollbar-none overflow-x-auto">
+          <div class="h-[160px] min-w-[340px]">
+            <Doughnut data={data()} options={options()} />
+          </div>
         </div>
       </SectionCard>
     </Show>

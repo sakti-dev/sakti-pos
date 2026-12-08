@@ -1,13 +1,23 @@
 import { A } from "@solidjs/router";
-import { createSignal, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { ArrowRightIcon, EyeClosedIcon, EyeOpenIcon } from "~/assets";
 import { getTodayOrderStats } from "~/db/orders";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
-import { formatRupiah } from "~/lib/utils";
+import { formatRupiahMinor } from "~/lib/utils";
+
+const AUTO_HIDE_MS = 10_000;
 
 export const MoneyHero = () => {
-  const [visible, setVisible] = createSignal(true);
+  const [visible, setVisible] = createSignal(false);
   const masked = "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+
+  createEffect(() => {
+    if (!visible()) {
+      return;
+    }
+    const timer = setTimeout(() => setVisible(false), AUTO_HIDE_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
 
   // ["drizzle", …] key family: invalidated on baresync data-changed so
   // totals refresh after every sync + order write.
@@ -15,7 +25,7 @@ export const MoneyHero = () => {
     getTodayOrderStats()
   );
   const stats = () => statsQuery.data();
-  const amount = () => formatRupiah((stats()?.totalMinorUnits ?? 0) / 100);
+  const amount = () => formatRupiahMinor(stats()?.totalMinorUnits ?? 0);
   const cashCount = () => stats()?.byMethod.cash ?? 0;
   const qrisCount = () => stats()?.byMethod.qris_static ?? 0;
   const orderCount = () => stats()?.count ?? 0;

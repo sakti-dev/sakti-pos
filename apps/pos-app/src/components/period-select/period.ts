@@ -1,8 +1,9 @@
 import dayjs from "dayjs";
 
 /**
- * Period presets for Laporan. Each resolves to a concrete half-open
- * [from, to) ISO window; custom ranges come from the date inputs.
+ * Period presets for date-scoped views (Laporan, Dompet, Arus Kas).
+ * Each resolves to a concrete half-open [from, to) ISO window; custom
+ * ranges come from the date inputs.
  */
 export type PeriodKind = "today" | "7d" | "30d" | "custom";
 
@@ -16,7 +17,7 @@ const dayWindow = (days: number): Period => {
   const to = dayjs();
   // Snap `from` to local start-of-day so "Hari ini" covers the whole
   // current day (not just since the screen was opened); "7/30 hari"
-  // start at midnight N-1 days ago. `to` is now — orders placed while
+  // start at midnight N-1 days ago. `to` is now — entries added while
   // the screen is open are picked up on the next invalidation.
   const from =
     days === 1

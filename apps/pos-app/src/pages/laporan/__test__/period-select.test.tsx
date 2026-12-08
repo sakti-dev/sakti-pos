@@ -2,9 +2,12 @@ import { render, screen } from "@solidjs/testing-library";
 import dayjs from "dayjs";
 import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Period } from "../period";
-import { customPeriod, todayPeriod } from "../period";
-import { CustomRangeRow, PeriodSelect } from "../period-select";
+import type { Period } from "~/components/period-select/period";
+import { customPeriod, todayPeriod } from "~/components/period-select/period";
+import {
+  CustomRangeRow,
+  PeriodSelect,
+} from "~/components/period-select/period-select";
 
 const PERIODE_LABEL = /periode laporan/i;
 const RANGE_1_20_OCT = /1 Oct.*20 Oct/;

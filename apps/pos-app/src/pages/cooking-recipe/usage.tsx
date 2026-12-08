@@ -29,8 +29,7 @@ import {
   unitLabel,
   unitsForKind,
 } from "~/lib/units";
-import { createLogger } from "~/lib/utils";
-import { formatRupiahMinor } from "~/lib/utils/format";
+import { createLogger, formatRupiahMinor } from "~/lib/utils";
 import { NeedsPanel } from "./sections";
 
 const usageLogger = createLogger({ domain: "COOKING", module: "usage" });

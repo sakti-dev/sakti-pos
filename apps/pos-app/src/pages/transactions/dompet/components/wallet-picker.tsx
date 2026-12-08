@@ -1,7 +1,6 @@
 import { For } from "solid-js";
 import type { WalletRow } from "~/db/wallets";
-import { cn } from "~/lib/utils";
-import { formatRupiahMinor } from "~/lib/utils/format";
+import { cn, formatRupiahMinor } from "~/lib/utils";
 
 export const WALLET_TYPE_META: Record<
   WalletRow["type"],

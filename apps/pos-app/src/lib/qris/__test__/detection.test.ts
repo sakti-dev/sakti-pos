@@ -9,6 +9,7 @@ import {
   listInstalledApps,
   mergeEvents,
   newestMatch,
+  PAYMENT_EVENTS_CAPACITY,
 } from "~/lib/qris/detection";
 
 const invokeMock = vi.fn((command: string): unknown => {
@@ -90,6 +91,15 @@ describe("evaluateEvents", () => {
     expect(result[0]?.status).toBe("stale");
   });
 
+  it("marks a different-amount event before the session anchor as stale", () => {
+    const result = evaluateEvents(
+      [event({ amountRupiah: 14_000, postTimeMillis: anchor - 60_000 })],
+      15_000,
+      anchor
+    );
+    expect(result[0]?.status).toBe("stale");
+  });
+
   it("treats a null anchor as never matching (no session)", () => {
     const result = evaluateEvents([event()], 15_000, null);
     expect(result[0]?.status).toBe("stale");
@@ -133,6 +143,17 @@ describe("mergeEvents", () => {
     const newer = event({ postTimeMillis: 2, rawText: "b" });
     const merged = mergeEvents([newer], [older]);
     expect(merged.map((e) => e.rawText)).toEqual(["a", "b"]);
+  });
+
+  it("caps merged events to PAYMENT_EVENTS_CAPACITY keeping the newest", () => {
+    const incoming = Array.from(
+      { length: PAYMENT_EVENTS_CAPACITY + 5 },
+      (_, idx) => event({ postTimeMillis: idx + 1, rawText: `ev-${idx + 1}` })
+    );
+    const merged = mergeEvents([], incoming);
+    expect(merged).toHaveLength(PAYMENT_EVENTS_CAPACITY);
+    expect(merged[0]?.postTimeMillis).toBe(6);
+    expect(merged.at(-1)?.postTimeMillis).toBe(PAYMENT_EVENTS_CAPACITY + 5);
   });
 });
 

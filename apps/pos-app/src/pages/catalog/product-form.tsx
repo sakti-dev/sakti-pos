@@ -27,6 +27,10 @@ import {
   PickerFieldRoot,
   PickerFieldTrigger,
 } from "~/components/picker-field";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -44,6 +48,7 @@ import {
   createProduct,
   getCategories,
   getProduct,
+  softDeleteProduct,
   updateProduct,
 } from "~/db/catalog";
 import { getIngredients } from "~/db/ingredients";
@@ -214,6 +219,8 @@ export default function ProductFormPage() {
   const [wasTracked, setWasTracked] = createSignal(false);
   const [trackedOnHand, setTrackedOnHand] = createSignal<number | null>(null);
   const [photo, setPhoto] = createSignal<StagedPhoto | null>(null);
+  const [isActive, setIsActive] = createSignal(true);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = createSignal(false);
   const [saving, setSaving] = createSignal(false);
 
   const groupsQuery = useDrizzleQuery(
@@ -430,6 +437,7 @@ export default function ProductFormPage() {
       setName(row?.name ?? "");
       setCategory(row?.categoryId ?? "");
       setPrice(row ? String(row.priceMinorUnits / 100) : "");
+      setIsActive(row?.isActive ?? true);
     }
   );
 
@@ -515,6 +523,31 @@ export default function ProductFormPage() {
     return { name: trimmedName, price: priceNum };
   };
 
+  const handleDelete = async () => {
+    const current = existing();
+    if (!current) {
+      return;
+    }
+    setSaving(true);
+    try {
+      await softDeleteProduct(current.id);
+      setConfirmDeleteOpen(false);
+      logger.info("PRODUCT_DELETED", {
+        productId: current.id,
+      });
+      toast.success("Produk dihapus");
+      goBackTo("/catalog?tab=produk");
+    } catch (error) {
+      logger.error("PRODUCT_DELETE_FAILED", {
+        error: String(error),
+        productId: current.id,
+      });
+      toast.error("Gagal menghapus produk");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     const valid = validate();
     if (!valid) {
@@ -544,6 +577,7 @@ export default function ProductFormPage() {
         await updateProduct(existing()!.id, {
           categoryId: category(),
           ...(photo()?.assetId ? { imageAssetId: photo()!.assetId } : {}),
+          isActive: isActive(),
           name: valid.name,
           price: variantsEnabled() ? 0 : valid.price,
           stockManaged: stockMode() === "limited",
@@ -1141,6 +1175,93 @@ export default function ProductFormPage() {
               </p>
             </CardContent>
           </Card>
+
+          <Show when={isEditing()}>
+            {/* ── Status aktif ── */}
+            <Card>
+              <CardHeader class="flex flex-row items-center justify-between gap-3 p-5">
+                <div class="min-w-0">
+                  <CardTitle>Produk Aktif</CardTitle>
+                  <p class="mt-1 text-caption-sm text-faint-foreground">
+                    Jika nonaktif, produk disembunyikan dari kasir.
+                  </p>
+                </div>
+                <label class="relative inline-flex h-6 w-11 shrink-0 items-center">
+                  <input
+                    checked={isActive()}
+                    class="peer sr-only"
+                    onChange={(e) => setIsActive(e.currentTarget.checked)}
+                    type="checkbox"
+                  />
+                  <span
+                    aria-hidden
+                    class="block h-6 w-11 rounded-full bg-border transition-colors duration-250 before:absolute before:bottom-[3px] before:left-[3px] before:size-5 before:rounded-full before:bg-white before:shadow-card before:transition-transform before:duration-250 before:content-[''] peer-checked:bg-primary peer-checked:before:translate-x-5 dark:peer-checked:bg-accent"
+                    role="presentation"
+                  />
+                </label>
+              </CardHeader>
+            </Card>
+
+            {/* ── Hapus produk ── */}
+            <Card class="border-destructive/30 bg-destructive/5">
+              <CardHeader class="p-5 pb-2">
+                <CardTitle>Hapus Produk</CardTitle>
+              </CardHeader>
+              <CardContent class="flex flex-col gap-3 p-5 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-caption-sm text-muted-foreground">
+                  Menghapus produk ini dari katalog dan kasir. Riwayat
+                  transaksi lama tetap aman.
+                </p>
+                <Button
+                  class="shrink-0"
+                  disabled={saving() || product.loading}
+                  look="outline"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  tone="danger"
+                  type="button"
+                >
+                  Hapus Produk
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Show when={confirmDeleteOpen()}>
+              <AdaptiveDialog onOpenChange={setConfirmDeleteOpen} open>
+                <AdaptiveDialogContent class="max-w-md">
+                  <h2 class="font-bold font-display text-foreground text-h4">
+                    Hapus produk "{name() || existing()?.name}"?
+                  </h2>
+                  <p class="mt-2 text-body-sm text-muted-foreground">
+                    Produk ini akan dihapus dari katalog dan tidak muncul lagi di
+                    kasir.
+                  </p>
+                  <p class="mt-1.5 text-caption-sm text-faint-foreground">
+                    Riwayat penjualan yang sudah terjadi tidak berubah.
+                  </p>
+                  <div class="mt-4 flex gap-2">
+                    <Button
+                      class="flex-1"
+                      disabled={saving()}
+                      look="outline"
+                      onClick={() => setConfirmDeleteOpen(false)}
+                      type="button"
+                    >
+                      Batal
+                    </Button>
+                    <Button
+                      class="flex-1"
+                      disabled={saving()}
+                      onClick={handleDelete}
+                      tone="danger"
+                      type="button"
+                    >
+                      Hapus Produk
+                    </Button>
+                  </div>
+                </AdaptiveDialogContent>
+              </AdaptiveDialog>
+            </Show>
+          </Show>
 
           {/* ── Actions ── */}
           <div class="mt-2 flex items-center justify-end gap-3">

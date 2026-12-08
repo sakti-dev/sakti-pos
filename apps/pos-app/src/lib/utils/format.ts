@@ -1,3 +1,5 @@
+import { minorUnitsToRupiah } from "./money";
+
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
   currency: "IDR",
@@ -19,13 +21,13 @@ export function productPriceLine(
   range?: { min: number; max: number; count: number }
 ): string {
   if (product.priceMinorUnits === 0 && range && range.count > 0) {
-    const min = formatRupiah(range.min / 100);
+    const min = formatRupiah(minorUnitsToRupiah(range.min));
     if (range.min === range.max) {
       return min;
     }
-    return `${min} - ${formatRupiah(range.max / 100)}`;
+    return `${min} - ${formatRupiah(minorUnitsToRupiah(range.max))}`;
   }
-  return formatRupiah(product.priceMinorUnits / 100);
+  return formatRupiah(minorUnitsToRupiah(product.priceMinorUnits));
 }
 
 export const formatRupiah = (
@@ -35,17 +37,6 @@ export const formatRupiah = (
   const s = rupiah.format(n);
   return prefix ? s : s.replace("Rp", "").trimStart();
 };
-
-/**
- * Format a MINOR-unit amount ( rupiah × 100 ) as rupiah. Use this for any
- * value ending in MinorUnits — the ÷100 lives HERE so call sites can't
- * forget it (a missed ÷100 renders 100× too large, e.g. "Rp 14.000"
- * instead of "Rp 140").
- *
- * @example formatRupiahMinor(6_800_000) → "Rp 68.000"
- */
-export const formatRupiahMinor = (minor: number): string =>
-  formatRupiah(minor / 100);
 
 /**
  * Format an array of item names, truncating with "+N lagi" when long.

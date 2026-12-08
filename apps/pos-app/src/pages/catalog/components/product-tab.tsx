@@ -1,21 +1,108 @@
 import { A } from "@solidjs/router";
-import { createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { FiMoreVertical } from "solid-icons/fi";
+import {
+  createEffect,
+  createMemo,
+  createResource,
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+} from "solid-js";
+import { toast } from "solid-sonner";
 import { PlusIcon } from "~/assets";
 import { SearchBar } from "~/components/search-bar";
+import {
+  AdaptiveDialog,
+  AdaptiveDialogContent,
+} from "~/components/ui/adaptive-dialog";
 import { Button } from "~/components/ui/button";
 import { FadeIn } from "~/components/ui/fade-in";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { getCategories, getProducts, type ProductRow } from "~/db/catalog";
-import { getVariantPriceRanges, type VariantPriceRange } from "~/db/product-variants";
-import { formatRupiah } from "~/lib/utils";
+import {
+  getCategories,
+  getProducts,
+  type ProductRow,
+  softDeleteProduct,
+  updateProduct,
+} from "~/db/catalog";
+import {
+  getVariantPriceRanges,
+  type VariantPriceRange,
+} from "~/db/product-variants";
+import { createLogger, formatRupiah } from "~/lib/utils";
+
+const logger = createLogger({ domain: "POS", module: "product-tab" });
 
 export function ProductTab() {
   const [search, setSearch] = createSignal("");
   const [activeCat, setActiveCat] = createSignal("all");
 
   const [categories] = createResource(getCategories);
-  const [products] = createResource(() => getProducts());
+  const [products, { refetch: refetchProducts }] = createResource(() =>
+    getProducts()
+  );
   const [variantRanges] = createResource(getVariantPriceRanges);
+  const [openMenuId, setOpenMenuId] = createSignal<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = createSignal<ProductRow | null>(null);
+  const [busy, setBusy] = createSignal(false);
+
+  createEffect(() => {
+    if (!openMenuId()) {
+      return;
+    }
+    const handleOutsideClick = () => setOpenMenuId(null);
+    document.addEventListener("click", handleOutsideClick);
+    onCleanup(() => document.removeEventListener("click", handleOutsideClick));
+  });
+
+  const handleToggleActive = async (product: ProductRow) => {
+    setOpenMenuId(null);
+    setBusy(true);
+    try {
+      const nextActive = !product.isActive;
+      await updateProduct(product.id, { isActive: nextActive });
+      await refetchProducts();
+      logger.info("PRODUCT_TOGGLE", {
+        isActive: nextActive,
+        productId: product.id,
+      });
+      toast.success(nextActive ? "Produk diaktifkan" : "Produk dinonaktifkan");
+    } catch (error) {
+      logger.error("PRODUCT_TOGGLE_FAILED", {
+        error: String(error),
+        productId: product.id,
+      });
+      toast.error("Gagal mengubah status produk");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget();
+    if (!target) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await softDeleteProduct(target.id);
+      setDeleteTarget(null);
+      await refetchProducts();
+      logger.info("PRODUCT_DELETED", {
+        productId: target.id,
+      });
+      toast.success("Produk dihapus");
+    } catch (error) {
+      logger.error("PRODUCT_DELETE_FAILED", {
+        error: String(error),
+        productId: target.id,
+      });
+      toast.error("Gagal menghapus produk");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const categoryById = createMemo(() => {
     const map = new Map<string, string>();
@@ -25,11 +112,20 @@ export function ProductTab() {
     return map;
   });
 
+  const isUncategorized = (p: ProductRow) =>
+    !(p.categoryId && categoryById().has(p.categoryId));
+
+  const uncategorizedCount = createMemo(
+    () => (products() ?? []).filter(isUncategorized).length
+  );
+
   const filtered = createMemo(() => {
     const q = search().toLowerCase();
     const cat = activeCat();
     return (products() ?? []).filter((p) => {
-      const matchCat = cat === "all" || p.categoryId === cat;
+      const matchCat =
+        cat === "all" ||
+        (cat === "uncategorized" ? isUncategorized(p) : p.categoryId === cat);
       const matchQ = !q || p.name.toLowerCase().includes(q);
       return matchCat && matchQ;
     });
@@ -90,6 +186,19 @@ export function ProductTab() {
                 </TabsTrigger>
               )}
             </For>
+            <Show when={uncategorizedCount() > 0}>
+              <TabsTrigger
+                shape="pill"
+                tone="accent"
+                value="uncategorized"
+                variant="pill"
+              >
+                Tanpa Kategori
+                <span class="text-caption-sm opacity-70">
+                  ({uncategorizedCount()})
+                </span>
+              </TabsTrigger>
+            </Show>
           </TabsList>
         </Tabs>
       </div>
@@ -117,6 +226,17 @@ export function ProductTab() {
                             "Tanpa kategori")
                           : "Tanpa kategori"
                       }
+                      menuOpen={openMenuId() === product.id}
+                      onRequestDelete={() => {
+                        setOpenMenuId(null);
+                        setDeleteTarget(product);
+                      }}
+                      onToggleActive={() => handleToggleActive(product)}
+                      onToggleMenu={() =>
+                        setOpenMenuId((prev) =>
+                          prev === product.id ? null : product.id
+                        )
+                      }
                       product={product}
                       variantRange={variantRanges()?.get(product.id)}
                     />
@@ -127,6 +247,52 @@ export function ProductTab() {
           </Show>
         </Show>
       </div>
+
+      <Show when={deleteTarget()}>
+        {(target) => (
+          <AdaptiveDialog
+            onOpenChange={(open) => {
+              if (!open) {
+                setDeleteTarget(null);
+              }
+            }}
+            open
+          >
+            <AdaptiveDialogContent class="max-w-md">
+              <h2 class="font-bold font-display text-foreground text-h4">
+                Hapus produk "{target().name}"?
+              </h2>
+              <p class="mt-2 text-body-sm text-muted-foreground">
+                Produk ini akan dihapus dari katalog dan tidak muncul lagi di
+                kasir.
+              </p>
+              <p class="mt-1.5 text-caption-sm text-faint-foreground">
+                Riwayat penjualan yang sudah terjadi tidak berubah.
+              </p>
+              <div class="mt-4 flex gap-2">
+                <Button
+                  class="flex-1"
+                  disabled={busy()}
+                  look="outline"
+                  onClick={() => setDeleteTarget(null)}
+                  type="button"
+                >
+                  Batal
+                </Button>
+                <Button
+                  class="flex-1"
+                  disabled={busy()}
+                  onClick={handleConfirmDelete}
+                  tone="danger"
+                  type="button"
+                >
+                  Hapus Produk
+                </Button>
+              </div>
+            </AdaptiveDialogContent>
+          </AdaptiveDialog>
+        )}
+      </Show>
     </div>
   );
 }
@@ -150,30 +316,93 @@ function productPriceLine(
 
 function ProductListRow(props: {
   categoryName: string;
+  menuOpen: boolean;
+  onRequestDelete: () => void;
+  onToggleActive: () => void;
+  onToggleMenu: () => void;
   product: ProductRow;
   variantRange?: VariantPriceRange;
 }) {
   return (
-    <A
-      aria-label={`Edit ${props.product.name}`}
-      class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 no-underline transition-colors hover:border-primary/20 lg:gap-4"
-      href={`/catalog/product/${props.product.id}`}
+    <div
+      class="relative flex items-center gap-2 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/20 lg:gap-3"
+      classList={{ "opacity-75": !props.product.isActive }}
     >
-      <div class="min-w-0 flex-1">
-        <h3 class="truncate font-semibold text-body-sm text-foreground">
-          {props.product.name}
-        </h3>
-        <p class="mt-0.5 truncate text-caption-sm text-faint-foreground">
-          {props.categoryName} ·{" "}
-          {productPriceLine(props.product, props.variantRange)}
-        </p>
-      </div>
-      {!props.product.isActive && (
-        <span class="shrink-0 text-caption-sm text-faint-foreground">
-          Nonaktif
-        </span>
-      )}
-    </A>
+      <A
+        aria-label={`Edit ${props.product.name}`}
+        class="flex min-w-0 flex-1 items-center gap-3 no-underline"
+        href={`/catalog/product/${props.product.id}`}
+      >
+        <div class="min-w-0 flex-1">
+          <h3 class="truncate font-semibold text-body-sm text-foreground">
+            {props.product.name}
+          </h3>
+          <p class="mt-0.5 truncate text-caption-sm text-faint-foreground">
+            {props.categoryName} ·{" "}
+            {productPriceLine(props.product, props.variantRange)}
+          </p>
+        </div>
+        <Show when={!props.product.isActive}>
+          <span class="shrink-0 rounded-md bg-muted px-2 py-0.5 text-caption-sm text-faint-foreground">
+            Nonaktif
+          </span>
+        </Show>
+      </A>
+
+      <button
+        aria-expanded={props.menuOpen}
+        aria-haspopup="menu"
+        aria-label={`Aksi untuk ${props.product.name}`}
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        onClick={(e) => {
+          e.stopPropagation();
+          props.onToggleMenu();
+        }}
+        type="button"
+      >
+        <FiMoreVertical class="h-4 w-4" />
+      </button>
+
+      <Show when={props.menuOpen}>
+        <div
+          class="absolute top-12 right-2 z-20 min-w-[168px] rounded-xl border border-border bg-popover p-1.5 shadow-lg"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              props.onToggleMenu();
+            }
+          }}
+          role="menu"
+          tabIndex={-1}
+        >
+          <A
+            class="block rounded-lg px-3 py-2 text-body-sm text-foreground no-underline hover:bg-muted"
+            href={`/catalog/product/${props.product.id}`}
+            role="menuitem"
+          >
+            Edit Produk
+          </A>
+          <button
+            class="w-full rounded-lg px-3 py-2 text-left text-body-sm text-foreground hover:bg-muted"
+            onClick={props.onToggleActive}
+            role="menuitem"
+            type="button"
+          >
+            {props.product.isActive ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+          <div class="my-1 h-px bg-border" />
+          <button
+            class="w-full rounded-lg px-3 py-2 text-left text-body-sm text-destructive hover:bg-destructive/10"
+            onClick={props.onRequestDelete}
+            role="menuitem"
+            type="button"
+          >
+            Hapus Produk
+          </button>
+        </div>
+      </Show>
+    </div>
   );
 }
 

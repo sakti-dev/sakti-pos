@@ -30,6 +30,8 @@ export const periodTriggerLabel = (period: Period): string => {
 };
 
 interface PeriodSelectProps {
+  readonly class?: string;
+  readonly label?: string;
   readonly onPickCustom: () => void;
   readonly onSelectPreset: (kind: Exclude<PeriodKind, "custom">) => void;
   readonly period: Period;
@@ -42,6 +44,7 @@ interface PeriodSelectProps {
  */
 export const PeriodSelect = (props: PeriodSelectProps) => {
   const [open, setOpen] = createSignal(false);
+  const dialogLabel = () => props.label ?? "Periode laporan";
 
   const options: {
     kind: PeriodKind;
@@ -73,10 +76,11 @@ export const PeriodSelect = (props: PeriodSelectProps) => {
   return (
     <AdaptiveDialog onOpenChange={setOpen} open={open()}>
       <button
-        aria-label="Periode laporan"
+        aria-label={dialogLabel()}
         class={cn(
           "flex h-11 w-44 items-center justify-between rounded-sm border-2 border-input bg-background px-3 font-sans text-body-sm outline-none transition-colors duration-standard ease-standard",
-          "hover:border-primary/50 dark:hover:border-accent/50"
+          "hover:border-primary/50 dark:hover:border-accent/50",
+          props.class
         )}
         onClick={() => setOpen(true)}
         type="button"
@@ -87,7 +91,7 @@ export const PeriodSelect = (props: PeriodSelectProps) => {
 
       <AdaptiveDialogContent class="max-w-md">
         <AdaptiveDialogHeader>
-          <AdaptiveDialogTitle>Periode laporan</AdaptiveDialogTitle>
+          <AdaptiveDialogTitle>{dialogLabel()}</AdaptiveDialogTitle>
         </AdaptiveDialogHeader>
 
         <div class="scrollbar-none grow divide-y divide-border overflow-y-auto">

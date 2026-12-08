@@ -24,6 +24,7 @@ import {
   type WalletRow,
 } from "~/db/wallets";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { rupiahToMinorUnits } from "~/lib/utils";
 import { WalletPicker } from "./wallet-picker";
 
 export type MovementMode = "cash_in" | "cash_out";
@@ -41,8 +42,11 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 interface MovementSheetProps {
+  readonly allowModeSwitch?: boolean;
+  readonly defaultWalletId?: string;
   readonly mode: MovementMode;
   readonly onClose: () => void;
+  readonly onSaved?: () => void;
   readonly open: boolean;
 }
 
@@ -53,6 +57,7 @@ export function MovementSheet(props: MovementSheetProps) {
   );
   const wallets = (): WalletRow[] => walletsQuery.data() ?? [];
 
+  const [activeMode, setActiveMode] = createSignal<MovementMode>(props.mode);
   const [amount, setAmount] = createSignal(0);
   const [walletId, setWalletId] = createSignal<string | undefined>(undefined);
   const [category, setCategory] = createSignal<string | null>(null);
@@ -60,11 +65,12 @@ export function MovementSheet(props: MovementSheetProps) {
   const [error, setError] = createSignal<string | null>(null);
   const [saving, setSaving] = createSignal(false);
 
-  /* Default the wallet to Laci Kas on every open. */
+  /* Default the wallet to defaultWalletId or Laci Kas on every open. */
   createEffect(() => {
     if (props.open) {
       const cash = wallets().find((w) => w.type === "cash");
-      setWalletId(cash?.id);
+      setActiveMode(props.mode);
+      setWalletId(props.defaultWalletId ?? cash?.id);
       setAmount(0);
       setCategory(null);
       setNotes("");
@@ -72,7 +78,7 @@ export function MovementSheet(props: MovementSheetProps) {
     }
   });
 
-  const isMasuk = () => props.mode === "cash_in";
+  const isMasuk = () => activeMode() === "cash_in";
 
   const submit = async () => {
     const target = wallets().find((w) => w.id === walletId());
@@ -88,10 +94,10 @@ export function MovementSheet(props: MovementSheetProps) {
     setError(null);
     try {
       await recordWalletMovement({
-        amountMinorUnits: amount(),
+        amountMinorUnits: rupiahToMinorUnits(amount()),
         category: category(),
         notes: notes().trim() || null,
-        type: props.mode,
+        type: activeMode(),
         walletId: target.id,
       });
       toast.success(
@@ -99,6 +105,7 @@ export function MovementSheet(props: MovementSheetProps) {
           ? `Uang masuk ${target.name} tercatat`
           : `Uang keluar dari ${target.name} tercatat`
       );
+      props.onSaved?.();
       props.onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan");
@@ -121,6 +128,35 @@ export function MovementSheet(props: MovementSheetProps) {
           </DrawerHeader>
           <DrawerBody>
             <div class="flex flex-col gap-4">
+              <Show when={props.allowModeSwitch}>
+                <div class="flex gap-2">
+                  <TabButton
+                    active={activeMode() === "cash_in"}
+                    class="flex-1 justify-center"
+                    onClick={() => {
+                      setActiveMode("cash_in");
+                      setCategory(null);
+                    }}
+                    shape="pill"
+                    tone="accent"
+                  >
+                    Uang Masuk
+                  </TabButton>
+                  <TabButton
+                    active={activeMode() === "cash_out"}
+                    class="flex-1 justify-center"
+                    onClick={() => {
+                      setActiveMode("cash_out");
+                      setCategory(null);
+                    }}
+                    shape="pill"
+                    tone="accent"
+                  >
+                    Uang Keluar
+                  </TabButton>
+                </div>
+              </Show>
+
               <NumberField>
                 <NumberFieldLabel>Jumlah</NumberFieldLabel>
                 <NumberFieldInput

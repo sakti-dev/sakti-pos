@@ -16,13 +16,22 @@ interface SubPageShellProps {
   readonly children: JSX.Element;
   /** When set, the back button walks browser history instead of backHref. */
   readonly onBack?: () => void;
+  readonly right?: JSX.Element;
   readonly title: string;
   readonly [key: string]: unknown;
 }
 
 export const SubPageShell = (props: SubPageShellProps) => {
-  const { backHref, backLabel, backTo, children, onBack, title, ...rest } =
-    props;
+  const {
+    backHref,
+    backLabel,
+    backTo,
+    children,
+    onBack,
+    right,
+    title,
+    ...rest
+  } = props;
   const handleBack = () => {
     if (onBack) {
       onBack();
@@ -36,6 +45,7 @@ export const SubPageShell = (props: SubPageShellProps) => {
         backHref={backHref}
         backLabel={backLabel}
         onBack={onBack ?? (backTo == null ? undefined : handleBack)}
+        right={right}
         title={title}
       />
       {children}

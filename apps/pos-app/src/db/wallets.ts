@@ -1,5 +1,5 @@
 import dayjs from "dayjs";
-import { and, asc, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { v7 as uuidv7 } from "uuid";
 import { getSyncClient } from "~/lib/api/sync";
 import { currentOutletId, currentUser } from "~/lib/auth/session";
@@ -104,6 +104,8 @@ export const LEDGER_PAGE_SIZE = 50;
 export async function getWalletLedger(
   options: {
     walletId?: string;
+    from?: string;
+    to?: string;
     cursor?: WalletLedgerCursor;
     limit?: number;
   } = {}
@@ -115,6 +117,12 @@ export async function getWalletLedger(
   ];
   if (options.walletId) {
     conditions.push(eq(TABLE.walletTransactions.walletId, options.walletId));
+  }
+  if (options.from) {
+    conditions.push(gte(TABLE.walletTransactions.createdAt, options.from));
+  }
+  if (options.to) {
+    conditions.push(lt(TABLE.walletTransactions.createdAt, options.to));
   }
   if (options.cursor) {
     conditions.push(
@@ -161,6 +169,60 @@ export async function getWalletLedger(
     entries,
     nextCursor:
       hasMore && last ? { createdAt: last.createdAt, id: last.id } : null,
+  };
+}
+
+export interface WalletLedgerSummary {
+  readonly inMinorUnits: number;
+  readonly netMinorUnits: number;
+  readonly outMinorUnits: number;
+}
+
+const INFLOW_TYPES = new Set(["cash_in", "sale", "transfer_in"]);
+
+export async function getWalletLedgerSummary(
+  options: { walletId?: string; from?: string; to?: string } = {}
+): Promise<WalletLedgerSummary> {
+  const conditions = [
+    eq(TABLE.walletTransactions.outletId, requireOutletId()),
+    isNull(TABLE.walletTransactions.deletedAt),
+  ];
+  if (options.walletId) {
+    conditions.push(eq(TABLE.walletTransactions.walletId, options.walletId));
+  }
+  if (options.from) {
+    conditions.push(gte(TABLE.walletTransactions.createdAt, options.from));
+  }
+  if (options.to) {
+    conditions.push(lt(TABLE.walletTransactions.createdAt, options.to));
+  }
+
+  const rows = await db
+    .select({
+      type: TABLE.walletTransactions.type,
+      amountMinorUnits: TABLE.walletTransactions.amountMinorUnits,
+    })
+    .from(TABLE.walletTransactions)
+    .where(and(...conditions));
+
+  let inMinorUnits = 0;
+  let outMinorUnits = 0;
+  for (const row of rows) {
+    const abs = Math.abs(row.amountMinorUnits);
+    const isIn =
+      row.type === "reconciliation"
+        ? row.amountMinorUnits >= 0
+        : INFLOW_TYPES.has(row.type);
+    if (isIn) {
+      inMinorUnits += abs;
+    } else {
+      outMinorUnits += abs;
+    }
+  }
+  return {
+    inMinorUnits,
+    outMinorUnits,
+    netMinorUnits: inMinorUnits - outMinorUnits,
   };
 }
 

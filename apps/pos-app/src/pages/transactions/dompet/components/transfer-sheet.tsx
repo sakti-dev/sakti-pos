@@ -23,10 +23,13 @@ import {
   type WalletRow,
 } from "~/db/wallets";
 import { useDrizzleQuery } from "~/lib/api/use-drizzle-query";
+import { rupiahToMinorUnits } from "~/lib/utils";
 import { WalletPicker } from "./wallet-picker";
 
 interface TransferSheetProps {
+  readonly defaultFromId?: string;
   readonly onClose: () => void;
+  readonly onSaved?: () => void;
   readonly open: boolean;
 }
 
@@ -47,7 +50,7 @@ export function TransferSheet(props: TransferSheetProps) {
   createEffect(() => {
     if (props.open) {
       const cash = wallets().find((w) => w.type === "cash");
-      setFromId(cash?.id);
+      setFromId(props.defaultFromId ?? cash?.id);
       setToId(undefined);
       setAmount(0);
       setNotes("");
@@ -70,7 +73,8 @@ export function TransferSheet(props: TransferSheetProps) {
       setError("Jumlah harus lebih dari nol");
       return;
     }
-    if (from.currentBalanceMinorUnits < amount()) {
+    const minorUnits = rupiahToMinorUnits(amount());
+    if (from.currentBalanceMinorUnits < minorUnits) {
       setError(`Saldo ${from.name} tidak cukup`);
       return;
     }
@@ -78,12 +82,13 @@ export function TransferSheet(props: TransferSheetProps) {
     setError(null);
     try {
       await executeWalletTransfer({
-        amountMinorUnits: amount(),
+        amountMinorUnits: minorUnits,
         fromWalletId: from.id,
         notes: notes().trim() || null,
         toWalletId: to.id,
       });
       toast.success(`Transfer ${from.name} → ${to.name} tercatat`);
+      props.onSaved?.();
       props.onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal menyimpan");
